@@ -15,6 +15,9 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--surface-subtle);
+  --color-surface-sidebar: var(--surface-sidebar);
+  --color-selection: var(--selection);
+  --color-selection-foreground: var(--selection-foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-border-subtle: var(--border-subtle);
@@ -22,6 +25,8 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-scrim: var(--scrim);
@@ -100,6 +105,32 @@
 
   /* Primitives */
   --primitive-white: oklch(1 0 0);
+  /* Clinical Precision: referencias HEX aprobadas */
+  --primitive-petrol-25: #fafbfc;
+  --primitive-petrol-50: #f5f7f9;
+  --primitive-petrol-100: #eef2f6;
+  --primitive-petrol-200: #dce2e8;
+  --primitive-petrol-400: #7c8996;
+  --primitive-petrol-500: #526173;
+  --primitive-petrol-700: #344454;
+  --primitive-petrol-800: #263645;
+  --primitive-petrol-850: #17212b;
+  --primitive-petrol-900: #1a2632;
+  --primitive-petrol-950: #141d26;
+  --primitive-petrol-975: #14212c;
+  --primitive-petrol-ink: #18232f;
+  --primitive-petrol-light: #e7edf3;
+  --primitive-petrol-muted-dark: #a9b7c5;
+  --primitive-petrol-input-dark: #5e7285;
+  --primitive-petrol-brand: #245d82;
+  --primitive-petrol-brand-hover: #1c4b69;
+  --primitive-petrol-brand-pressed: #163b54;
+  --primitive-petrol-brand-dark: #8dbbdd;
+  --primitive-petrol-brand-hover-dark: #a5cbe7;
+  --primitive-petrol-brand-pressed-dark: #74a7cc;
+  --primitive-petrol-selection: #e7eff5;
+  --primitive-petrol-selection-dark: #263d50;
+  --primitive-petrol-selection-fg-dark: #b8d5ea;
   --primitive-gray-50: oklch(0.984 0.003 247.858);
   --primitive-gray-100: oklch(0.968 0.007 247.896);
   --primitive-gray-200: oklch(0.929 0.013 255.508);
@@ -136,18 +167,23 @@
 
   /* Semantic tokens */
   --background: var(--primitive-white);
-  --foreground: var(--primitive-gray-900);
+  --foreground: var(--primitive-petrol-ink);
   --surface: var(--primitive-white);
-  --surface-subtle: var(--primitive-gray-50);
-  --muted-foreground: var(--primitive-gray-600);
-  --border: var(--primitive-gray-200);
-  --border-subtle: var(--primitive-gray-100);
-  --input: var(--primitive-gray-200);
+  --surface-subtle: var(--primitive-petrol-50);
+  --surface-sidebar: var(--primitive-petrol-25);
+  --muted-foreground: var(--primitive-petrol-500);
+  --border: var(--primitive-petrol-200);
+  --border-subtle: var(--primitive-petrol-100);
+  --input: var(--primitive-petrol-400);
   --ring: var(--brand);
-  --primary: var(--primitive-gray-900);
+  --primary: var(--primitive-petrol-brand);
   --primary-foreground: var(--primitive-white);
-  --brand: var(--primitive-indigo-600);
+  --primary-hover: var(--primitive-petrol-brand-hover);
+  --primary-pressed: var(--primitive-petrol-brand-pressed);
+  --brand: var(--primitive-petrol-brand);
   --brand-foreground: var(--primitive-white);
+  --selection: var(--primitive-petrol-selection);
+  --selection-foreground: var(--primitive-petrol-brand);
   --scrim: rgb(0 0 0 / 0.64);
   --info: var(--primitive-blue-700);
   --info-foreground: var(--primitive-white);
@@ -186,33 +222,33 @@
   --text-display: var(--type-size-display);
   --text-display--line-height: var(--type-line-height-display);
   --text-display--font-weight: var(--type-weight-display);
-  --type-size-headline: 1.875rem;
-  --type-line-height-headline: 2.25rem;
+  --type-size-headline: 1.5rem;
+  --type-line-height-headline: 2rem;
   --type-weight-headline: var(--type-weight-semibold);
   --text-headline: var(--type-size-headline);
   --text-headline--line-height: var(--type-line-height-headline);
   --text-headline--font-weight: var(--type-weight-headline);
-  --type-size-title: 1.125rem;
-  --type-line-height-title: 1.4;
+  --type-size-title: 1rem;
+  --type-line-height-title: 1.5rem;
   --type-weight-title: var(--type-weight-semibold);
   --text-title: var(--type-size-title);
   --text-title--line-height: var(--type-line-height-title);
   --text-title--font-weight: var(--type-weight-title);
-  --type-size-body: 1rem;
-  --type-line-height-body: 1.5;
+  --type-size-body: 0.875rem;
+  --type-line-height-body: 1.25rem;
   --type-weight-body: var(--type-weight-regular);
   --text-body: var(--type-size-body);
   --text-body--line-height: var(--type-line-height-body);
   --text-body--font-weight: var(--type-weight-body);
-  --type-size-small: 0.875rem;
-  --type-line-height-small: 1.25rem;
-  --type-weight-small: var(--type-weight-medium);
+  --type-size-small: 0.8125rem;
+  --type-line-height-small: 1.125rem;
+  --type-weight-small: var(--type-weight-regular);
   --text-small: var(--type-size-small);
   --text-small--line-height: var(--type-line-height-small);
   --text-small--font-weight: var(--type-weight-small);
   --type-size-caption: 0.75rem;
   --type-line-height-caption: 1rem;
-  --type-weight-caption: var(--type-weight-medium);
+  --type-weight-caption: var(--type-weight-regular);
   --text-caption: var(--type-size-caption);
   --text-caption--line-height: var(--type-line-height-caption);
   --text-caption--font-weight: var(--type-weight-caption);
@@ -220,8 +256,8 @@
   /* Spacing */
   --space-unit: 0.25rem;
   --space-field: calc(var(--space-unit) * 3);
-  --space-card: calc(var(--space-unit) * 6);
-  --space-section: calc(var(--space-unit) * 8);
+  --space-card: calc(var(--space-unit) * 4);
+  --space-section: calc(var(--space-unit) * 6);
   --space-gutter: calc(var(--space-unit) * 6);
 
   /* Elevation */
@@ -252,28 +288,37 @@
   --class-maligno-foreground: var(--primitive-white);
 
   /* Component aliases */
-  --control-radius: 0.5rem;
+  --control-radius: 0.375rem;
   --card-radius: 0.5rem;
   --panel-radius: 0.75rem;
-  --sidebar-width: 17rem;
+  --sidebar-width: 14.5rem;
   --content-max-width: 88rem;
+  --table-col-user: 35%;
+  --table-col-institucion: 15%;
+  --table-col-roles: 28%;
+  --table-col-estado: 10%;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: var(--primitive-gray-950);
-  --foreground: var(--primitive-gray-50);
-  --surface: var(--primitive-gray-900);
-  --surface-subtle: var(--primitive-gray-800);
-  --muted-foreground: var(--primitive-gray-400);
-  --border: var(--primitive-gray-700);
-  --border-subtle: var(--primitive-gray-800);
-  --input: var(--primitive-gray-700);
-  --primary: var(--primitive-gray-50);
-  --primary-foreground: var(--primitive-gray-900);
-  --brand: var(--primitive-indigo-300);
-  --brand-foreground: var(--primitive-gray-950);
+  --background: var(--primitive-petrol-950);
+  --foreground: var(--primitive-petrol-light);
+  --surface: var(--primitive-petrol-900);
+  --surface-subtle: var(--primitive-petrol-950);
+  --surface-sidebar: var(--primitive-petrol-850);
+  --muted-foreground: var(--primitive-petrol-muted-dark);
+  --border: var(--primitive-petrol-700);
+  --border-subtle: var(--primitive-petrol-800);
+  --input: var(--primitive-petrol-input-dark);
+  --primary: var(--primitive-petrol-brand-dark);
+  --primary-foreground: var(--primitive-petrol-975);
+  --primary-hover: var(--primitive-petrol-brand-hover-dark);
+  --primary-pressed: var(--primitive-petrol-brand-pressed-dark);
+  --brand: var(--primitive-petrol-brand-dark);
+  --brand-foreground: var(--primitive-petrol-975);
+  --selection: var(--primitive-petrol-selection-dark);
+  --selection-foreground: var(--primitive-petrol-selection-fg-dark);
   --info: var(--primitive-blue-300);
   --info-foreground: var(--primitive-gray-950);
   --success: var(--primitive-emerald-300);
@@ -317,8 +362,8 @@
   --text-caption--font-weight: var(--type-weight-caption);
   --space-unit: 0.25rem;
   --space-field: calc(var(--space-unit) * 3);
-  --space-card: calc(var(--space-unit) * 6);
-  --space-section: calc(var(--space-unit) * 8);
+  --space-card: calc(var(--space-unit) * 4);
+  --space-section: calc(var(--space-unit) * 6);
   --space-gutter: calc(var(--space-unit) * 6);
   --elevation-xs: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-xs: var(--elevation-xs);

@@ -1,7 +1,7 @@
-import { Activity } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
+import { BrandMark } from '../atoms/BrandMark';
 import {
   Card,
   CardContent,
@@ -73,16 +73,11 @@ export function AuthLayout({
       <main className="flex flex-1 items-center justify-center px-4 py-10">
         <div className={panelVariants({ width })}>
           <header className="flex flex-col items-center gap-2 text-center">
+            <h1 className="sr-only">OPTIMUS-THY</h1>
             <div className="flex justify-center">
-              <span
-                aria-hidden="true"
-                className="flex size-16 items-center justify-center rounded-full bg-brand text-brand-foreground"
-              >
-                <Activity className="size-8" />
-              </span>
+              <BrandMark size="lg" className="justify-center" />
             </div>
-            <h1 className="text-3xl font-bold tracking-tight">OPTIMUS-THY</h1>
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
+            <p className="text-small text-muted-foreground">{subtitle}</p>
           </header>
           <Card>
             <CardHeader className="items-center text-center">

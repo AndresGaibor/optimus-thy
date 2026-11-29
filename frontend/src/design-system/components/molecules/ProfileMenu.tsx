@@ -1,8 +1,7 @@
 import { Check, ChevronUp, LogOut } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
-import { ROLE_CLASSES, type RoleKey } from '../../tones';
-import { RoleBadge } from './RoleBadge';
+import { ROLE_LABELS, type RoleKey } from '../../tones';
 
 /** Área de trabajo disponible en el menú de perfil. */
 export interface ProfileMenuOption {
@@ -42,12 +41,12 @@ function iniciales(nombre: string): string {
  * ## Cuándo no usarlo
  * No lo uses para asignar permisos ni como menú de administración de usuarios; el rol activo lo valida el servidor.
  * ## Anatomía
- * - Fila compacta: avatar con iniciales, nombre, insignia del rol activo y chevron.
+ * - Fila compacta: avatar con iniciales, nombre, rol activo como texto secundario y chevron.
  * - Panel emergente: título, opciones de área con marca de selección y acción de cerrar sesión.
  * ## Accesibilidad
- * El disparador anuncia `aria-expanded` y controla el panel con `aria-controls`; cada área expone `aria-pressed`. Escape cierra y devuelve el foco al disparador; al abrir, el foco pasa a la primera área. Los íconos son decorativos.
+ * El disparador anuncia `aria-expanded` y controla el panel con `aria-controls`; cada área expone `aria-pressed`. Al abrir, el foco permanece en el disparador y Tab entra al panel; Escape cierra y devuelve el foco al disparador. Los íconos son decorativos.
  * ## Responsive
- * La fila ocupa el ancho de la barra (mínimo 56 px de alto). En móvil vive dentro del panel de navegación modal y mantiene las mismas acciones.
+ * La fila ocupa el ancho de la barra (36 px de alto). En móvil vive dentro del panel de navegación modal y mantiene las mismas acciones.
  */
 export function ProfileMenu({
   nombre,
@@ -96,23 +95,21 @@ export function ProfileMenu({
         aria-expanded={abierto}
         aria-controls={panelId}
         onClick={() => setAbierto((previo) => !previo)}
-        className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-2 text-left transition-colors hover:bg-border-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left transition-colors hover:bg-border-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span
-          className={cn(
-            'inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-            ROLE_CLASSES[rolActivo].tint,
-            ROLE_CLASSES[rolActivo].text,
-          )}
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-selection text-caption font-medium text-selection-foreground"
           aria-hidden="true"
         >
           {iniciales(nombre)}
         </span>
-        <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium text-foreground" title={nombre}>
             {nombre}
           </span>
-          <RoleBadge role={rolActivo} className="w-fit" />
+          <span className="truncate text-caption text-muted-foreground">
+            {ROLE_LABELS[rolActivo]}
+          </span>
         </span>
         <ChevronUp
           aria-hidden="true"
@@ -150,9 +147,9 @@ export function ProfileMenu({
                       if (!activa) void onCambiarRol(opcion.value);
                     }}
                     className={cn(
-                      'flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                      'flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                       activa
-                        ? cn(ROLE_CLASSES[rolActivo].tint, ROLE_CLASSES[rolActivo].text)
+                        ? 'bg-surface-subtle text-foreground'
                         : 'text-foreground hover:bg-border-subtle',
                     )}
                   >
@@ -170,7 +167,7 @@ export function ProfileMenu({
               cerrar(false);
               void onCerrarSesion();
             }}
-            className="flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-border-subtle hover:text-danger focus-visible:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-border-subtle hover:text-danger focus-visible:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <LogOut aria-hidden="true" className="size-4 shrink-0" />
             Cerrar sesión

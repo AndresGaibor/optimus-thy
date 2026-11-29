@@ -2,6 +2,7 @@ import {
   DATASET_REQUEST_TONES,
   INFERENCE_STATUS_TONES,
   RECORD_STATUS_TONES,
+  TONE_CLASSES,
   USER_ACTIVITY_TONES,
   type BadgeTone,
   type DatasetRequestStatus,
@@ -10,6 +11,7 @@ import {
   type UserActivityStatus,
 } from '../../tones';
 import { Badge, type BadgeProps } from '../atoms/Badge';
+import { cn } from '../../lib/cn';
 
 const DATASET_REQUEST_LABELS: Record<DatasetRequestStatus, string> = {
   pendiente: 'Pendiente',
@@ -45,7 +47,11 @@ type StatusSpec =
     };
 
 /** Categoría y estado requerido para una insignia de estado. */
-export type StatusBadgeProps = Omit<BadgeProps, 'tone' | 'children'> & StatusSpec;
+export type StatusBadgeProps = Omit<BadgeProps, 'tone' | 'children'> &
+  StatusSpec & {
+    /** Presenta el estado de usuario como texto y punto, sin píldora. */
+    compact?: boolean;
+  };
 
 function resolve(props: StatusSpec): {
   label: string;
@@ -76,16 +82,42 @@ function resolve(props: StatusSpec): {
  * No usarlo para roles, tipos de actividad ni texto arbitrario.
  * ## Anatomía
  * - Insignia con etiqueta de estado y tono resuelto por categoría.
+ * - Con `kind="user"` y `compact`, texto y punto de 6 px sin fondo de píldora.
  * ## Accesibilidad
  * El texto comunica el estado además del tono; hereda la presentación de `Badge`, sin controles de teclado o foco propios.
  * ## Responsive
  * Hereda el layout en línea y wrapping de `Badge`; no declara cambios por viewport.
  */
-export function StatusBadge({ kind, status, ...props }: StatusBadgeProps) {
+export function StatusBadge({
+  kind,
+  status,
+  compact = false,
+  className,
+  ...props
+}: StatusBadgeProps) {
   const { label, tone } = resolve({ kind, status } as StatusSpec);
 
+  if (kind === 'user' && compact) {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 whitespace-nowrap text-small font-medium',
+          TONE_CLASSES[tone].text,
+          className,
+        )}
+        {...props}
+      >
+        <span
+          aria-hidden="true"
+          className={cn('size-1.5 rounded-full', TONE_CLASSES[tone].marker)}
+        />
+        {label}
+      </span>
+    );
+  }
+
   return (
-    <Badge tone={tone} {...props}>
+    <Badge tone={tone} className={className} {...props}>
       {label}
     </Badge>
   );

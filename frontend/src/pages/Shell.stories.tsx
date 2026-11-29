@@ -31,7 +31,6 @@ function ShellGuia() {
                 ]}
                 navLabel="Navegación de demostración"
                 sessionInfo={<span>Rol de demostración</span>}
-                tone="medico"
                 roleLabel="Médico"
               >
                 <div className="space-y-2">

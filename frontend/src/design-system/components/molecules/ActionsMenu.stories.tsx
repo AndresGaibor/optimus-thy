@@ -61,6 +61,25 @@ export const ConAccionDeshabilitada: Story = {
     const usuario = userEvent.setup();
     await usuario.click(canvas.getByRole('button', { name: 'Acciones de admin@ejemplo.test' }));
     const panel = await within(document.body).findByRole('menu');
-    await expect(within(panel).getByRole('menuitem', { name: 'Desactivar' })).toBeDisabled();
+    const desactivar = within(panel).getByRole('menuitem', { name: 'Desactivar' });
+    await expect(desactivar).toHaveAttribute('aria-disabled', 'true');
+    await usuario.click(desactivar);
+    await expect(panel).toBeInTheDocument();
+  },
+};
+
+export const AbreConArrowUp: Story = {
+  args: { label: 'Acciones de ana@ejemplo.test', items: acciones },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const usuario = userEvent.setup();
+    const disparador = canvas.getByRole('button', { name: 'Acciones de ana@ejemplo.test' });
+    disparador.focus();
+    await usuario.keyboard('{ArrowUp}');
+    const panel = await within(document.body).findByRole('menu');
+    await expect(within(panel).getByRole('menuitem', { name: 'Desactivar' })).toHaveFocus();
+    await usuario.keyboard('{Escape}');
+    await expect(panel).not.toBeInTheDocument();
+    await expect(disparador).toHaveFocus();
   },
 };

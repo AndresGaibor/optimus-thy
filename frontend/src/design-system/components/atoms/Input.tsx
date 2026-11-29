@@ -33,7 +33,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       type={type}
       className={cn(
         CONTROL_CLASSES,
-        'h-10 py-2 file:border-0 file:bg-transparent file:text-sm file:font-medium',
+        'h-9 file:border-0 file:bg-transparent file:text-sm file:font-medium',
         startIcon ? 'pl-10' : undefined,
         className,
       )}

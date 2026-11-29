@@ -16,7 +16,8 @@ const buttonVariants = cva(
     variants: {
       /** Variante visual (predeterminada: `default`). */
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default:
+          'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed',
         destructive: 'bg-danger text-danger-foreground hover:bg-danger/90',
         outline: 'border border-input bg-background text-foreground hover:bg-border-subtle',
         secondary: 'bg-border-subtle text-foreground hover:bg-border',
@@ -25,10 +26,10 @@ const buttonVariants = cva(
       },
       /** Tamaño de alto y padding (predeterminado: `default`). */
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-9 px-3',
-        lg: 'h-11 px-8',
-        icon: 'size-10',
+        default: 'h-9 px-3',
+        sm: 'h-8 px-3',
+        lg: 'h-11 px-3',
+        icon: 'size-9',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },
@@ -68,7 +69,7 @@ export type ButtonProps = ButtonBaseProps &
  * ## Accesibilidad
  * Renderiza un `<button>` nativo o compone el hijo con Radix Slot. Conserva el teclado y el foco nativo; `loading` añade `aria-busy` y deshabilita el botón. El texto del hijo es el nombre accesible.
  * ## Responsive
- * No tiene breakpoints; conserva la altura del tamaño elegido (`default` 40px, `sm` 36px, `lg` 44px, `icon` 40px) en 360, 768 y 1366 px.
+ * No tiene breakpoints; conserva la altura del tamaño elegido (`default` 36px, `sm` 32px, `lg` 44px, `icon` 36px) en 360, 768 y 1366 px.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { className, variant, size, asChild, loading, children, disabled, type, ...props },

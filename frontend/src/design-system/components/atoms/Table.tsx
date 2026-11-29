@@ -123,7 +123,7 @@ export const TableRow = forwardRef<HTMLTableRowElement, HTMLAttributes<HTMLTable
  * ## Accesibilidad
  * Renderiza `<th scope={scope}>` con valor predeterminado `scope="col"`; no añade otros atributos `aria-*`.
  * ## Responsive
- * Usa `h-11 whitespace-nowrap px-4 text-left align-middle text-sm`; no cambia por breakpoint a 360, 768 y 1366 px.
+ * Usa `h-9 whitespace-nowrap bg-surface-subtle px-3 text-left align-middle text-small`; no cambia por breakpoint a 360, 768 y 1366 px.
  */
 export const TableHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLTableCellElement>>(
   function TableHead({ className, scope = 'col', ...props }, ref) {
@@ -132,7 +132,7 @@ export const TableHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLT
         ref={ref}
         scope={scope}
         className={cn(
-          'h-11 whitespace-nowrap px-4 text-left align-middle text-sm font-medium text-muted-foreground',
+          'h-9 whitespace-nowrap bg-surface-subtle px-3 text-left align-middle text-small font-medium text-muted-foreground',
           className,
         )}
         {...props}
@@ -151,10 +151,10 @@ export const TableHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLT
  * ## Accesibilidad
  * Renderiza `<td>` sin añadir atributos `aria-*`; su contexto de fila y encabezados aporta la estructura tabular.
  * ## Responsive
- * Usa `px-4 py-3 align-middle` sin breakpoints; permanece como celda de tabla a 360, 768 y 1366 px.
+ * Usa `px-3 py-3 align-middle text-sm` sin breakpoints; permanece como celda de tabla a 360, 768 y 1366 px.
  */
 export const TableCell = forwardRef<HTMLTableCellElement, TdHTMLAttributes<HTMLTableCellElement>>(
   function TableCell({ className, ...props }, ref) {
-    return <td ref={ref} className={cn('px-4 py-3 align-middle', className)} {...props} />;
+    return <td ref={ref} className={cn('px-3 py-3 align-middle text-sm', className)} {...props} />;
   },
 );

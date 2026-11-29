@@ -1,35 +1,25 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Activity, LogOut, Menu, X, type LucideIcon } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
-import { cn } from '../../lib/cn';
-import { ROLE_CLASSES, type RoleKey } from '../../tones';
 import { BrandMark } from '../atoms/BrandMark';
 import { Button } from '../atoms/Button';
+import { SidebarBody, type SidebarNavItem } from './SidebarBody';
 
-/** Elemento de navegación del marco lateral. */
-export interface SidebarNavItem {
-  /** Ruta interna de destino. */
-  to: string;
-  /** Texto del enlace. */
-  label: string;
-  /** Icono opcional del elemento. */
-  icon?: LucideIcon;
-  /** Coincidencia exacta de ruta para el estado activo. */
-  end?: boolean;
-}
+export type { SidebarNavItem } from './SidebarBody';
 
 export interface SidebarLayoutProps {
-  /** Elementos de la navegación. */
+  /** Elementos de la navegación principal. */
   navItems: SidebarNavItem[];
   /** Nombre accesible de la navegación; por defecto, «Navegación principal». */
   navLabel?: string;
-  /** Identidad de la sesión (p. ej. `RoleBadge`); no la gestiona. */
-  sessionInfo?: ReactNode;
+  /** Identidad de la sesión (p. ej. `ProfileMenu`); no la gestiona. */
+  sessionInfo?: ReactNode | undefined;
   /** Acciones de sesión. */
-  sessionActions?: ReactNode;
+  sessionActions?: ReactNode | undefined;
+  /** Enlaces utilitarios bajo la navegación, antes del control de cuenta. */
+  footerNavItems?: SidebarNavItem[] | undefined;
   /** Marca opcional; por defecto, `BrandMark`. */
-  brand?: ReactNode;
+  brand?: ReactNode | undefined;
   /** Texto del enlace para saltar al contenido; valor predeterminado «Saltar al contenido». */
   skipLinkLabel?: string;
   /** Nombre del botón que abre el menú móvil; valor predeterminado «Abrir menú». */
@@ -38,8 +28,6 @@ export interface SidebarLayoutProps {
   closeMenuLabel?: string;
   /** `id` del `<main>`, destino del enlace de salto; por defecto, `contenido`. */
   mainId?: string;
-  /** Tono de rol para la marca y el estado activo. */
-  tone?: RoleKey | undefined;
   /** Etiqueta del rol mostrada bajo la marca. */
   roleLabel?: string | undefined;
   /** Acción de cambio de rol. */
@@ -50,129 +38,29 @@ export interface SidebarLayoutProps {
   children: ReactNode;
 }
 
-interface SidebarBodyProps extends Pick<
-  SidebarLayoutProps,
-  | 'navItems'
-  | 'navLabel'
-  | 'sessionInfo'
-  | 'sessionActions'
-  | 'brand'
-  | 'tone'
-  | 'roleLabel'
-  | 'onRoleChange'
-  | 'roleChangeLabel'
-> {
-  onNavigate?: () => void;
-}
-
-function BrandBlock({ tone, roleLabel }: { tone: RoleKey; roleLabel?: string | undefined }) {
-  if (!tone) return null;
-  const classes = ROLE_CLASSES[tone];
-  const label = roleLabel;
-  return (
-    <div className="flex items-center gap-3">
-      <span
-        className={cn(
-          'inline-flex size-10 shrink-0 items-center justify-center rounded-full',
-          classes.solid,
-        )}
-        aria-hidden="true"
-      >
-        <Activity className="size-6" />
-      </span>
-      <div className="flex flex-col">
-        <span className="text-lg font-bold tracking-tight text-foreground">OPTIMUS-THY</span>
-        {label ? <span className={cn('text-xs font-medium', classes.text)}>{label}</span> : null}
-      </div>
-    </div>
-  );
-}
-
-function SidebarBody({
-  navItems,
-  navLabel,
-  sessionInfo,
-  sessionActions,
-  brand,
-  tone,
-  roleLabel,
-  onRoleChange,
-  roleChangeLabel = 'Cambiar rol',
-  onNavigate,
-}: SidebarBodyProps) {
-  const activeClass = tone
-    ? cn(ROLE_CLASSES[tone].tint, ROLE_CLASSES[tone].text)
-    : 'bg-brand/10 text-brand';
-  return (
-    <div className="flex min-h-full flex-col gap-4 p-4">
-      <div className="border-b border-border px-2 py-3">
-        {tone ? <BrandBlock tone={tone} roleLabel={roleLabel} /> : (brand ?? <BrandMark />)}
-      </div>
-      <nav aria-label={navLabel} className="flex-1">
-        <ul className="flex flex-col gap-1">
-          {navItems.map(({ to, label, icon: Icon, end }, index) => (
-            <li key={to || `nav-${index}`}>
-              <NavLink
-                to={to}
-                {...(end !== undefined ? { end } : {})}
-                {...(onNavigate ? { onClick: onNavigate } : {})}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    isActive
-                      ? activeClass
-                      : 'text-muted-foreground hover:bg-border-subtle hover:text-foreground',
-                  )
-                }
-              >
-                {Icon ? <Icon aria-hidden="true" className="size-5 shrink-0" /> : null}
-                {label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="flex flex-col gap-2 border-t border-border pt-4">
-        {sessionInfo ? <div className="text-sm text-muted-foreground">{sessionInfo}</div> : null}
-        {onRoleChange ? (
-          <button
-            type="button"
-            onClick={onRoleChange}
-            className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm font-medium text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <LogOut aria-hidden="true" className="size-5 shrink-0" />
-            {roleChangeLabel}
-          </button>
-        ) : null}
-        {sessionActions}
-      </div>
-    </div>
-  );
-}
-
 /**
  * ## Cuándo usarlo
  * Para organizar páginas autenticadas con navegación lateral, sesión y contenido.
  * ## Cuándo no usarlo
  * No lo uses en páginas públicas ni para decidir permisos.
  * ## Anatomía
- * Enlace de salto, navegación lateral en escritorio, menú modal en móvil, cabecera y `<main>`.
+ * Enlace de salto, barra lateral fija de 232 px, cabecera móvil, cajón modal y `<main>`; la marca y el rol se comparten en ambos modos.
  * ## Accesibilidad
- * El enlace de salto apunta al `<main id={mainId}>`; el menú móvil usa `aria-expanded` indirectamente vía Radix, `aria-label` en abrir/cerrar y título accesible. Escape/cierre restauran foco; los enlaces y botones son teclado operables.
+ * El enlace de salto apunta al `<main id={mainId}>`; el cajón usa `aria-expanded` vía Radix, `aria-label` en abrir/cerrar y título accesible. Escape/cierre restauran foco; los enlaces y botones son teclado operables.
  * ## Responsive
- * Menos de 64rem muestra cabecera y menú (`lg:hidden`); a 1366 px la barra fija aparece (`lg:block`) y el layout pasa a fila (`lg:flex-row`). Contenido fluye a 360/768 px.
+ * Menos de 64rem muestra cabecera y menú (`lg:hidden`); a 1366 px la barra de 232 px (`w-(--width-sidebar)`) aparece (`lg:block`) y el layout pasa a fila. El contenido usa 16 px de padding por debajo de 64rem y 24 px desde 64rem.
  */
 export function SidebarLayout({
   navItems,
   navLabel = 'Navegación principal',
   sessionInfo,
   sessionActions,
+  footerNavItems,
   brand = <BrandMark />,
   skipLinkLabel = 'Saltar al contenido',
   menuLabel = 'Abrir menú',
   closeMenuLabel = 'Cerrar menú',
   mainId = 'contenido',
-  tone,
   roleLabel,
   onRoleChange,
   roleChangeLabel = 'Cambiar rol',
@@ -201,8 +89,8 @@ export function SidebarLayout({
     navLabel,
     sessionInfo,
     sessionActions,
+    footerNavItems,
     brand,
-    tone,
     roleLabel,
     onRoleChange,
     roleChangeLabel,
@@ -222,12 +110,12 @@ export function SidebarLayout({
       <aside
         ref={desktopSidebarRef}
         tabIndex={-1}
-        className="hidden w-64 shrink-0 border-r border-border bg-surface lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto"
+        className="hidden w-(--width-sidebar) shrink-0 border-r border-border bg-surface-sidebar lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto"
       >
         <SidebarBody {...bodyProps} />
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-surface px-4 py-2 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-surface-sidebar px-4 py-2 lg:hidden">
         <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogPrimitive.Trigger asChild>
             <Button variant="outline" size="icon" aria-label={menuLabel}>
@@ -248,7 +136,7 @@ export function SidebarLayout({
                   desktopSidebarRef.current?.querySelector<HTMLElement>('nav a[href]');
                 (firstNavLink ?? desktopSidebarRef.current)?.focus();
               }}
-              className="fixed inset-y-0 left-0 z-50 w-[min(20rem,85vw)] overflow-y-auto border-r border-border bg-surface text-foreground shadow-xl focus:outline-none lg:hidden motion-reduce:transition-none"
+              className="fixed inset-y-0 left-0 z-50 w-[min(20rem,85vw)] overflow-y-auto border-r border-border bg-surface-sidebar text-foreground shadow-xl focus:outline-none lg:hidden motion-reduce:transition-none"
             >
               <DialogPrimitive.Title className="sr-only">{navLabel}</DialogPrimitive.Title>
               <DialogPrimitive.Close
@@ -261,11 +149,18 @@ export function SidebarLayout({
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         </DialogPrimitive.Root>
-        {tone ? <BrandBlock tone={tone} roleLabel={roleLabel} /> : brand}
+        <div className="flex flex-col gap-1">
+          {brand ?? <BrandMark />}
+          {roleLabel ? (
+            <span className="pl-10 text-caption font-medium text-muted-foreground">
+              {roleLabel}
+            </span>
+          ) : null}
+        </div>
       </header>
 
       <main id={mainId} tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
-        <div className="mx-auto w-full max-w-(--content-max-width) space-y-6 p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-(--content-max-width) space-y-6 p-4 lg:p-6">
           {children}
         </div>
       </main>

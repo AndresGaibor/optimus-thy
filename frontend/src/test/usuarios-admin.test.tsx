@@ -1,5 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { AppShell } from '../layout/AppShell';
@@ -76,6 +76,10 @@ async function extraerCuerpo(call: unknown[]): Promise<unknown> {
     }
   }
   return opts.body;
+}
+
+async function abrirMenuAcciones(user: UserEvent, correo: string): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: `Acciones de ${correo}` }));
 }
 
 describe('usuarios admin', () => {
@@ -219,8 +223,9 @@ describe('usuarios admin', () => {
 
     montarApp();
 
+    await abrirMenuAcciones(user, 'maria@hospital.es');
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('menuitem', {
         name: /desactivar usuario maria@hospital\.es/i,
       }),
     );
@@ -306,7 +311,8 @@ describe('usuarios admin', () => {
 
     montarApp();
 
-    await user.click(await screen.findByRole('button', { name: /gestionar roles de maria/i }));
+    await abrirMenuAcciones(user, 'maria@hospital.es');
+    await user.click(await screen.findByRole('menuitem', { name: /gestionar roles de maria/i }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('maria@hospital.es')).toBeInTheDocument();
     expect(within(dialog).getByRole('checkbox', { name: 'Médico' })).toBeChecked();
@@ -527,8 +533,9 @@ describe('usuarios admin', () => {
 
     montarApp();
 
+    await abrirMenuAcciones(user, 'maria@hospital.es');
     await user.click(
-      await screen.findByRole('button', { name: /desactivar usuario maria@hospital\.es/i }),
+      await screen.findByRole('menuitem', { name: /desactivar usuario maria@hospital\.es/i }),
     );
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /^desactivar$/i }));
@@ -558,8 +565,9 @@ describe('usuarios admin', () => {
 
     montarApp();
 
+    await abrirMenuAcciones(user, 'maria@hospital.es');
     await user.click(
-      await screen.findByRole('button', { name: /activar usuario maria@hospital\.es/i }),
+      await screen.findByRole('menuitem', { name: /activar usuario maria@hospital\.es/i }),
     );
 
     expect(await screen.findByText(/maria@hospital\.es activado/i)).toBeInTheDocument();
@@ -661,8 +669,9 @@ describe('usuarios admin', () => {
 
     montarApp();
 
+    await abrirMenuAcciones(user, 'prueba.api.1793854938@example.institucion-larga.test');
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('menuitem', {
         name: /copiar correo de prueba\.api\.1793854938/i,
       }),
     );
@@ -676,6 +685,7 @@ describe('usuarios admin', () => {
   });
 
   it('la propia cuenta no ofrece desactivarse', async () => {
+    const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(responderJson(mockSessionAdmin));
     fetchMock.mockResolvedValueOnce(
       responderJson({
@@ -696,10 +706,11 @@ describe('usuarios admin', () => {
 
     montarApp();
 
-    const item = await screen.findByRole('button', {
+    await abrirMenuAcciones(user, 'admin@t.com');
+    const item = await screen.findByRole('menuitem', {
       name: /desactivar usuario admin@t\.com/i,
     });
-    expect(item).toBeDisabled();
+    expect(item).toHaveAttribute('aria-disabled', 'true');
     expect(item).toHaveAttribute('title', 'No puedes desactivar tu propia cuenta');
   });
 
@@ -725,7 +736,12 @@ describe('usuarios admin', () => {
 
     montarApp();
 
-    const accion = await screen.findByRole('button', {
+    const acciones = await screen.findByRole('button', {
+      name: /acciones de maria@hospital\.es/i,
+    });
+    acciones.focus();
+    await user.keyboard('{Enter}');
+    const accion = await screen.findByRole('menuitem', {
       name: /desactivar usuario maria@hospital\.es/i,
     });
     accion.focus();

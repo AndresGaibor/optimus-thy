@@ -31,7 +31,7 @@ describe('Pagination (HT-021)', () => {
     render(
       <Pagination total={0} limit={25} offset={0} onOffsetChange={() => {}} itemLabel="usuario" />,
     );
-    expect(screen.getByText('Sin usuarios')).toBeInTheDocument();
+    expect(screen.getByText('0 usuarios')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Anterior' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument();
   });
@@ -40,7 +40,7 @@ describe('Pagination (HT-021)', () => {
     render(
       <Pagination total={1} limit={25} offset={0} onOffsetChange={() => {}} itemLabel="usuario" />,
     );
-    expect(screen.getByText('Mostrando 1 de 1 usuario')).toBeInTheDocument();
+    expect(screen.getByText('1 usuario')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Paginación' })).toBeInTheDocument();
   });
