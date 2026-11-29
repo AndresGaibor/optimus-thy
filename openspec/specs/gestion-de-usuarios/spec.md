@@ -23,7 +23,8 @@ La tabla SHALL mostrar nombre y correo en una sola columna «Usuario», con el n
 #### Scenario: Datos largos
 
 - **WHEN** el nombre o el correo exceden el ancho de la columna
-- **THEN** el texto se recorta con puntos suspensivos y el valor completo queda disponible como título
+- **THEN** el contenido se envuelve en varias líneas sin truncar el nombre
+- **AND** el correo conserva todos sus caracteres y la fila crece en altura
 - **AND** la fila no provoca desbordamiento horizontal de la página
 
 ### Requirement: Roles como texto
@@ -70,3 +71,48 @@ La paginación SHALL indicar el recuento visible sobre el total filtrado y SHALL
 
 - **WHEN** el total filtrado supera el tamaño de página
 - **THEN** se muestra «Mostrando A–B de N usuarios» con Anterior y Siguiente
+
+### Requirement: superficie integrada
+
+Usuarios SHALL usar `DataPanel` con filtros en la zona superior, tabla inmediatamente después y paginación en el pie, conservando estados, ordenación y callbacks.
+
+#### Scenario: sin espacio adicional
+- **GIVEN** el listado cargado
+- **WHEN** se inspecciona el divisor de filtros
+- **THEN** no hay 16 px adicionales antes del encabezado de tabla
+
+### Requirement: tabla adaptable
+
+Las filas SHALL medir 52–56 px como mínimo y permitir crecimiento. En móvil SHALL mostrarse solo el disparador del menú en una columna compacta, con Editar como primera acción y la información esencial visible.
+
+#### Scenario: menú móvil
+- **GIVEN** un viewport de 390 px
+- **WHEN** se abre el menú de un usuario
+- **THEN** la primera acción es Editar y no se reserva una columna de 128 px para acciones
+
+### Requirement: acciones legibles
+
+Las etiquetas visibles del menú SHALL ser «Gestionar roles», «Copiar correo», «Activar usuario» o «Desactivar usuario», con separador antes de la acción de estado y el correo solo en el nombre accesible cuando aporte contexto.
+
+#### Scenario: cuenta propia
+- **GIVEN** la cuenta con la sesión activa
+- **WHEN** se abre su menú
+- **THEN** la acción de desactivar está deshabilitada y explica por qué
+
+### Requirement: anchos de tabla
+
+En escritorio, la tabla SHALL reservar 80 px para Estado y entre 112 y 128 px para Acciones. El espacio restante SHALL repartirse 43 % para Usuario, 22 % para Institución y 35 % para Roles. Las filas SHALL medir al menos 52 px y crecer con el contenido.
+
+#### Scenario: escritorio de referencia
+
+- **GIVEN** un viewport de 1366 px
+- **WHEN** se mide la cabecera de la tabla
+- **THEN** las tres primeras columnas respetan la proporción 43/22/35 del espacio disponible
+- **AND** Estado mide 80 px y Acciones 128 px
+
+#### Scenario: móvil
+
+- **GIVEN** un viewport de 390 px
+- **WHEN** se muestra la tabla
+- **THEN** solo permanece la columna compacta de acciones con el disparador del menú
+- **AND** no aparece una columna de 128 px para acciones

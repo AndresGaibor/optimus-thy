@@ -41,13 +41,13 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
       icon: ClipboardList,
       group: 'Gestión clínica',
     },
+    { to: '/medico/inferencia', label: 'Inferencia', icon: Activity, group: 'Apoyo de IA' },
     {
       to: '/medico/comparacion',
       label: 'Comparación',
       icon: LayoutDashboard,
       group: 'Apoyo de IA',
     },
-    { to: '/medico/inferencia', label: 'Inferencia', icon: Activity, group: 'Apoyo de IA' },
   ],
   investigador: [
     {
@@ -56,13 +56,13 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
       icon: LayoutDashboard,
       group: 'Datos',
     },
+    { to: '/investigador/datasets', label: 'Datasets', icon: Database, group: 'Datos' },
     {
       to: '/investigador/predicciones',
       label: 'Predicciones',
       icon: FileText,
-      group: 'Datos',
+      group: 'Evaluación',
     },
-    { to: '/investigador/datasets', label: 'Datasets', icon: Database, group: 'Datos' },
     { to: '/investigador/metricas', label: 'Métricas', icon: Activity, group: 'Evaluación' },
     { to: '/investigador/errores', label: 'Errores', icon: AlertTriangle, group: 'Evaluación' },
     {
@@ -78,15 +78,20 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
       to: '/administrador/usuarios',
       label: 'Usuarios',
       icon: Users,
-      group: 'Acceso y organización',
+      group: 'Organización',
     },
     {
       to: '/administrador/instituciones',
       label: 'Instituciones',
       icon: Building2,
-      group: 'Acceso y organización',
+      group: 'Organización',
     },
-    { to: '/administrador/roles', label: 'Roles', icon: ShieldCheck, group: 'Sistema' },
+    {
+      to: '/administrador/roles',
+      label: 'Roles y permisos',
+      icon: ShieldCheck,
+      group: 'Organización',
+    },
     { to: '/administrador/modelos', label: 'Modelos de IA', icon: Cpu, group: 'Sistema' },
     { to: '/administrador/correo', label: 'Correo', icon: Mail, group: 'Sistema' },
     {

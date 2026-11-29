@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../design-system/components/atoms/Button';
+import { DataPanel } from '../../design-system/components/organisms/DataPanel';
 import { Checkbox } from '../../design-system/components/atoms/Checkbox';
 import { Input } from '../../design-system/components/atoms/Input';
 import { Label } from '../../design-system/components/atoms/Label';
 import { Select } from '../../design-system/components/atoms/Select';
-import { Spinner } from '../../design-system/components/atoms/Spinner';
 import { Callout } from '../../design-system/components/molecules/Callout';
-import { EmptyState } from '../../design-system/components/molecules/EmptyState';
 import { Field } from '../../design-system/components/molecules/Field';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
 import { Pagination } from '../../design-system/components/molecules/Pagination';
@@ -23,8 +23,8 @@ import {
 } from '../../api/usuarios';
 import { obtenerEtiquetaRol } from './etiquetas-rol';
 import { useCambioEstadoUsuario } from './useCambioEstadoUsuario';
+import { UsuariosContenido } from './UsuariosContenido';
 import { UsuariosFiltros } from './UsuariosFiltros';
-import { UsuariosTabla } from './UsuariosTabla';
 import { type BackendRole } from '../../session/roles';
 import { useSession } from '../../session/SessionContext';
 
@@ -338,57 +338,52 @@ export function UsuariosPage() {
 
   const hayFiltrosActivos = busqueda !== '' || filtroInstitucion !== '' || filtroEstado !== '';
 
-  const contenido = useMemo(() => {
-    if (cargando) {
-      return (
-        <div className="flex items-center justify-center py-12">
-          <Spinner aria-label="Cargando usuarios" />
-        </div>
-      );
-    }
+  return (
+    <section className="space-y-6">
+      <PageHeader
+        title="Usuarios"
+        description="Gestiona el acceso, los roles y la asignación de instituciones."
+        actions={
+          <Button onClick={abrirCrear}>
+            <Plus aria-hidden="true" className="size-4" />
+            Nuevo usuario
+          </Button>
+        }
+      />
 
-    if (error) {
-      return (
-        <Callout tone="danger" title="Error">
-          <div className="flex flex-col gap-3">
-            <p>{error}</p>
-            <div>
-              <Button variant="secondary" size="sm" onClick={() => void cargarDatos()}>
-                Reintentar
-              </Button>
-            </div>
-          </div>
-        </Callout>
-      );
-    }
-
-    if (usuarios.length === 0) {
-      return (
-        <EmptyState
-          as="h2"
-          title={hayFiltrosActivos ? 'Sin resultados' : 'Sin usuarios'}
-          description={
-            hayFiltrosActivos
-              ? 'Ningún usuario coincide con los filtros aplicados.'
-              : 'Todavía no hay usuarios registrados.'
-          }
-          {...(hayFiltrosActivos
-            ? {
-                action: (
-                  <Button variant="secondary" size="sm" onClick={limpiarFiltros}>
-                    Limpiar filtros
-                  </Button>
-                ),
-              }
-            : {})}
-        />
-      );
-    }
-
-    return (
-      <div className="flex flex-col gap-4">
-        <UsuariosTabla
+      <DataPanel
+        filters={
+          <UsuariosFiltros
+            busqueda={busqueda}
+            onBusqueda={cambiarBusqueda}
+            filtroEstado={filtroEstado}
+            onEstado={cambiarFiltroEstado}
+            filtroInstitucion={filtroInstitucion}
+            onInstitucion={cambiarFiltroInstitucion}
+            instituciones={Array.isArray(instituciones) ? instituciones : []}
+            hayFiltrosActivos={hayFiltrosActivos}
+            onLimpiar={limpiarFiltros}
+          />
+        }
+        footer={
+          !cargando && !error && usuarios.length > 0 ? (
+            <Pagination
+              total={total}
+              limit={LIMITE_POR_PAGINA}
+              offset={desplazamiento}
+              onOffsetChange={setDesplazamiento}
+              itemLabel="usuario"
+            />
+          ) : null
+        }
+      >
+        <UsuariosContenido
+          cargando={cargando}
+          error={error}
           usuarios={usuarios}
+          hayFiltrosActivos={hayFiltrosActivos}
+          onReintentar={() => void cargarDatos()}
+          onLimpiarFiltros={limpiarFiltros}
           orden={orden}
           direccion={direccion}
           onOrden={cambiarOrden}
@@ -400,61 +395,7 @@ export function UsuariosPage() {
           correoSesion={usuarioSesion?.correo}
           cambiandoEstadoId={estado.enCursoId}
         />
-
-        <Pagination
-          total={total}
-          limit={LIMITE_POR_PAGINA}
-          offset={desplazamiento}
-          onOffsetChange={setDesplazamiento}
-          itemLabel="usuario"
-          className="border-t border-border pt-4"
-        />
-      </div>
-    );
-  }, [
-    cargando,
-    error,
-    estado.error,
-    estado.aviso,
-    estado.enCursoId,
-    estado.solicitar,
-    usuarioSesion?.correo,
-    hayFiltrosActivos,
-    limpiarFiltros,
-    usuarios,
-    orden,
-    direccion,
-    cambiarOrden,
-    total,
-    desplazamiento,
-    cargarDatos,
-    abrirEditar,
-    abrirRoles,
-  ]);
-
-  return (
-    <section className="space-y-6">
-      <PageHeader
-        title="Usuarios"
-        description="Gestión de usuarios, roles y asignación de institución."
-        actions={<Button onClick={abrirCrear}>Nuevo usuario</Button>}
-      />
-
-      <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
-        <UsuariosFiltros
-          busqueda={busqueda}
-          onBusqueda={cambiarBusqueda}
-          filtroEstado={filtroEstado}
-          onEstado={cambiarFiltroEstado}
-          filtroInstitucion={filtroInstitucion}
-          onInstitucion={cambiarFiltroInstitucion}
-          instituciones={Array.isArray(instituciones) ? instituciones : []}
-          hayFiltrosActivos={hayFiltrosActivos}
-          onLimpiar={limpiarFiltros}
-        />
-
-        {contenido}
-      </div>
+      </DataPanel>
 
       <Dialog
         open={dialogoCrearAbierto}

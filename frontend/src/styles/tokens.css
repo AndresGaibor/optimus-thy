@@ -77,6 +77,9 @@
   --text-caption: var(--type-size-caption);
   --text-caption--line-height: var(--type-line-height-caption);
   --text-caption--font-weight: var(--type-weight-caption);
+  --text-metric: var(--type-size-metric);
+  --text-metric--line-height: var(--type-line-height-metric);
+  --text-metric--font-weight: var(--type-weight-metric);
   --spacing: var(--space-unit);
   --spacing-field: var(--space-field);
   --spacing-card: var(--space-card);
@@ -252,6 +255,12 @@
   --text-caption: var(--type-size-caption);
   --text-caption--line-height: var(--type-line-height-caption);
   --text-caption--font-weight: var(--type-weight-caption);
+  --type-size-metric: 2rem;
+  --type-line-height-metric: 1;
+  --type-weight-metric: var(--type-weight-semibold);
+  --text-metric: var(--type-size-metric);
+  --text-metric--line-height: var(--type-line-height-metric);
+  --text-metric--font-weight: var(--type-weight-metric);
 
   /* Spacing */
   --space-unit: 0.25rem;
@@ -293,10 +302,23 @@
   --panel-radius: 0.75rem;
   --sidebar-width: 14.5rem;
   --content-max-width: 88rem;
-  --table-col-user: 35%;
-  --table-col-institucion: 15%;
-  --table-col-roles: 28%;
-  --table-col-estado: 10%;
+  --tablero-grid: 62fr 38fr;
+  --table-col-user: auto;
+  --table-col-institucion: auto;
+  --table-col-roles: auto;
+  --table-col-estado: 5rem;
+  --table-col-acciones-usuarios: 8rem;
+  --table-col-acciones: 8rem;
+}
+
+@media (min-width: 85rem) {
+  :root {
+    --table-col-user: 34.75%;
+    --table-col-institucion: 17.78%;
+    --table-col-roles: 28.28%;
+    --table-col-estado: 7.38%;
+    --table-col-acciones-usuarios: 11.81%;
+  }
 }
 
 .dark {
@@ -360,6 +382,9 @@
   --text-caption: var(--type-size-caption);
   --text-caption--line-height: var(--type-line-height-caption);
   --text-caption--font-weight: var(--type-weight-caption);
+  --text-metric: var(--type-size-metric);
+  --text-metric--line-height: var(--type-line-height-metric);
+  --text-metric--font-weight: var(--type-weight-metric);
   --space-unit: 0.25rem;
   --space-field: calc(var(--space-unit) * 3);
   --space-card: calc(var(--space-unit) * 4);

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { crearHandlers } from '../../mocks/handlers';
 import { SessionProvider } from '../../session/SessionContext';
 import { InstitucionesPage } from './InstitucionesPage';
@@ -28,17 +28,21 @@ export const ConInstituciones: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Hospital Demo');
+    const usuario = userEvent.setup();
     await expect(canvas.getByRole('button', { name: 'Nueva institución' })).toBeInTheDocument();
+    await usuario.click(canvas.getByRole('button', { name: /acciones de hospital demo/i }));
+    const menu = within(canvasElement.ownerDocument.body);
     await expect(
-      canvas.getByRole('button', { name: /editar institución hosp-demo/i }),
+      menu.getByRole('menuitem', { name: /editar institución hosp-demo/i }),
     ).toBeVisible();
     await expect(
-      canvas.getByRole('button', { name: /desactivar institución hosp-demo/i }),
+      menu.getByRole('menuitem', { name: /desactivar institución hosp-demo/i }),
     ).toBeVisible();
+    await usuario.keyboard('{Escape}');
+    await usuario.click(canvas.getByRole('button', { name: /acciones de laboratorio sur/i }));
     await expect(
-      canvas.getByRole('button', { name: /activar institución lab-sur/i }),
+      menu.getByRole('menuitem', { name: /activar institución lab-sur/i }),
     ).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: /acciones de/i })).toBeNull();
-    await expect(canvas.getByText('Mostrando 3 de 3 instituciones')).toBeVisible();
+    await expect(canvas.getByText('3 instituciones')).toBeVisible();
   },
 };

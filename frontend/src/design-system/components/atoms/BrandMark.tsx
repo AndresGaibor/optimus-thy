@@ -22,6 +22,8 @@ export interface BrandMarkProps
   extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'>, VariantProps<typeof markVariants> {
   /** Muestra el nombre “OPTIMUS-THY” junto al símbolo; predeterminado: `true`. Sin él, el símbolo lleva nombre accesible. */
   showWordmark?: boolean;
+  /** Línea secundaria bajo el wordmark, por ejemplo el rol activo. */
+  subtitle?: string | undefined;
 }
 
 /**
@@ -36,7 +38,13 @@ export interface BrandMarkProps
  * ## Responsive
  * No tiene breakpoints; el símbolo mantiene el tamaño elegido (`sm`, `default` o `lg`) a 360, 768 y 1366 px, y el conjunto conserva su disposición en línea.
  */
-export function BrandMark({ size, showWordmark = true, className, ...props }: BrandMarkProps) {
+export function BrandMark({
+  size,
+  showWordmark = true,
+  subtitle,
+  className,
+  ...props
+}: BrandMarkProps) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)} {...props}>
       <span
@@ -50,7 +58,14 @@ export function BrandMark({ size, showWordmark = true, className, ...props }: Br
         </svg>
       </span>
       {showWordmark ? (
-        <span className="text-sm font-semibold text-foreground">OPTIMUS-THY</span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-sm font-semibold text-foreground">OPTIMUS-THY</span>
+          {subtitle ? (
+            <span className="truncate text-caption font-normal text-muted-foreground">
+              {subtitle}
+            </span>
+          ) : null}
+        </span>
       ) : null}
     </span>
   );

@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import remarkGfm from 'remark-gfm';
 import type { StorybookConfig } from '@storybook/react-vite';
@@ -50,9 +52,21 @@ const config: StorybookConfig = {
       }
     }
 
+    const raiz = fileURLToPath(new URL('..', import.meta.url));
+    let modulos = `${raiz}node_modules`;
+    try {
+      modulos = realpathSync(new URL('../node_modules', import.meta.url));
+    } catch {
+      // Sin enlace ni dependencias instaladas se conserva la raíz del proyecto.
+    }
+
     config.server = {
       ...config.server,
       allowedHosts: true,
+      fs: {
+        ...config.server?.fs,
+        allow: [raiz, modulos],
+      },
       hmr: { ...hmr, ...hmrOverrides },
     };
     return config;

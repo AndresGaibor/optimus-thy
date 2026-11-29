@@ -1,20 +1,10 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
-/** Acción seleccionable del menú. */
-export interface ActionsMenuItem {
-  /** Etiqueta visible y nombre accesible. */
-  label: string;
-  /** Ejecuta la acción y cierra el menú. */
-  onSelect: () => void;
-  /** Tono visual; `danger` se reserva para acciones destructivas. */
-  tone?: 'default' | 'danger' | undefined;
-  /** Deshabilita la acción sin cerrar el menú. */
-  disabled?: boolean | undefined;
-  /** Explicación del estado deshabilitado. */
-  title?: string | undefined;
-}
+import { ActionsMenuPanel } from './ActionsMenuPanel';
+import type { ActionsMenuItem, Posicion } from './ActionsMenu.types';
+
+export type { ActionsMenuItem } from './ActionsMenu.types';
 export interface ActionsMenuProps {
   /** Nombre accesible del disparador, p. ej. «Acciones de ana@ejemplo.test». */
   label: string;
@@ -25,7 +15,6 @@ export interface ActionsMenuProps {
   /** Muestra un indicador de progreso junto al disparador. */
   busy?: boolean;
 }
-type Posicion = { top: number; left: number; maxHeight: number; arriba: boolean };
 /**
  * Menú de acciones secundarias de una fila o tarjeta, con disparador de tres puntos.
  *
@@ -56,8 +45,11 @@ export function ActionsMenu({ label, items, disabled = false, busy = false }: Ac
     const rect = disparadorRef.current?.getBoundingClientRect();
     if (!rect) return;
     focoInicialRef.current = focoInicial;
-    const ancho = 208;
-    const alto = Math.min(items.length * 44 + 12, 280);
+    const ancho = 224;
+    const alto = Math.min(
+      items.reduce((total, item) => total + (item.separatorBefore ? 9 : 0) + 36, 8),
+      280,
+    );
     const abajo = Math.max(0, window.innerHeight - rect.bottom - 8);
     const arriba = Math.max(0, rect.top - 8);
     const abrirArriba = abajo < alto && arriba > abajo;
@@ -90,6 +82,31 @@ export function ActionsMenu({ label, items, disabled = false, busy = false }: Ac
       window.removeEventListener('scroll', alDesplazar, true);
     };
   }, [abierto]);
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    const disparador = disparadorRef.current;
+    const panel = panelRef.current;
+    if (!disparador || !panel) return;
+    const rect = disparador.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const abajo = Math.max(0, window.innerHeight - rect.bottom - 8);
+    const arriba = Math.max(0, rect.top - 8);
+    const abrirArriba = abajo < panelRect.height && arriba > abajo;
+    setPosicion((previa) => {
+      if (!previa) return previa;
+      const siguiente = {
+        top: abrirArriba ? rect.top + 4 : rect.bottom + 4,
+        left: Math.max(
+          8,
+          Math.min(rect.right - panelRect.width, window.innerWidth - panelRect.width - 8),
+        ),
+        maxHeight: Math.min(280, abrirArriba ? arriba : abajo),
+        arriba: abrirArriba,
+      };
+      return siguiente;
+    });
+  }, [abierto, items.length]);
+
   useEffect(() => {
     if (!abierto) return;
     const opciones = panelRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
@@ -134,6 +151,17 @@ export function ActionsMenu({ label, items, disabled = false, busy = false }: Ac
         return;
     }
   };
+  const seleccionar = (item: ActionsMenuItem) => {
+    if (item.disabled) return;
+    setAbierto(false);
+    setPosicion(null);
+    item.onSelect();
+    window.setTimeout(() => {
+      if (document.querySelector('[role="dialog"]')) return;
+      if (disparadorRef.current?.isConnected) disparadorRef.current.focus();
+    }, 0);
+  };
+
   return (
     <div className="inline-flex">
       <button
@@ -154,7 +182,7 @@ export function ActionsMenu({ label, items, disabled = false, busy = false }: Ac
           if (evento.key === 'Escape' && abierto) cerrar(true);
         }}
         className={cn(
-          'inline-flex size-9 items-center justify-center rounded-control text-muted-foreground transition-colors',
+          'inline-flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors',
           'hover:bg-surface-subtle hover:text-foreground',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           'disabled:cursor-not-allowed disabled:opacity-50',
@@ -170,50 +198,17 @@ export function ActionsMenu({ label, items, disabled = false, busy = false }: Ac
           <MoreHorizontal aria-hidden="true" className="size-4" />
         )}
       </button>
-      {abierto && posicion
-        ? createPortal(
-            <div
-              ref={panelRef}
-              id={panelId}
-              role="menu"
-              aria-label={label}
-              onKeyDown={alTeclear}
-              style={{
-                top: posicion.top,
-                left: posicion.left,
-                maxHeight: posicion.maxHeight,
-                transform: posicion.arriba ? 'translateY(-100%)' : undefined,
-              }}
-              className="fixed z-50 flex w-52 flex-col gap-0.5 overflow-y-auto rounded-control border border-border bg-surface p-1"
-            >
-              {items.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  role="menuitem"
-                  aria-disabled={item.disabled || undefined}
-                  title={item.title}
-                  onClick={() => {
-                    if (item.disabled) return;
-                    cerrar(true);
-                    item.onSelect();
-                  }}
-                  className={cn(
-                    'flex min-h-9 w-full items-center rounded-control px-2 text-left text-sm font-medium transition-colors',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    item.disabled && 'cursor-not-allowed opacity-50',
-                    item.tone === 'danger'
-                      ? 'text-danger hover:bg-surface-subtle focus-visible:text-danger'
-                      : 'text-foreground hover:bg-surface-subtle',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>,
-            document.body,
-          )
-        : null}
+      {abierto && posicion ? (
+        <ActionsMenuPanel
+          panelId={panelId}
+          label={label}
+          posicion={posicion}
+          items={items}
+          panelRef={panelRef}
+          onKeyDown={alTeclear}
+          onSelect={seleccionar}
+        />
+      ) : null}
     </div>
   );
 }

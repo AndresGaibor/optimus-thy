@@ -74,7 +74,7 @@ export const AdministradorUsuariosYRoles: Story = {
     docs: {
       description: {
         story:
-          'Recorre HU-010 (usuarios) y HU-011 (roles y permisos). Con sesión administrativa llega al listado de usuarios y navega entre Usuarios y Roles por la barra lateral.',
+          'Recorre HU-010 (usuarios) y HU-011 (roles y permisos). Con sesión administrativa llega al tablero y navega a Usuarios y Roles por la barra lateral.',
       },
     },
     router: { initialEntries: ['/login'] },
@@ -94,11 +94,18 @@ export const AdministradorUsuariosYRoles: Story = {
       await userEvent.type(canvas.getByLabelText(/correo electrónico/i), 'admin@demo.test');
       await userEvent.type(canvas.getByLabelText(/contraseña/i), 'clave-demo');
       await userEvent.click(canvas.getByRole('button', { name: 'Entrar' }));
+      await expect(
+        await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
+      ).toBeInTheDocument();
+    });
+
+    await step('Navega a usuarios desde el tablero', async () => {
+      await userEvent.click(canvas.getByRole('link', { name: 'Usuarios' }));
       await expect(await canvas.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
     });
 
     await step('Navega a roles y verifica la matriz', async () => {
-      await userEvent.click(canvas.getByRole('link', { name: 'Roles' }));
+      await userEvent.click(canvas.getByRole('link', { name: 'Roles y permisos' }));
       await expect(
         await canvas.findByRole('table', { name: 'Matriz de permisos por rol' }),
       ).toBeInTheDocument();
@@ -108,6 +115,105 @@ export const AdministradorUsuariosYRoles: Story = {
       await userEvent.click(canvas.getByRole('link', { name: 'Usuarios' }));
       await expect(await canvas.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
     });
+  },
+};
+
+export const AdministradorTablero: Story = {
+  name: 'Administrador, tablero integrado',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Vista integrada del tablero con AppShell, sesión administrativa y datos sintéticos del arnés MSW.',
+      },
+    },
+    router: { initialEntries: ['/administrador/tablero'] },
+    msw: {
+      handlers: crearHandlersFlujo({
+        roles: ['admin'],
+        rolActivo: 'admin',
+        correo: 'admin@demo.test',
+        nombre: 'Administradora Demo',
+      }),
+    },
+    a11y: { test: 'error' },
+  },
+  render: () => (
+    <SessionProvider>
+      <AppRoutes />
+    </SessionProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
+    ).toBeInTheDocument();
+    await expect(await canvas.findByText('Volumen de datos')).toBeInTheDocument();
+    await expect(await canvas.findByText('Estado de los servicios')).toBeInTheDocument();
+  },
+};
+
+export const AdministradorUsuarios: Story = {
+  name: 'Administrador, usuarios integrado',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Vista integrada de Usuarios con AppShell, sesión administrativa y datos sintéticos del arnés MSW.',
+      },
+    },
+    router: { initialEntries: ['/administrador/usuarios'] },
+    msw: {
+      handlers: crearHandlersFlujo({
+        roles: ['admin'],
+        rolActivo: 'admin',
+        correo: 'admin@demo.test',
+        nombre: 'Administradora Demo',
+      }),
+    },
+    a11y: { test: 'error' },
+  },
+  render: () => (
+    <SessionProvider>
+      <AppRoutes />
+    </SessionProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
+    await expect(await canvas.findByText('ana.garcia@example.test')).toBeInTheDocument();
+  },
+};
+
+export const AdministradorInstituciones: Story = {
+  name: 'Administrador, instituciones integrado',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Vista integrada de Instituciones con AppShell, sesión administrativa y datos sintéticos del arnés MSW.',
+      },
+    },
+    router: { initialEntries: ['/administrador/instituciones'] },
+    msw: {
+      handlers: crearHandlersFlujo({
+        roles: ['admin'],
+        rolActivo: 'admin',
+        correo: 'admin@demo.test',
+        nombre: 'Administradora Demo',
+      }),
+    },
+    a11y: { test: 'error' },
+  },
+  render: () => (
+    <SessionProvider>
+      <AppRoutes />
+    </SessionProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: 'Instituciones' })).toBeInTheDocument();
+    await expect(await canvas.findByText('Hospital Demo')).toBeInTheDocument();
   },
 };
 
@@ -192,7 +298,7 @@ export const CambioDeRolActivo: Story = {
     docs: {
       description: {
         story:
-          'Recorre HU-003 (rol activo). Una cuenta multirrol de demostración inicia en médico y cambia a administrador desde la barra lateral, aterrizando en gestión de usuarios.',
+          'Recorre HU-003 (rol activo). Una cuenta multirrol de demostración inicia en médico y cambia a administrador desde la barra lateral, aterrizando en el tablero.',
       },
     },
     router: { initialEntries: ['/'] },
@@ -221,7 +327,9 @@ export const CambioDeRolActivo: Story = {
     await step('Cambia al rol administrador', async () => {
       await userEvent.click(canvas.getByRole('button', { name: /persona demo multirrol/i }));
       await userEvent.click(canvas.getByRole('button', { name: /^administrador$/i }));
-      await expect(await canvas.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
+      await expect(
+        await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
+      ).toBeInTheDocument();
     });
   },
 };

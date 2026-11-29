@@ -1,5 +1,6 @@
 import { Pencil, Power, PowerOff } from 'lucide-react';
 import {
+  ActionsMenu,
   Button,
   StatusBadge,
   Table,
@@ -10,6 +11,7 @@ import {
   TableRow,
 } from '../../design-system';
 import type { InstitucionAdmin } from '../../api/instituciones';
+import { useEsMovil } from './useEsMovil';
 
 export interface InstitucionesTablaProps {
   instituciones: InstitucionAdmin[];
@@ -25,62 +27,89 @@ export function InstitucionesTabla({
   onActivar,
   onSolicitarDesactivar,
 }: InstitucionesTablaProps) {
+  const movil = useEsMovil();
+
   return (
-    <Table caption="Listado de instituciones" className="table-fixed">
+    <Table
+      caption="Listado de instituciones"
+      className="table-fixed"
+      containerClassName="rounded-none"
+    >
       <TableHeader>
         <TableRow>
-          <TableHead>Nombre</TableHead>
-          <TableHead className="w-32">Código</TableHead>
-          <TableHead className="w-40 text-right">Usuarios activos</TableHead>
+          <TableHead>Institución</TableHead>
+          <TableHead className="hidden w-32 text-right sm:table-cell">Usuarios activos</TableHead>
           <TableHead className="w-28">Estado</TableHead>
-          <TableHead className="w-64 px-2">Acciones</TableHead>
+          <TableHead className="w-28 px-2 sm:w-32">
+            <span className="sr-only">Acciones</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {instituciones.map((institucion) => (
           <TableRow key={institucion.id}>
-            <TableCell className="py-7 font-medium text-foreground">{institucion.nombre}</TableCell>
-            <TableCell className="py-7">{institucion.codigo}</TableCell>
-            <TableCell className="py-7 text-right tabular-nums">
+            <TableCell className="py-2">
+              <div className="flex flex-col gap-0.5">
+                <span className="break-words text-body font-medium text-foreground">
+                  {institucion.nombre}
+                </span>
+                <span className="text-small text-muted-foreground">{institucion.codigo}</span>
+                <span className="text-small text-muted-foreground sm:hidden">
+                  {institucion.usuarios_activos} usuarios activos
+                </span>
+              </div>
+            </TableCell>
+            <TableCell className="hidden py-2 text-right tabular-nums sm:table-cell">
               {institucion.usuarios_activos}
             </TableCell>
-            <TableCell className="py-7">
-              <StatusBadge kind="user" status={institucion.activa ? 'Activo' : 'Inactivo'} />
+            <TableCell className="py-2">
+              <StatusBadge
+                kind="user"
+                status={institucion.activa ? 'Activo' : 'Inactivo'}
+                compact
+              />
             </TableCell>
-            <TableCell className="px-2 py-5">
-              <div className="flex flex-nowrap items-center gap-2">
+            <TableCell className="px-0.5 py-2">
+              <div className="flex items-center justify-end gap-0.5">
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  aria-label={`Editar institución ${institucion.codigo}`}
                   onClick={() => onEditar(institucion)}
+                  aria-label={`Editar institución ${institucion.codigo}`}
+                  className="hidden whitespace-nowrap text-primary hover:text-primary sm:inline-flex"
                 >
-                  <Pencil aria-hidden className="size-4" />
+                  <Pencil aria-hidden="true" className="size-4" />
                   Editar
                 </Button>
-                {institucion.activa ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Desactivar institución ${institucion.codigo}`}
-                    onClick={() => onSolicitarDesactivar(institucion)}
-                    className="border-danger/40 text-danger hover:bg-danger/10"
-                  >
-                    <PowerOff aria-hidden className="size-4" />
-                    Desactivar
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Activar institución ${institucion.codigo}`}
-                    onClick={() => onActivar(institucion)}
-                    className="border-success/40 text-success hover:bg-success/10"
-                  >
-                    <Power aria-hidden className="size-4" />
-                    Activar
-                  </Button>
-                )}
+                <ActionsMenu
+                  label={`Acciones de ${institucion.nombre}`}
+                  items={[
+                    ...(movil
+                      ? [
+                          {
+                            label: 'Editar',
+                            accessibleLabel: `Editar institución ${institucion.codigo}`,
+                            icon: Pencil,
+                            onSelect: () => onEditar(institucion),
+                          },
+                        ]
+                      : []),
+                    institucion.activa
+                      ? {
+                          label: 'Desactivar',
+                          accessibleLabel: `Desactivar institución ${institucion.codigo}`,
+                          icon: PowerOff,
+                          tone: 'danger' as const,
+                          onSelect: () => onSolicitarDesactivar(institucion),
+                        }
+                      : {
+                          label: 'Activar',
+                          accessibleLabel: `Activar institución ${institucion.codigo}`,
+                          icon: Power,
+                          onSelect: () => onActivar(institucion),
+                        },
+                  ]}
+                />
               </div>
             </TableCell>
           </TableRow>

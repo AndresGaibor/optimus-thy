@@ -1,5 +1,6 @@
+import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Callout, EmptyState, PageHeader, Spinner } from '../../design-system';
+import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
 import {
   actualizarInstitucion,
   crearInstitucion,
@@ -120,11 +121,16 @@ export function InstitucionesPage() {
   }, [porDesactivar, cambiarEstado]);
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Instituciones"
-        description="Administra las instituciones y sus asignaciones de usuarios."
-        actions={<Button onClick={abrirCrear}>Nueva institución</Button>}
+        description="Gestiona las instituciones y su disponibilidad en el sistema."
+        actions={
+          <Button onClick={abrirCrear}>
+            <Plus aria-hidden="true" className="size-4" />
+            Nueva institución
+          </Button>
+        }
       />
 
       <p role="status" className="sr-only">
@@ -170,19 +176,22 @@ export function InstitucionesPage() {
       ) : null}
 
       {!cargando && !errorCarga && instituciones.length > 0 ? (
-        <div className="flex flex-col gap-3">
+        <DataPanel
+          footer={
+            <p className="text-small text-muted-foreground">
+              {`${instituciones.length} ${
+                instituciones.length === 1 ? 'institución' : 'instituciones'
+              }`}
+            </p>
+          }
+        >
           <InstitucionesTabla
             instituciones={instituciones}
             onEditar={abrirEditar}
             onActivar={(institucion) => void cambiarEstado(institucion, true)}
             onSolicitarDesactivar={setPorDesactivar}
           />
-          <p className="text-sm text-muted-foreground">
-            {`Mostrando ${instituciones.length} de ${instituciones.length} ${
-              instituciones.length === 1 ? 'institución' : 'instituciones'
-            }`}
-          </p>
-        </div>
+        </DataPanel>
       ) : null}
 
       <InstitucionFormularioDialog

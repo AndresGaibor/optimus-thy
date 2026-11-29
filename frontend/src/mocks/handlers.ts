@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import { crearHandlersCorreo } from './handlers-correo';
-
+import { crearHandlerTablero } from './tablero';
 import { eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
 
@@ -12,7 +12,6 @@ import { resultadosOk, resultadosVacios } from './resultados';
  * - GET /usuarios      -> { total, items }
  * - GET /instituciones -> Institucion[]
  */
-
 export type EscenarioApi =
   | 'ok'
   | 'vacio'
@@ -282,6 +281,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       await demorar();
       return HttpResponse.json(escenario === 'vacio' ? eventosVacios : eventosOk);
     }),
+    crearHandlerTablero(escenario),
     http.get(API.resultados, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;

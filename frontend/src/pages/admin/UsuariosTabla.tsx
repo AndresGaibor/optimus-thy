@@ -1,5 +1,8 @@
+import { Copy, Pencil, ShieldCheck, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import type { OrdenUsuarios, Usuario } from '../../api/usuarios';
+import { RolesTexto } from './RolesTexto';
+import { useEsMovil } from './useEsMovil';
 import { Button } from '../../design-system/components/atoms/Button';
 import {
   Table,
@@ -31,21 +34,6 @@ export interface UsuariosTablaProps {
   cambiandoEstadoId?: string | null;
 }
 
-/** Roles como texto: cada uno es un elemento propio, así el salto ocurre entre roles. */
-function RolesTexto({ roles }: { roles: string[] }) {
-  return (
-    <span className="flex flex-wrap gap-x-1 gap-y-1 text-sm text-foreground">
-      {roles.map((rol, indice) => (
-        // El punto viaja con su rol: al cortar línea queda al final, nunca suelto al inicio.
-        <span key={rol} className="whitespace-nowrap">
-          {rol}
-          {indice < roles.length - 1 ? ' · ' : ''}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /** Tabla del listado con edición directa y acciones secundarias agrupadas en menú. */
 export function UsuariosTabla({
   usuarios,
@@ -61,6 +49,7 @@ export function UsuariosTabla({
   cambiandoEstadoId = null,
 }: UsuariosTablaProps) {
   const [copiado, setCopiado] = useState<string | null>(null);
+  const movil = useEsMovil();
 
   const copiarCorreo = async (correo: string) => {
     try {
@@ -82,7 +71,11 @@ export function UsuariosTabla({
       <p role="status" className="sr-only">
         {copiado ? `Correo ${copiado} copiado.` : avisoEstado}
       </p>
-      <Table caption="Listado de usuarios" className="table-fixed">
+      <Table
+        caption="Listado de usuarios"
+        className="table-fixed"
+        containerClassName="rounded-none"
+      >
         <TableHeader>
           <TableRow>
             <EncabezadoOrdenable
@@ -91,21 +84,23 @@ export function UsuariosTabla({
               orden={orden}
               direccion={direccion}
               onOrden={onOrden}
-              className="w-full sm:w-(--table-col-user)"
+              className="sm:w-(--table-col-user)"
             />
-            <TableHead className="hidden sm:table-cell sm:w-(--table-col-institucion)">
+            <TableHead className="hidden w-(--table-col-institucion) sm:table-cell">
               Institución
             </TableHead>
-            <TableHead className="hidden sm:table-cell sm:w-(--table-col-roles)">Roles</TableHead>
+            <TableHead className="hidden w-(--table-col-roles) sm:table-cell">Roles</TableHead>
             <EncabezadoOrdenable
               campo="estado"
               etiqueta="Estado"
               orden={orden}
               direccion={direccion}
               onOrden={onOrden}
-              className="hidden sm:table-cell sm:w-(--table-col-estado)"
+              className="hidden w-(--table-col-estado) sm:table-cell"
             />
-            <TableHead className="w-32 px-2">Acciones</TableHead>
+            <TableHead className="w-10 px-1 sm:w-(--table-col-acciones-usuarios) sm:px-2">
+              <span className="sr-only sm:not-sr-only">Acciones</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -115,20 +110,20 @@ export function UsuariosTabla({
             const estadoEnCurso = cambiandoEstadoId === usuario.id;
             return (
               <TableRow key={usuario.id}>
-                <TableCell className="max-w-0 py-2 align-middle">
+                <TableCell className="py-2 align-middle">
                   <span
-                    className="block truncate text-sm font-medium text-foreground"
+                    className="block break-words text-sm font-medium text-foreground"
                     title={usuario.nombre || 'Sin nombre'}
                   >
                     {usuario.nombre || 'Sin nombre'}
                   </span>
                   <span
-                    className="block truncate text-small text-muted-foreground"
+                    className="block break-words text-small text-muted-foreground"
                     title={usuario.correo}
                   >
                     {usuario.correo}
                   </span>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                  <div className="mt-1 flex flex-col gap-1 sm:hidden">
                     <span className="break-words text-small text-muted-foreground">
                       {usuario.institucion?.nombre || 'Sin institución'}
                     </span>
@@ -140,50 +135,65 @@ export function UsuariosTabla({
                     />
                   </div>
                 </TableCell>
-                <TableCell className="hidden max-w-0 py-4 align-middle sm:table-cell">
-                  <span
-                    className="block truncate text-foreground"
-                    title={usuario.institucion?.nombre || 'Sin institución'}
-                  >
+                <TableCell className="hidden py-2 align-middle sm:table-cell">
+                  <span className="block break-words text-foreground">
                     {usuario.institucion?.nombre || 'Sin institución'}
                   </span>
                 </TableCell>
-                <TableCell className="hidden py-4 align-middle sm:table-cell">
+                <TableCell className="hidden py-2 align-middle sm:table-cell">
                   <RolesTexto roles={roles} />
                 </TableCell>
-                <TableCell className="hidden py-4 align-middle sm:table-cell">
+                <TableCell className="hidden py-2 align-middle sm:table-cell">
                   <StatusBadge
                     kind="user"
                     status={usuario.activo ? 'Activo' : 'Inactivo'}
                     compact
                   />
                 </TableCell>
-                <TableCell className="px-2 py-2 align-middle">
-                  <div className="flex items-center gap-2">
+                <TableCell className="px-0.5 py-2 align-middle">
+                  <div className="flex items-center gap-0.5">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => onEditar(usuario)}
                       aria-label={`Editar usuario ${usuario.correo}`}
-                      className="whitespace-nowrap"
+                      className="hidden whitespace-nowrap text-primary hover:text-primary sm:inline-flex"
                     >
+                      <Pencil aria-hidden="true" className="size-4" />
                       Editar
                     </Button>
                     <ActionsMenu
                       label={`Acciones de ${usuario.correo}`}
                       busy={estadoEnCurso}
                       items={[
+                        ...(movil
+                          ? [
+                              {
+                                label: 'Editar',
+                                accessibleLabel: `Editar usuario ${usuario.correo}`,
+                                icon: Pencil,
+                                onSelect: () => onEditar(usuario),
+                              },
+                            ]
+                          : []),
                         {
-                          label: `Gestionar roles de ${usuario.correo}`,
+                          label: 'Gestionar roles',
+                          accessibleLabel: `Gestionar roles de ${usuario.correo}`,
+                          icon: ShieldCheck,
                           onSelect: () => onRoles(usuario),
                         },
                         {
-                          label: `Copiar correo de ${usuario.correo}`,
+                          label: 'Copiar correo',
+                          accessibleLabel: `Copiar correo de ${usuario.correo}`,
+                          icon: Copy,
                           onSelect: () => void copiarCorreo(usuario.correo),
                         },
                         {
-                          label: `${usuario.activo ? 'Desactivar' : 'Activar'} usuario ${usuario.correo}`,
+                          label: usuario.activo ? 'Desactivar usuario' : 'Activar usuario',
+                          accessibleLabel: `${usuario.activo ? 'Desactivar' : 'Activar'} usuario ${usuario.correo}`,
+                          icon: usuario.activo ? UserX : UserCheck,
                           tone: usuario.activo ? 'danger' : 'default',
+                          separatorBefore: true,
                           disabled: esLaPropiaCuenta || estadoEnCurso,
                           title: esLaPropiaCuenta
                             ? 'No puedes desactivar tu propia cuenta'
