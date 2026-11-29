@@ -33,3 +33,7 @@
 - [x] 5.2 Ejecutar los gates del encargo en `frontend/`: `bun run ui:check`, `bun run tamanos`, `bun run lint`, `bun run format:check`, `bun run typecheck`, `bun run test`, `bun run build`, `bun run catalogo:test`, `bun run catalogo:build`. Catálogo completo: 331 pruebas en verde con config temporal que permite el `node_modules` enlazado; historias afectadas tras las correcciones finales: 46 pruebas en verde.
 - [x] 5.3 Generar y abrir las capturas solicitadas (1920×1080, 1440×900, 1366×768, 1024×768, 768×1024, 390×844), incluidos Usuarios, menú, diálogos, ProfileMenu, sidebars por rol, tema oscuro, navegación móvil y pantallas de regresión; sin datos reales.
 - [x] 5.4 Entregar resumen, archivos, resultados reales, capturas, desviaciones y pendientes. No hacer commit, push ni despliegue.
+
+## 6. Entrada administrativa
+
+- [x] 6.1 Redirigir `/administrador` a `/administrador/tablero` y actualizar el mapa de pantallas. Verificación: `cd frontend && bun run test -- administrador-inicio` y `bun run typecheck`.
