@@ -1,8 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ReactNode } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { crearHandlers } from '../../mocks/handlers';
+import { useConShell } from '../../screens/shared/shell';
 import { SessionProvider } from '../../session/SessionContext';
 import { UsuariosPage } from './UsuariosPage';
+
+function MarcoPagina({ children }: { children: ReactNode }) {
+  const conShell = useConShell();
+  if (conShell) return <>{children}</>;
+  return <div className="mx-auto w-full max-w-(--content-max-width) p-4 lg:p-6">{children}</div>;
+}
 
 const meta = {
   title: 'Aplicación/Administrador/Gestión de usuarios (HU-010)',
@@ -13,7 +21,9 @@ const meta = {
   decorators: [
     (Story) => (
       <SessionProvider>
-        <Story />
+        <MarcoPagina>
+          <Story />
+        </MarcoPagina>
       </SessionProvider>
     ),
   ],
@@ -36,11 +46,15 @@ export const AccionesVisibles: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText('ana.garcia@example.test');
     await expect(canvas.getByRole('button', { name: /editar usuario ana\.garcia/i })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /gestionar roles de ana/i })).toBeVisible();
+    const acciones = canvas.getByRole('button', { name: /acciones de ana\.garcia/i });
+    await expect(acciones).toBeVisible();
+    await userEvent.setup().click(acciones);
+    const menu = within(canvasElement.ownerDocument.body);
+    await expect(menu.getByRole('menuitem', { name: /gestionar roles de ana/i })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /copiar correo de ana/i })).toBeVisible();
     await expect(
-      canvas.getByRole('button', { name: /desactivar usuario ana\.garcia/i }),
+      menu.getByRole('menuitem', { name: /desactivar usuario ana\.garcia/i }),
     ).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: /acciones de/i })).toBeNull();
   },
 };
 

@@ -29,7 +29,6 @@ import { type BackendRole } from '../../session/roles';
 import { useSession } from '../../session/SessionContext';
 
 const ROLES_BACKEND = ['admin', 'doctor', 'researcher'] as const;
-
 const LIMITE_POR_PAGINA = 25;
 
 type RolBackend = BackendRole;
@@ -408,6 +407,7 @@ export function UsuariosPage() {
           offset={desplazamiento}
           onOffsetChange={setDesplazamiento}
           itemLabel="usuario"
+          className="border-t border-border pt-4"
         />
       </div>
     );
@@ -433,14 +433,14 @@ export function UsuariosPage() {
   ]);
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Usuarios"
         description="Gestión de usuarios, roles y asignación de institución."
         actions={<Button onClick={abrirCrear}>Nuevo usuario</Button>}
       />
 
-      <div className="space-y-4">
+      <div className="space-y-4 rounded-lg border border-border bg-surface p-4">
         <UsuariosFiltros
           busqueda={busqueda}
           onBusqueda={cambiarBusqueda}

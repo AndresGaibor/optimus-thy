@@ -35,12 +35,14 @@ export function PageHeader({ title, description, eyebrow, actions, className }: 
     >
       <div className="flex min-w-0 flex-col gap-1">
         {eyebrow ? <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p> : null}
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
+        <h1 className="text-headline text-foreground">{title}</h1>
         {description ? (
-          <p className="max-w-prose text-sm text-muted-foreground sm:text-base">{description}</p>
+          <p className="max-w-prose text-body text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>
+      ) : null}
     </header>
   );
 }

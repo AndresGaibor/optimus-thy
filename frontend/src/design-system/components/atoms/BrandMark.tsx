@@ -9,7 +9,7 @@ const markVariants = cva(
       /** Tamaño del símbolo: sm, default o lg (predeterminado: default). */
       size: {
         sm: 'size-7 [&>svg]:size-4',
-        default: 'size-9 [&>svg]:size-5',
+        default: 'size-8 [&>svg]:size-5',
         lg: 'size-12 [&>svg]:size-7',
       },
     },
@@ -50,7 +50,7 @@ export function BrandMark({ size, showWordmark = true, className, ...props }: Br
         </svg>
       </span>
       {showWordmark ? (
-        <span className="text-base font-bold tracking-tight text-foreground">OPTIMUS-THY</span>
+        <span className="text-sm font-semibold text-foreground">OPTIMUS-THY</span>
       ) : null}
     </span>
   );

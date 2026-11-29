@@ -28,29 +28,74 @@ import { homePathFor, ROLES, type Role } from '../session/roles';
 
 const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
   medico: [
-    { to: '/medico/pacientes', label: 'Pacientes', icon: Users },
-    { to: '/medico/resultados', label: 'Resultados', icon: FileText },
-    { to: '/medico/historial', label: 'Historial', icon: ClipboardList },
-    { to: '/medico/comparacion', label: 'Comparación', icon: LayoutDashboard },
-    { to: '/medico/inferencia', label: 'Inferencia', icon: Activity },
+    { to: '/medico/pacientes', label: 'Pacientes', icon: Users, group: 'Gestión clínica' },
+    {
+      to: '/medico/resultados',
+      label: 'Resultados',
+      icon: FileText,
+      group: 'Gestión clínica',
+    },
+    {
+      to: '/medico/historial',
+      label: 'Historial',
+      icon: ClipboardList,
+      group: 'Gestión clínica',
+    },
+    {
+      to: '/medico/comparacion',
+      label: 'Comparación',
+      icon: LayoutDashboard,
+      group: 'Apoyo de IA',
+    },
+    { to: '/medico/inferencia', label: 'Inferencia', icon: Activity, group: 'Apoyo de IA' },
   ],
   investigador: [
-    { to: '/investigador/cohortes', label: 'Cohortes', icon: LayoutDashboard },
-    { to: '/investigador/predicciones', label: 'Predicciones', icon: FileText },
-    { to: '/investigador/datasets', label: 'Datasets', icon: Database },
-    { to: '/investigador/metricas', label: 'Métricas', icon: Activity },
-    { to: '/investigador/errores', label: 'Errores', icon: AlertTriangle },
-    { to: '/investigador/exportaciones', label: 'Exportaciones', icon: Download },
+    {
+      to: '/investigador/cohortes',
+      label: 'Cohortes',
+      icon: LayoutDashboard,
+      group: 'Datos',
+    },
+    {
+      to: '/investigador/predicciones',
+      label: 'Predicciones',
+      icon: FileText,
+      group: 'Datos',
+    },
+    { to: '/investigador/datasets', label: 'Datasets', icon: Database, group: 'Datos' },
+    { to: '/investigador/metricas', label: 'Métricas', icon: Activity, group: 'Evaluación' },
+    { to: '/investigador/errores', label: 'Errores', icon: AlertTriangle, group: 'Evaluación' },
+    {
+      to: '/investigador/exportaciones',
+      label: 'Exportaciones',
+      icon: Download,
+      group: 'Resultados',
+    },
   ],
   administrador: [
     { to: '/administrador/tablero', label: 'Tablero', icon: LayoutDashboard },
-    { to: '/administrador/usuarios', label: 'Usuarios', icon: Users },
-    { to: '/administrador/instituciones', label: 'Instituciones', icon: Building2 },
-    { to: '/administrador/roles', label: 'Roles', icon: ShieldCheck },
-    { to: '/administrador/modelos', label: 'Modelos de IA', icon: Cpu },
-    { to: '/administrador/correo', label: 'Correo', icon: Mail },
-    { to: '/administrador/auditoria', label: 'Auditoría', icon: ClipboardList },
-    { to: '/administrador/derechos', label: 'Derechos', icon: Scale },
+    {
+      to: '/administrador/usuarios',
+      label: 'Usuarios',
+      icon: Users,
+      group: 'Acceso y organización',
+    },
+    {
+      to: '/administrador/instituciones',
+      label: 'Instituciones',
+      icon: Building2,
+      group: 'Acceso y organización',
+    },
+    { to: '/administrador/roles', label: 'Roles', icon: ShieldCheck, group: 'Sistema' },
+    { to: '/administrador/modelos', label: 'Modelos de IA', icon: Cpu, group: 'Sistema' },
+    { to: '/administrador/correo', label: 'Correo', icon: Mail, group: 'Sistema' },
+    {
+      to: '/administrador/auditoria',
+      label: 'Auditoría',
+      icon: ClipboardList,
+      group: 'Cumplimiento',
+    },
+    { to: '/administrador/derechos', label: 'Derechos', icon: Scale, group: 'Cumplimiento' },
   ],
 };
 
@@ -65,9 +110,10 @@ export function AppShell() {
 
   return (
     <SidebarLayout
-      navItems={[...NAV_BY_ROLE[rolActivo], { to: '/perfil', label: 'Mi perfil', icon: UserRound }]}
+      navItems={NAV_BY_ROLE[rolActivo]}
+      footerNavItems={[{ to: '/perfil', label: 'Mi perfil', icon: UserRound }]}
       navLabel="Navegación principal"
-      tone={rolActivo as RoleKey}
+      roleLabel={ROLE_LABELS[rolActivo as RoleKey]}
       sessionInfo={
         <ProfileMenu
           nombre={usuario.nombre ?? usuario.correo ?? 'Cuenta'}

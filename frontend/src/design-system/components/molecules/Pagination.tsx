@@ -10,7 +10,7 @@ export interface PaginationProps {
   offset: number;
   /** Notifica el nuevo desplazamiento al cambiar de página. */
   onOffsetChange: (offset: number) => void;
-  /** Nombre del elemento, p. ej. `usuario` → «Mostrando 1 de 1 usuario»; predeterminado `elemento`. */
+  /** Nombre del elemento, p. ej. `usuario` → «1 usuario» o «Mostrando 26–50 de 60 usuarios»; predeterminado `elemento`. */
   itemLabel?: string;
   /** Clases adicionales para la navegación. */
   className?: string;
@@ -45,35 +45,36 @@ export function Pagination({
   const puedeSiguiente = offset + limit < total;
   const desde = total === 0 ? 0 : offset + 1;
   const hasta = Math.min(offset + limit, total);
+  const sustantivo = `${itemLabel}${total === 1 ? '' : 's'}`;
 
   return (
     <nav
       aria-label="Paginación"
       className={cn('flex flex-col items-center justify-between gap-2 sm:flex-row', className)}
     >
-      <p role="status" className="text-sm text-muted-foreground">
-        {total === 0
-          ? `Sin ${itemLabel}s`
-          : totalPaginas === 1
-            ? `Mostrando ${total} de ${total} ${itemLabel}${total === 1 ? '' : 's'}`
-            : `Mostrando ${desde}–${hasta} de ${total} ${itemLabel}${total === 1 ? '' : 's'}`}
+      <p role="status" className="text-small text-muted-foreground">
+        {totalPaginas === 1
+          ? `${total} ${sustantivo}`
+          : `Mostrando ${desde}–${hasta} de ${total} ${sustantivo}`}
       </p>
       {totalPaginas > 1 ? (
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
+            className="h-10"
             disabled={!puedeAnterior}
             onClick={() => onOffsetChange(Math.max(0, offset - limit))}
           >
             Anterior
           </Button>
-          <span aria-live="polite" className="text-sm text-muted-foreground">
+          <span aria-live="polite" className="text-small text-muted-foreground">
             Página {paginaActual} de {totalPaginas}
           </span>
           <Button
             variant="secondary"
             size="sm"
+            className="h-10"
             disabled={!puedeSiguiente}
             onClick={() => onOffsetChange(offset + limit)}
           >

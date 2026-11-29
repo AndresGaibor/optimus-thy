@@ -1,0 +1,150 @@
+import { LogOut, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
+import { cn } from '../../lib/cn';
+import { BrandMark } from '../atoms/BrandMark';
+
+/** Elemento de navegación del marco lateral. */
+export interface SidebarNavItem {
+  /** Ruta interna de destino. */
+  to: string;
+  /** Texto del enlace. */
+  label: string;
+  /** Icono opcional del elemento. */
+  icon?: LucideIcon | undefined;
+  /** Coincidencia exacta de ruta para el estado activo. */
+  end?: boolean | undefined;
+  /** Grupo visible sobre el elemento; los consecutivos con el mismo valor comparten título. */
+  group?: string | undefined;
+}
+
+/** Propiedades del cuerpo compartido entre escritorio y móvil. */
+export interface SidebarBodyProps {
+  /** Elementos de la navegación principal. */
+  navItems: SidebarNavItem[];
+  /** Nombre accesible de la navegación. */
+  navLabel: string;
+  /** Identidad de la sesión. */
+  sessionInfo?: ReactNode | undefined;
+  /** Acciones de sesión. */
+  sessionActions?: ReactNode | undefined;
+  /** Enlaces utilitarios bajo la navegación, antes del control de cuenta. */
+  footerNavItems?: SidebarNavItem[] | undefined;
+  /** Marca opcional; por defecto, `BrandMark`. */
+  brand?: ReactNode | undefined;
+  /** Etiqueta del rol mostrada bajo la marca. */
+  roleLabel?: string | undefined;
+  /** Acción de cambio de rol. */
+  onRoleChange?: (() => void) | undefined;
+  /** Etiqueta de la acción de cambio de rol. */
+  roleChangeLabel?: string | undefined;
+  /** Cierre del menú móvil al navegar. */
+  onNavigate?: (() => void) | undefined;
+}
+
+function SidebarLink({
+  to,
+  label,
+  icon: Icon,
+  end,
+  onNavigate,
+}: SidebarNavItem & { onNavigate?: (() => void) | undefined }) {
+  return (
+    <NavLink
+      to={to}
+      {...(end !== undefined ? { end } : {})}
+      {...(onNavigate ? { onClick: onNavigate } : {})}
+      className={({ isActive }) =>
+        cn(
+          'flex min-h-8.5 items-center gap-2 rounded-control px-2 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          isActive
+            ? 'bg-selection font-semibold text-selection-foreground'
+            : 'font-normal text-muted-foreground hover:bg-border-subtle hover:text-foreground',
+        )
+      }
+    >
+      {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
+      {label}
+    </NavLink>
+  );
+}
+
+/**
+ * Cuerpo interno compartido por la barra lateral de escritorio y el cajón móvil.
+ *
+ * ## Cuándo usarlo
+ * Solo desde `SidebarLayout`; no es un componente de página.
+ * ## Cuándo no usarlo
+ * No lo uses suelto en una página ni para decidir permisos.
+ * ## Anatomía
+ * Marca con rol, navegación agrupada, enlaces utilitarios y pie con sesión, cambio de rol y acciones.
+ * ## Accesibilidad
+ * La navegación conserva `aria-label`; `NavLink` marca el destino activo con `aria-current="page"`; los grupos se anuncian como texto y el foco visible usa el anillo global.
+ * ## Responsive
+ * Ocupa el ancho de la barra (232 px) en escritorio y el ancho del cajón (máx. 20rem u 85vw) en móvil; los ítems no cambian de tamaño.
+ */
+export function SidebarBody({
+  navItems,
+  navLabel,
+  sessionInfo,
+  sessionActions,
+  footerNavItems,
+  brand,
+  roleLabel,
+  onRoleChange,
+  roleChangeLabel = 'Cambiar rol',
+  onNavigate,
+}: SidebarBodyProps) {
+  return (
+    <div className="flex h-full flex-col gap-4 px-3 pb-4 pt-4">
+      <div className="flex min-h-14 flex-col justify-center gap-1 border-b border-border px-2 pb-3">
+        {brand ?? <BrandMark />}
+        {roleLabel ? (
+          <span className="pl-10 text-caption font-medium text-muted-foreground">{roleLabel}</span>
+        ) : null}
+      </div>
+      <nav aria-label={navLabel} className="min-h-0 flex-1 overflow-y-auto">
+        <ul className="flex flex-col gap-0.5">
+          {navItems.map(({ to, label, icon: Icon, end, group }, index) => {
+            const previousGroup = index > 0 ? navItems[index - 1]?.group : undefined;
+            return (
+              <li key={to || `nav-${index}`} className="flex flex-col gap-0.5">
+                {group !== undefined && group !== previousGroup ? (
+                  <span className="block px-2 pb-1 pt-4 text-caption font-medium text-muted-foreground">
+                    {group}
+                  </span>
+                ) : null}
+                <SidebarLink to={to} label={label} icon={Icon} end={end} onNavigate={onNavigate} />
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {footerNavItems?.length ? (
+        <nav aria-label="Enlaces de cuenta">
+          <ul className="flex flex-col gap-0.5">
+            {footerNavItems.map((item) => (
+              <li key={item.to}>
+                <SidebarLink {...item} onNavigate={onNavigate} />
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      <div className="flex flex-col gap-2 border-t border-border pt-4">
+        {sessionInfo ? <div className="text-sm text-muted-foreground">{sessionInfo}</div> : null}
+        {onRoleChange ? (
+          <button
+            type="button"
+            onClick={onRoleChange}
+            className="flex min-h-8.5 w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm font-normal text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <LogOut aria-hidden="true" className="size-4 shrink-0" />
+            {roleChangeLabel}
+          </button>
+        ) : null}
+        {sessionActions}
+      </div>
+    </div>
+  );
+}

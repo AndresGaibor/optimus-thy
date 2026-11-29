@@ -28,7 +28,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     <div className={cn('relative w-full', containerClassName)}>
       <select
         ref={ref}
-        className={cn(CONTROL_CLASSES, 'h-10 appearance-none py-2 pr-9', className)}
+        className={cn(CONTROL_CLASSES, 'h-9 appearance-none pr-9', className)}
         {...props}
       >
         {children}
