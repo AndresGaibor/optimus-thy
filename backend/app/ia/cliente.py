@@ -82,6 +82,25 @@ _BASE64 = re.compile(r"\A[A-Za-z0-9+/]*={0,2}\Z")
 _FIRMA_PNG = b"\x89PNG\r\n\x1a\n"
 
 
+_FIRMAS_IMAGEN: tuple[tuple[bytes, str], ...] = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"BM", "image/bmp"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+)
+
+
+def tipo_de_imagen(contenido: bytes) -> str:
+    """Tipo MIME según la firma del archivo; el servicio de IA rechaza el genérico."""
+    for firma, tipo in _FIRMAS_IMAGEN:
+        if contenido.startswith(firma):
+            return tipo
+    if contenido[:4] == b"RIFF" and contenido[8:12] == b"WEBP":
+        return "image/webp"
+    return "application/octet-stream"
+
+
 class ErrorIA(Exception):
     """Fallo al obtener la inferencia, con el código que queda en el trabajo."""
 
@@ -320,7 +339,7 @@ class ClienteIA:
             with httpx.Client(timeout=self._timeout, transport=self._transporte) as cliente:
                 respuesta = cliente.post(
                     f"{self._url}/inferir",
-                    files={"imagen": (nombre, imagen, "application/octet-stream")},
+                    files={"imagen": (nombre, imagen, tipo_de_imagen(imagen))},
                 )
         except httpx.TimeoutException as exc:
             raise ServicioNoDisponible(
