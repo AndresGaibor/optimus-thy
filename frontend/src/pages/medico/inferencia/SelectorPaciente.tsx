@@ -127,12 +127,7 @@ export function SelectorPaciente() {
                       size="sm"
                       variant="secondary"
                       onClick={() => seleccionar(paciente.id)}
-                      disabled={paciente.total_casos === 0}
-                      aria-label={
-                        paciente.total_casos === 0
-                          ? `Seleccionar ${paciente.codigo} (sin casos)`
-                          : `Seleccionar ${paciente.codigo}`
-                      }
+                      aria-label={`Seleccionar ${paciente.codigo}`}
                     >
                       Seleccionar
                     </Button>

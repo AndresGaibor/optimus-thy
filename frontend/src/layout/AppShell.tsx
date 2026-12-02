@@ -8,7 +8,6 @@ import {
   Cpu,
   FileText,
   LayoutDashboard,
-  Scale,
   Mail,
   ShieldCheck,
   UserRound,
@@ -100,7 +99,6 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
       icon: ClipboardList,
       group: 'Cumplimiento',
     },
-    { to: '/administrador/derechos', label: 'Derechos', icon: Scale, group: 'Cumplimiento' },
   ],
 };
 

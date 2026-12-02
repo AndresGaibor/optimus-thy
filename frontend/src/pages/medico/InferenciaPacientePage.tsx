@@ -16,7 +16,7 @@ function InferenciaDePaciente({ pacienteId }: { pacienteId: string }) {
 
   if (cargando) return <CargandoPaciente />;
   if (paciente === null) return <PacienteNoDisponible mensaje={error} onReintentar={recargar} />;
-  if (casos.length === 0) return <PacienteSinCasos paciente={paciente} />;
+  if (casos.length === 0) return <PacienteSinCasos paciente={paciente} onCasoCreado={recargar} />;
   if (casoSeleccionado === null) return <SeleccionandoCaso />;
 
   return (

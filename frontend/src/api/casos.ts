@@ -18,3 +18,11 @@ export async function obtenerCaso(id: string): Promise<CasoDetalle> {
   if (error || !data) throw new Error('No se pudo cargar el caso.');
   return data as unknown as CasoDetalle;
 }
+
+/** Crea un caso vacío del paciente (`POST /pacientes/{id}/casos`). */
+export async function crearCaso(pacienteId: string): Promise<void> {
+  const { error } = await client.POST('/pacientes/{id}/casos', {
+    params: { path: { id: pacienteId } },
+  });
+  if (error) throw new Error('No se pudo crear el caso.');
+}
