@@ -176,7 +176,7 @@ describe('espacio de trabajo del caso', () => {
     montar();
 
     await screen.findByText('Ecografías del caso');
-    expect(await screen.findByRole('button', { name: 'Analizar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: /^Analizar/ })).toBeEnabled();
   });
 
   it('registra un consentimiento con validación y refresca el requisito', async () => {

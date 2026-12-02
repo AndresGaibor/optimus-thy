@@ -1,6 +1,7 @@
 import { Upload } from 'lucide-react';
 import { Button, Callout, EmptyState, Spinner } from '../../design-system';
 import type { ImagenCaso } from '../../api/imagenes';
+import type { Inferencia } from '../../api/resultados';
 import { GaleriaImagenes } from './GaleriaImagenes';
 
 interface CasoEcografiasProps {
@@ -11,6 +12,8 @@ interface CasoEcografiasProps {
   puedeAnalizar: boolean;
   motivoNoAnalizar: string | null;
   onAnalizar: (imagen: ImagenCaso) => void;
+  resultados: Inferencia[];
+  onVerResultado: (inferenciaId: string) => void;
   onRefrescar: () => Promise<void>;
   onReintentar: () => void;
   onSubir: () => void;
@@ -26,6 +29,8 @@ export function CasoEcografias({
   puedeAnalizar,
   motivoNoAnalizar,
   onAnalizar,
+  resultados,
+  onVerResultado,
   onRefrescar,
   onReintentar,
   onSubir,
@@ -73,6 +78,8 @@ export function CasoEcografias({
             puedeAnalizar={puedeAnalizar}
             motivoNoAnalizar={motivoNoAnalizar}
             onAnalizar={onAnalizar}
+            resultados={resultados}
+            onVerResultado={onVerResultado}
             onRefrescarImagenes={onRefrescar}
             contexto={contexto}
           />

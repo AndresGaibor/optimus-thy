@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ImagenCaso } from '../../api/imagenes';
+import type { Inferencia } from '../../api/resultados';
 import { Callout } from '../../design-system';
 import { TarjetaEcografia } from './TarjetaEcografia';
 import { DialogoVisor } from './visor/DialogoVisor';
@@ -11,6 +12,9 @@ interface GaleriaImagenesProps {
   /** Motivo real por el que no se puede analizar; evita atribuirlo al consentimiento. */
   motivoNoAnalizar?: string | null;
   onAnalizar: (imagen: ImagenCaso) => void;
+  /** Análisis del caso, el más reciente primero; muestra el veredicto en cada tarjeta. */
+  resultados?: Inferencia[];
+  onVerResultado?: (inferenciaId: string) => void;
   /** Refresca el listado para renovar URLs firmadas. */
   onRefrescarImagenes?: () => Promise<void>;
   /** Códigos disponibles para el encabezado del visor. */
@@ -26,6 +30,8 @@ export function GaleriaImagenes({
   puedeAnalizar,
   motivoNoAnalizar,
   onAnalizar,
+  resultados = [],
+  onVerResultado,
   onRefrescarImagenes,
   contexto,
   desdeCaso = true,
@@ -96,6 +102,8 @@ export function GaleriaImagenes({
               puedeAnalizar={puedeAnalizar}
               onAbrir={(disparador) => abrir(imagen.id, disparador)}
               onAnalizar={() => onAnalizar(imagen)}
+              resultado={resultados.find((r) => r.imagen_id === imagen.id)}
+              onVerResultado={onVerResultado}
               registrarDisparador={registrarDisparador}
             />
           </li>

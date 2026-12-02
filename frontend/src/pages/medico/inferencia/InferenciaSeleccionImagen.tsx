@@ -4,7 +4,7 @@ import type { ImagenCaso } from '../../../api/imagenes';
 import { Button, Callout, EmptyState, Spinner } from '../../../design-system';
 import { InferenciaMiniatura } from './InferenciaMiniatura';
 import { DialogoVisor } from '../visor/DialogoVisor';
-import { formatearDimensiones, formatearFecha } from '../visor/formato';
+import { formatearFecha } from '../visor/formato';
 import { VisorEstado } from '../visor/VisorEstado';
 
 interface InferenciaSeleccionImagenProps {
@@ -73,8 +73,7 @@ export function InferenciaSeleccionImagen({
           </h2>
           {seleccionada ? (
             <p className="text-small text-muted-foreground">
-              Imagen {posicion} de {imagenes.length} · {seleccionada.formato.toUpperCase()} ·{' '}
-              {formatearDimensiones(seleccionada.ancho, seleccionada.alto)}
+              Imagen {posicion} de {imagenes.length} · {seleccionada.formato.toUpperCase()}
             </p>
           ) : null}
         </div>

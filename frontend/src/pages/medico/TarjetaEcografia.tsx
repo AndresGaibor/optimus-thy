@@ -1,8 +1,10 @@
-import { Maximize2, Sparkles } from 'lucide-react';
+import { FileText, Maximize2, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ImagenCaso } from '../../api/imagenes';
-import { Button, Spinner } from '../../design-system';
-import { formatearDimensiones, formatearFecha } from './visor/formato';
+import type { Inferencia } from '../../api/resultados';
+import { Badge, Button, Spinner } from '../../design-system';
+import { clasificarResultado } from './resultadosFormato';
+import { formatearFecha } from './visor/formato';
 
 interface TarjetaEcografiaProps {
   imagen: ImagenCaso;
@@ -11,6 +13,9 @@ interface TarjetaEcografiaProps {
   puedeAnalizar: boolean;
   onAbrir: (disparador: HTMLButtonElement) => void;
   onAnalizar: () => void;
+  /** Último análisis de esta ecografía, si existe. */
+  resultado?: Inferencia | undefined;
+  onVerResultado?: ((inferenciaId: string) => void) | undefined;
   registrarDisparador: (id: string, elemento: HTMLButtonElement | null) => void;
 }
 
@@ -22,6 +27,8 @@ export function TarjetaEcografia({
   puedeAnalizar,
   onAbrir,
   onAnalizar,
+  resultado,
+  onVerResultado,
   registrarDisparador,
 }: TarjetaEcografiaProps) {
   const [fallo, setFallo] = useState(false);
@@ -56,10 +63,22 @@ export function TarjetaEcografia({
       <div className="visor-gallery-info">
         <h3 className="visor-gallery-position">Ecografía {posicion}</h3>
         <p className="visor-gallery-data">
-          {imagen.formato.toUpperCase()} · {formatearDimensiones(imagen.ancho, imagen.alto)}
+          {imagen.formato.toUpperCase()} · {formatearFecha(imagen.creado_en)}
         </p>
-        <p className="visor-gallery-data">{formatearFecha(imagen.creado_en)}</p>
+        {resultado ? (
+          <Badge tone={clasificarResultado(resultado.resultado).tono}>
+            {clasificarResultado(resultado.resultado).texto}
+          </Badge>
+        ) : (
+          <p className="visor-gallery-data">Sin analizar</p>
+        )}
         <div className="visor-gallery-actions">
+          {resultado && onVerResultado ? (
+            <Button size="sm" onClick={() => onVerResultado(resultado.id)}>
+              <FileText aria-hidden="true" />
+              Ver resultado
+            </Button>
+          ) : null}
           <Button variant="outline" size="sm" onClick={(evento) => onAbrir(evento.currentTarget)}>
             <Maximize2 aria-hidden="true" />
             Abrir visor
@@ -68,13 +87,13 @@ export function TarjetaEcografia({
             <Spinner size="sm" label={`Analizando la ecografía ${posicion}`} />
           ) : (
             <Button
-              variant="secondary"
+              variant={resultado ? 'ghost' : 'secondary'}
               size="sm"
               onClick={onAnalizar}
               disabled={!puedeAnalizar || analizando !== null}
             >
               <Sparkles aria-hidden="true" />
-              Analizar
+              {resultado ? 'Analizar de nuevo' : 'Analizar'}
             </Button>
           )}
         </div>

@@ -94,6 +94,13 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
             puedeAnalizar={caso.puedeAnalizar}
             motivoNoAnalizar={caso.motivoNoAnalizar}
             onAnalizar={(imagen) => void caso.analizar(imagen)}
+            resultados={caso.resultados}
+            onVerResultado={(id) => {
+              const siguientes = new URLSearchParams(parametros);
+              siguientes.set('tab', 'resultados');
+              siguientes.set('inferencia', id);
+              setParametros(siguientes, { replace: true });
+            }}
             onRefrescar={async () => {
               await caso.cargarImagenes();
             }}
