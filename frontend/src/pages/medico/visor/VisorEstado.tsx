@@ -22,7 +22,7 @@ export function VisorEstado({ fallo, actualizando, onReintentar }: VisorEstadoPr
   return (
     <div className="visor-overlay" role="alert">
       <div className="visor-error">
-        <p>No se pudo cargar la imagen. La URL firmada puede haber vencido.</p>
+        <p>No se pudo cargar la imagen. Pulsa Reintentar para volver a cargarla.</p>
         <Button
           variant="outline"
           className="visor-control"

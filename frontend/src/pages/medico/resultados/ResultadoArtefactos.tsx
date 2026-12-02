@@ -136,9 +136,7 @@ export function ResultadoArtefactos({
         ) : null}
         {error ? (
           <div className="resultado-lienzo-estado flex flex-col items-center gap-2">
-            <p className="text-sm font-medium">
-              No se pudo cargar el recurso. La URL firmada pudo expirar.
-            </p>
+            <p className="text-sm font-medium">No se pudo cargar la imagen. Inténtalo de nuevo.</p>
             <Button
               variant="outline"
               size="sm"

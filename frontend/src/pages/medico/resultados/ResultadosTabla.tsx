@@ -46,9 +46,9 @@ export function ResultadosTabla({
       <TableHeader>
         <TableRow>
           <TableHead>Paciente y caso</TableHead>
-          <TableHead>Fecha de inferencia</TableHead>
-          <TableHead>Predicción del modelo</TableHead>
-          <TableHead>Confianza informada</TableHead>
+          <TableHead>Fecha</TableHead>
+          <TableHead>Resultado</TableHead>
+          <TableHead>Confianza</TableHead>
           <TableHead>Modelo y versión</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>

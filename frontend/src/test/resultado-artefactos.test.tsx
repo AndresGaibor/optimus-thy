@@ -145,7 +145,7 @@ describe('ResultadoArtefactos', () => {
 
     await user.click(screen.getByRole('button', { name: 'Máscara' }));
     fireEvent.error(screen.getByRole('img', { name: 'Recurso máscara de la inferencia' }));
-    expect(screen.getByText(/No se pudo cargar el recurso/)).toBeInTheDocument();
+    expect(screen.getByText(/No se pudo cargar la imagen/)).toBeInTheDocument();
 
     rerender(
       <ResultadoArtefactos
@@ -158,7 +158,7 @@ describe('ResultadoArtefactos', () => {
     );
 
     await waitFor(() =>
-      expect(screen.queryByText(/No se pudo cargar el recurso/)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/No se pudo cargar la imagen/)).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('img', { name: 'Recurso máscara de la inferencia' })).toHaveAttribute(
       'src',

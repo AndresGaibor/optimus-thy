@@ -4,7 +4,7 @@ import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
 import { Badge, Button, Spinner } from '../../design-system';
 import { clasificarResultado } from './resultadosFormato';
-import { formatearFecha } from './visor/formato';
+import { formatearDimensiones, formatearFecha } from './visor/formato';
 
 interface TarjetaEcografiaProps {
   imagen: ImagenCaso;
@@ -32,6 +32,7 @@ export function TarjetaEcografia({
   registrarDisparador,
 }: TarjetaEcografiaProps) {
   const [fallo, setFallo] = useState(false);
+  const dimensiones = formatearDimensiones(imagen.ancho, imagen.alto);
 
   useEffect(() => {
     setFallo(false);
@@ -63,8 +64,10 @@ export function TarjetaEcografia({
       <div className="visor-gallery-info">
         <h3 className="visor-gallery-position">Ecografía {posicion}</h3>
         <p className="visor-gallery-data">
-          {imagen.formato.toUpperCase()} · {formatearFecha(imagen.creado_en)}
+          {imagen.formato.toUpperCase()}
+          {dimensiones === 'No disponible' ? '' : ` · ${dimensiones}`}
         </p>
+        <p className="visor-gallery-data">{formatearFecha(imagen.creado_en)}</p>
         {resultado ? (
           <Badge tone={clasificarResultado(resultado.resultado).tono}>
             {clasificarResultado(resultado.resultado).texto}
