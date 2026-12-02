@@ -36,7 +36,7 @@ export function InstitucionesTabla({
           <TableHead>Institución</TableHead>
           <TableHead className="hidden w-32 text-right sm:table-cell">Usuarios activos</TableHead>
           <TableHead className="w-28">Estado</TableHead>
-          <TableHead className="w-28 px-2 sm:w-44">
+          <TableHead className="w-28 px-2 sm:w-56">
             <span className="sr-only">Acciones</span>
           </TableHead>
         </TableRow>
@@ -84,7 +84,7 @@ export function InstitucionesTabla({
                     institucion.activa ? onSolicitarDesactivar(institucion) : onActivar(institucion)
                   }
                   aria-label={`${institucion.activa ? 'Desactivar' : 'Activar'} institución ${institucion.codigo}`}
-                  className="whitespace-nowrap"
+                  className="whitespace-nowrap sm:min-w-28"
                 >
                   {institucion.activa ? (
                     <PowerOff aria-hidden="true" className="size-4" />
