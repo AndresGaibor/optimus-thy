@@ -19,12 +19,18 @@ export interface Trabajo {
   error_detalle?: string | null;
 }
 
+/** La API nombra «en_cola» al trabajo que espera; la interfaz lo trata como «pendiente». */
+export function normalizarTrabajo(datos: unknown): Trabajo {
+  const trabajo = datos as Trabajo & { estado: EstadoTrabajo | 'en_cola' };
+  return { ...trabajo, estado: trabajo.estado === 'en_cola' ? 'pendiente' : trabajo.estado };
+}
+
 export async function encolarInferencia(imagenId: string): Promise<Trabajo> {
   try {
     const { data, error, response } = await client.POST('/trabajos', {
       body: { tipo: 'inferencia', payload: { imagen_id: imagenId } },
     });
-    if (data) return data as unknown as Trabajo;
+    if (data) return normalizarTrabajo(data);
     if (response)
       throw new Error(
         error ? 'No se pudo encolar la inferencia.' : 'No se pudo encolar la inferencia.',
@@ -41,5 +47,5 @@ export async function encolarInferencia(imagenId: string): Promise<Trabajo> {
 export async function consultarTrabajo(id: string): Promise<Trabajo> {
   const { data, error } = await client.GET('/trabajos/{id}', { params: { path: { id } } });
   if (error || !data) throw new Error('No se pudo consultar el trabajo.');
-  return data as unknown as Trabajo;
+  return normalizarTrabajo(data);
 }

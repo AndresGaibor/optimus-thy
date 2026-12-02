@@ -64,6 +64,12 @@ export function InferenciaEstadoTrabajo({
           </dd>
         </div>
       </dl>
+      {esperando ? (
+        <p className="text-small text-muted-foreground">
+          El análisis puede tardar hasta un minuto. No hace falta pulsar de nuevo: el resultado
+          aparecerá en la pestaña Resultados del caso.
+        </p>
+      ) : null}
       {detalle ? <p className="text-small text-muted-foreground">{detalle}</p> : null}
       {estado === 'sin_confirmar' ? (
         <Button variant="secondary" size="sm" onClick={onReintentarConsulta}>

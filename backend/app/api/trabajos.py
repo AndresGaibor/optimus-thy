@@ -73,6 +73,23 @@ def _consentimiento_del_payload(db: Session, payload: dict[str, Any]) -> bool | 
     return hay_consentimiento_vigente(db, imagen.caso_id)
 
 
+def _trabajo_activo(db: Session, payload: dict[str, Any]) -> Trabajo | None:
+    """Inferencia ya en cola o en proceso para la misma imagen: se reutiliza, no se duplica."""
+    valor = payload.get("imagen_id")
+    if not isinstance(valor, str):
+        return None
+    return (
+        db.query(Trabajo)
+        .filter(
+            Trabajo.tipo == "inferencia",
+            Trabajo.estado.in_(("en_cola", "en_proceso")),
+            Trabajo.payload["imagen_id"].as_string() == valor,
+        )
+        .order_by(Trabajo.creado_en)
+        .first()
+    )
+
+
 def _imagen_ajena(db: Session, payload: dict[str, Any], institucion_id: UUID) -> bool:
     valor = payload.get("imagen_id")
     if not isinstance(valor, str):
@@ -144,6 +161,9 @@ def crear_trabajo(
             )
         if _consentimiento_del_payload(db, body.payload) is False:
             return _sin_consentimiento(request)
+        activo = _trabajo_activo(db, body.payload)
+        if activo is not None:
+            return {"id": str(activo.id), "estado": activo.estado}
     trabajo = encolar(db, body.tipo, body.payload, creado_por=actual.usuario.id)
     return {"id": str(trabajo.id), "estado": trabajo.estado}
 

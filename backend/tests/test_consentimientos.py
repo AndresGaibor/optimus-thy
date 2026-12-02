@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.models.consentimientos import Consentimiento
 from app.models.imagenes import Imagen
 from app.models.instituciones import Institucion
+from app.models.trabajos import Trabajo
 from app.models.usuarios import Rol, Usuario, UsuarioRol
 from app.security.passwords import hash_password
 
@@ -187,3 +188,19 @@ def test_caso_inexistente_no_crea_consentimiento(client, mundo, db_session) -> N
 
     assert respuesta.status_code == 404
     assert db_session.query(Consentimiento).count() == 0
+
+
+def test_inferencia_repetida_reutiliza_el_trabajo_activo(client, mundo, db_session) -> None:
+    """Pulsar varias veces no encola la misma imagen más de una vez."""
+    _entrar(client, mundo["medico"])
+    caso_id = _caso(client)
+    imagen_id = _imagen(db_session, caso_id)
+    _consentir(client, caso_id)
+    cuerpo = {"tipo": "inferencia", "payload": {"imagen_id": imagen_id}}
+
+    primera = client.post("/trabajos", json=cuerpo)
+    segunda = client.post("/trabajos", json=cuerpo)
+
+    assert primera.status_code == segunda.status_code == 202
+    assert primera.json()["id"] == segunda.json()["id"]
+    assert db_session.query(Trabajo).count() == 1
