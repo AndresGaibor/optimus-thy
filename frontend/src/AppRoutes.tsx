@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './layout/AppShell';
 import { LoginPage } from './pages/LoginPage';
 import { RecuperacionPage } from './pages/RecuperacionPage';
@@ -80,7 +80,7 @@ export function AppRoutes() {
           </RoleRoute>
         }
       >
-        <Route index element={<UsuariosPage />} />
+        <Route index element={<Navigate to="/administrador/tablero" replace />} />
         <Route path="tablero" element={<TableroPage />} />
         <Route path="usuarios" element={<UsuariosPage />} />
         <Route path="instituciones" element={<InstitucionesPage />} />

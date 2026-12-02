@@ -54,7 +54,7 @@ export function ProfileMenu({
   opciones,
   onCambiarRol,
   onCerrarSesion,
-  etiquetaCambio = 'Cambiar área de trabajo',
+  etiquetaCambio = 'Área de trabajo',
 }: ProfileMenuProps) {
   const [abierto, setAbierto] = useState(false);
   const contenedorRef = useRef<HTMLDivElement>(null);
@@ -95,7 +95,7 @@ export function ProfileMenu({
         aria-expanded={abierto}
         aria-controls={panelId}
         onClick={() => setAbierto((previo) => !previo)}
-        className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left transition-colors hover:bg-border-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex min-h-13 w-full items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-border-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-selection text-caption font-medium text-selection-foreground"
@@ -104,7 +104,7 @@ export function ProfileMenu({
           {iniciales(nombre)}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium text-foreground" title={nombre}>
+          <span className="truncate text-small font-medium text-foreground" title={nombre}>
             {nombre}
           </span>
           <span className="truncate text-caption text-muted-foreground">
@@ -125,42 +125,44 @@ export function ProfileMenu({
           ref={panelRef}
           id={panelId}
           role="group"
-          aria-labelledby={tituloId}
+          aria-labelledby={opciones.length > 1 ? tituloId : undefined}
+          aria-label={opciones.length > 1 ? undefined : 'Perfil'}
           className="absolute bottom-full left-0 z-40 mb-2 max-h-[min(22rem,70vh)] w-full overflow-y-auto rounded-control border border-border bg-surface p-2 shadow-md"
         >
-          <p
-            id={tituloId}
-            className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-          >
-            {etiquetaCambio}
-          </p>
-          <ul className="flex flex-col gap-1">
-            {opciones.map((opcion) => {
-              const activa = opcion.value === rolActivo;
-              return (
-                <li key={opcion.value}>
-                  <button
-                    type="button"
-                    aria-pressed={activa}
-                    onClick={() => {
-                      cerrar(false);
-                      if (!activa) void onCambiarRol(opcion.value);
-                    }}
-                    className={cn(
-                      'flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                      activa
-                        ? 'bg-surface-subtle text-foreground'
-                        : 'text-foreground hover:bg-border-subtle',
-                    )}
-                  >
-                    <span className="flex-1">{opcion.label}</span>
-                    {activa ? <Check aria-hidden="true" className="size-4 shrink-0" /> : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="my-2 border-t border-border" />
+          {opciones.length > 1 ? (
+            <>
+              <p id={tituloId} className="px-2 pb-2 text-caption font-medium text-muted-foreground">
+                {etiquetaCambio}
+              </p>
+              <ul className="flex flex-col gap-1">
+                {opciones.map((opcion) => {
+                  const activa = opcion.value === rolActivo;
+                  return (
+                    <li key={opcion.value}>
+                      <button
+                        type="button"
+                        aria-pressed={activa}
+                        onClick={() => {
+                          cerrar(false);
+                          if (!activa) void onCambiarRol(opcion.value);
+                        }}
+                        className={cn(
+                          'flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-left text-small font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                          activa
+                            ? 'bg-surface-subtle text-foreground'
+                            : 'text-foreground hover:bg-border-subtle',
+                        )}
+                      >
+                        <span className="flex-1">{opcion.label}</span>
+                        {activa ? <Check aria-hidden="true" className="size-4 shrink-0" /> : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="my-2 border-t border-border" />
+            </>
+          ) : null}
           <button
             type="button"
             onClick={() => {

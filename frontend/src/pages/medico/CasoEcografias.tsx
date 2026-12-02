@@ -1,0 +1,95 @@
+import { Upload } from 'lucide-react';
+import { Button, Callout, EmptyState, Spinner, SupportNotice } from '../../design-system';
+import type { ImagenCaso } from '../../api/imagenes';
+import { GaleriaImagenes } from './GaleriaImagenes';
+
+interface CasoEcografiasProps {
+  imagenes: ImagenCaso[];
+  error: string | null;
+  cargando: boolean;
+  analizando: string | null;
+  puedeAnalizar: boolean;
+  motivoNoAnalizar: string | null;
+  onAnalizar: (imagen: ImagenCaso) => void;
+  onRefrescar: () => Promise<void>;
+  onReintentar: () => void;
+  onSubir: () => void;
+  contexto: { codigoCaso: string; codigoPaciente: string };
+}
+
+/** Pestaña de ecografías del caso; conserva la galería mientras se renueva la URL. */
+export function CasoEcografias({
+  imagenes,
+  error,
+  cargando,
+  analizando,
+  puedeAnalizar,
+  motivoNoAnalizar,
+  onAnalizar,
+  onRefrescar,
+  onReintentar,
+  onSubir,
+  contexto,
+}: CasoEcografiasProps) {
+  const hayImagenes = imagenes.length > 0;
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-foreground">Ecografías del caso</h2>
+        {hayImagenes && !error && !cargando ? (
+          <Button onClick={onSubir}>
+            <Upload aria-hidden="true" className="size-4" />
+            Subir ecografía
+          </Button>
+        ) : null}
+      </div>
+      <SupportNotice context="inferencia" compact />
+      {error && !hayImagenes ? (
+        <Callout tone="danger" role="alert">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{error}</span>
+            <Button variant="secondary" size="sm" onClick={onReintentar}>
+              Reintentar
+            </Button>
+          </div>
+        </Callout>
+      ) : cargando && !hayImagenes ? (
+        <Spinner label="Cargando las ecografías" />
+      ) : hayImagenes ? (
+        <>
+          {error ? (
+            <Callout tone="warning" title="Listado sin actualizar" role="alert">
+              {error} Las ecografías mostradas pueden no incluir la última actualización.
+            </Callout>
+          ) : null}
+          {cargando ? (
+            <p className="text-small text-muted-foreground" role="status">
+              Actualizando las ecografías…
+            </p>
+          ) : null}
+          <GaleriaImagenes
+            imagenes={imagenes}
+            analizando={analizando}
+            puedeAnalizar={puedeAnalizar}
+            motivoNoAnalizar={motivoNoAnalizar}
+            onAnalizar={onAnalizar}
+            onRefrescarImagenes={onRefrescar}
+            contexto={contexto}
+          />
+        </>
+      ) : (
+        <EmptyState
+          title="Sin ecografías"
+          description="Sube una imagen PNG o JPEG para poder analizarla."
+          action={
+            <Button onClick={onSubir}>
+              <Upload aria-hidden="true" className="size-4" />
+              Subir ecografía
+            </Button>
+          }
+        />
+      )}
+    </section>
+  );
+}

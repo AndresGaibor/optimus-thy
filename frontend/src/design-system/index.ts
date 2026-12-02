@@ -134,6 +134,8 @@ export type {
 } from './components/organisms/ScanViewport';
 export { SidebarLayout } from './components/organisms/SidebarLayout';
 export type { SidebarLayoutProps, SidebarNavItem } from './components/organisms/SidebarLayout';
+export { DataPanel } from './components/organisms/DataPanel';
+export type { DataPanelProps } from './components/organisms/DataPanel';
 export { TrendBars } from './components/organisms/TrendBars';
 export type { TrendBarItem, TrendBarsProps } from './components/organisms/TrendBars';
 export { RocCurve } from './components/organisms/RocCurve';

@@ -24,6 +24,22 @@ export class DecisionExistenteError extends Error {
   }
 }
 
+/** Error explícito del servidor al registrar; conserva el borrador para reintentar. */
+export class DecisionRegistroError extends Error {
+  constructor() {
+    super('No se pudo registrar la conclusión.');
+    this.name = 'DecisionRegistroError';
+  }
+}
+
+/** Se perdió la respuesta: el servidor pudo haber registrado la decisión. */
+export class DecisionRegistroInciertoError extends Error {
+  constructor() {
+    super('No se pudo confirmar si la conclusión se registró.');
+    this.name = 'DecisionRegistroInciertoError';
+  }
+}
+
 /** Decisión ya registrada, o `null` si la inferencia todavía no tiene una. */
 export async function consultarDecision(
   casoId: string,
@@ -47,17 +63,29 @@ export async function registrarDecision(
   inferenciaId: string,
   entrada: EntradaDecision,
 ): Promise<DecisionRegistrada> {
-  const { data, error, response } = await client.POST(
-    '/casos/{caso_id}/inferencias/{inferencia_id}/decision',
-    {
-      params: { path: { caso_id: casoId, inferencia_id: inferenciaId } },
-      body: entrada,
-    },
-  );
-  const codigo = (error as ErrorApi | undefined)?.error?.code;
-  if (response.status === 409 && codigo === 'decision_existente') {
-    throw new DecisionExistenteError();
+  try {
+    const { data, error, response } = await client.POST(
+      '/casos/{caso_id}/inferencias/{inferencia_id}/decision',
+      {
+        params: { path: { caso_id: casoId, inferencia_id: inferenciaId } },
+        body: entrada,
+      },
+    );
+    const codigo = (error as ErrorApi | undefined)?.error?.code;
+    if (response.status === 409 && codigo === 'decision_existente') {
+      throw new DecisionExistenteError();
+    }
+    if (data) return data as DecisionRegistrada;
+    if (response) throw new DecisionRegistroError();
+    throw new DecisionRegistroInciertoError();
+  } catch (error) {
+    if (
+      error instanceof DecisionExistenteError ||
+      error instanceof DecisionRegistroError ||
+      error instanceof DecisionRegistroInciertoError
+    ) {
+      throw error;
+    }
+    throw new DecisionRegistroInciertoError();
   }
-  if (error || !data) throw new Error('No se pudo registrar la conclusión.');
-  return data as DecisionRegistrada;
 }

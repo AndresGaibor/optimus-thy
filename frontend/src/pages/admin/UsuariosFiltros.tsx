@@ -35,9 +35,9 @@ export function UsuariosFiltros({
     <div
       role="group"
       aria-label="Filtros de usuarios"
-      className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:flex-wrap sm:items-end"
+      className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
     >
-      <div className="flex w-full flex-col gap-2 sm:w-80">
+      <div className="flex w-full flex-col gap-1 sm:w-80">
         <Label htmlFor="filtro-busqueda" className="text-small font-medium">
           Buscar usuario
         </Label>
@@ -50,7 +50,7 @@ export function UsuariosFiltros({
           startIcon={<Search aria-hidden="true" className="size-4" />}
         />
       </div>
-      <div className="flex w-full flex-col gap-2 sm:w-55">
+      <div className="flex w-full flex-col gap-1 sm:w-55">
         <Label htmlFor="filtro-institucion" className="text-small font-medium">
           Institución
         </Label>
@@ -67,7 +67,7 @@ export function UsuariosFiltros({
           ))}
         </Select>
       </div>
-      <div className="flex w-full flex-col gap-2 sm:w-36">
+      <div className="flex w-full flex-col gap-1 sm:w-36">
         <Label htmlFor="filtro-estado" className="text-small font-medium">
           Estado
         </Label>

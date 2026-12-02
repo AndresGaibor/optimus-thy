@@ -25,7 +25,7 @@ export function ResumenConfirmacion({
           <dd>{etiquetaCategoria}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Nota</dt>
+          <dt className="text-muted-foreground">Observaciones</dt>
           <dd className="whitespace-pre-wrap">{nota.trim()}</dd>
         </div>
         <div>

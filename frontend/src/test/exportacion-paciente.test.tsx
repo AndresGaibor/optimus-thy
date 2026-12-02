@@ -77,7 +77,7 @@ describe('exportación de datos del paciente', () => {
     montarCaso();
 
     await user.selectOptions(await screen.findByLabelText('Formato de exportación'), 'csv');
-    await user.click(screen.getByRole('button', { name: 'Exportar datos' }));
+    await user.click(screen.getByRole('button', { name: /Exportar datos del paciente/i }));
 
     await waitFor(() => {
       expect(globalThis.fetch).toHaveBeenCalledWith(
@@ -113,7 +113,7 @@ describe('exportación de datos del paciente', () => {
     const user = userEvent.setup();
     montarCaso();
 
-    await user.click(await screen.findByRole('button', { name: 'Exportar datos' }));
+    await user.click(await screen.findByRole('button', { name: /Exportar datos del paciente/i }));
 
     expect(
       await screen.findByText('No se pudieron exportar los datos del paciente.'),
@@ -123,7 +123,7 @@ describe('exportación de datos del paciente', () => {
     permisosSesion.permisos = [];
     montarCaso();
 
-    const boton = await screen.findByRole('button', { name: 'Exportar datos' });
+    const boton = await screen.findByRole('button', { name: /Exportar datos del paciente/i });
     expect(boton).toBeDisabled();
   });
 });

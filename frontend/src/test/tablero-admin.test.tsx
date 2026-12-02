@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { obtenerTablero, type TableroAdministrador } from '../api/tablero';
 import { TableroPage } from '../pages/admin/TableroPage';
@@ -15,27 +16,162 @@ const datos: TableroAdministrador = {
   ],
 };
 
+function renderTablero() {
+  return render(
+    <MemoryRouter>
+      <TableroPage />
+    </MemoryRouter>,
+  );
+}
+
 afterEach(() => vi.clearAllMocks());
 
 describe('tablero del administrador', () => {
   it('muestra volumen, actividad y servicios reales', async () => {
     obtener.mockResolvedValue(datos);
-    render(<TableroPage />);
+    renderTablero();
 
     expect(screen.getByText('Cargando el tablero')).toBeInTheDocument();
-    expect(await screen.findByText('AUTH.SESSION_START')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(await screen.findByText('Inicio de sesión')).toBeInTheDocument();
+    expect(screen.getByText('AUTH.SESSION_START')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('Servicio de IA')).toBeInTheDocument();
     expect(screen.getByText('Degradado')).toBeInTheDocument();
   });
 
-  it('permite reintentar cuando falla la carga', async () => {
+  it('actualiza manualmente y deshabilita el botón durante la solicitud', async () => {
+    let resolver: (valor: TableroAdministrador) => void = () => undefined;
+    const pendiente = new Promise<TableroAdministrador>((resolve) => {
+      resolver = resolve;
+    });
+    obtener.mockResolvedValueOnce(datos).mockReturnValueOnce(pendiente);
+    renderTablero();
+    await screen.findByText('Inicio de sesión');
+
+    const actualizar = screen.getByRole('button', { name: 'Actualizar' });
+    fireEvent.click(actualizar);
+
+    await waitFor(() => expect(obtener).toHaveBeenCalledTimes(2));
+    expect(actualizar).toBeDisabled();
+    resolver(datos);
+    await waitFor(() => expect(actualizar).toBeEnabled());
+    expect(screen.getByText('Inicio de sesión')).toBeInTheDocument();
+  });
+
+  it('avisa del servicio caído y conserva el código desconocido', async () => {
+    obtener.mockResolvedValue({
+      ...datos,
+      actividad: [{ accion: 'ACCION.DESCONOCIDA', total: 1, ultima: '2026-11-25T10:00:00Z' }],
+      servicios: [{ nombre: 'base_datos', estado: 'caido' }],
+    });
+    renderTablero();
+
+    expect(await screen.findByText('Servicio caído')).toBeInTheDocument();
+    expect(screen.getByText('Base de datos está caído.')).toBeInTheDocument();
+    expect(screen.getByText('Otro evento')).toBeInTheDocument();
+    expect(screen.getByText('ACCION.DESCONOCIDA')).toBeInTheDocument();
+  });
+
+  it('identifica los datos previos cuando falla una actualización', async () => {
+    obtener.mockResolvedValueOnce(datos).mockRejectedValueOnce(new Error('fallo de red'));
+    renderTablero();
+    await screen.findByText('Inicio de sesión');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+
+    expect(
+      await screen.findByText(
+        'No se pudo actualizar. Se muestran los datos de la última carga satisfactoria.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Inicio de sesión')).toBeInTheDocument();
+  });
+
+  it('no muestra aviso cuando todos los servicios están operativos', async () => {
+    obtener.mockResolvedValue({
+      ...datos,
+      servicios: datos.servicios.map((servicio) => ({ ...servicio, estado: 'ok' as const })),
+    });
+    renderTablero();
+
+    expect(await screen.findByText('3 de 3 operativos')).toBeInTheDocument();
+    expect(screen.queryByText('Servicio caído')).not.toBeInTheDocument();
+    expect(screen.queryByText('Servicio degradado')).not.toBeInTheDocument();
+  });
+
+  it('muestra el mensaje cuando no hay servicios', async () => {
+    obtener.mockResolvedValue({ ...datos, servicios: [] });
+    renderTablero();
+
+    expect(
+      await screen.findByText('No hay información de servicios disponible'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Servicio caído')).not.toBeInTheDocument();
+  });
+
+  it('muestra el estado vacío de actividad', async () => {
+    obtener.mockResolvedValue({ ...datos, actividad: [] });
+    renderTablero();
+
+    expect(
+      await screen.findByText('No hay actividad registrada en los últimos siete días.'),
+    ).toBeInTheDocument();
+  });
+
+  it('trata una fecha inválida sin lanzar excepciones', async () => {
+    obtener.mockResolvedValue({
+      ...datos,
+      actividad: [{ accion: 'AUTH.SESSION_START', total: 1, ultima: 'no-es-una-fecha' }],
+    });
+    renderTablero();
+
+    expect(await screen.findByText('Fecha no disponible')).toBeInTheDocument();
+  });
+
+  it('mapea las solicitudes de derechos sin traducir códigos desconocidos', async () => {
+    obtener.mockResolvedValue({
+      ...datos,
+      actividad: [
+        {
+          accion: 'ADMIN.RIGHTS_REQUEST_READ',
+          total: 1,
+          ultima: '2026-11-25T10:00:00Z',
+        },
+        {
+          accion: 'ADMIN.RIGHTS_REQUEST_CREATE',
+          total: 2,
+          ultima: '2026-11-25T10:00:00Z',
+        },
+        {
+          accion: 'ADMIN.RIGHTS_REQUEST_UPDATE',
+          total: 3,
+          ultima: '2026-11-25T10:00:00Z',
+        },
+      ],
+    });
+    renderTablero();
+
+    expect(await screen.findByText('Consulta de solicitud de derechos')).toBeInTheDocument();
+    expect(screen.getByText('Creación de solicitud de derechos')).toBeInTheDocument();
+    expect(screen.getByText('Actualización de solicitud de derechos')).toBeInTheDocument();
+    expect(screen.getByText('ADMIN.RIGHTS_REQUEST_READ')).toBeInTheDocument();
+  });
+
+  it('enlaza a la auditoría autorizada', async () => {
+    obtener.mockResolvedValue(datos);
+    renderTablero();
+
+    const enlace = await screen.findByRole('link', { name: 'Ver auditoría' });
+    expect(enlace).toHaveAttribute('href', '/administrador/auditoria');
+  });
+
+  it('permite reintentar cuando falla la carga inicial', async () => {
     obtener.mockRejectedValueOnce(new Error('fallo')).mockResolvedValueOnce(datos);
-    render(<TableroPage />);
+    renderTablero();
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(obtener).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('AUTH.SESSION_START')).toBeInTheDocument();
+    expect(await screen.findByText('Inicio de sesión')).toBeInTheDocument();
   });
 });

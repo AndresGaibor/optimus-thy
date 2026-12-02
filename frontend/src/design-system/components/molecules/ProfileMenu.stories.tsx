@@ -34,7 +34,7 @@ export const ConVariasAreas: Story = {
 
     await userEvent.click(disparador);
     await expect(disparador).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('Cambiar área de trabajo')).toBeVisible();
+    await expect(canvas.getByText('Área de trabajo')).toBeVisible();
 
     const activa = canvas.getByRole('button', { name: /^administrador$/i });
     await expect(activa).toHaveAttribute('aria-pressed', 'true');
@@ -43,7 +43,7 @@ export const ConVariasAreas: Story = {
 
     await userEvent.click(otra);
     await expect(args.onCambiarRol).toHaveBeenCalledWith('medico');
-    await expect(canvas.queryByText('Cambiar área de trabajo')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Área de trabajo')).not.toBeInTheDocument();
   },
 };
 
@@ -54,10 +54,10 @@ export const CierreConEscape: Story = {
     const disparador = canvas.getByRole('button', { name: /andres gaibor/i });
 
     await userEvent.click(disparador);
-    await expect(canvas.getByText('Cambiar área de trabajo')).toBeVisible();
+    await expect(canvas.getByText('Área de trabajo')).toBeVisible();
 
     await userEvent.keyboard('{Escape}');
-    await expect(canvas.queryByText('Cambiar área de trabajo')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Área de trabajo')).not.toBeInTheDocument();
     await expect(disparador).toHaveFocus();
     await expect(disparador).toHaveAttribute('aria-expanded', 'false');
   },
@@ -70,9 +70,9 @@ export const NavegacionConTab: Story = {
     const disparador = canvas.getByRole('button', { name: /andres gaibor/i });
     await userEvent.click(disparador);
     await expect(disparador).toHaveFocus();
-    await expect(canvas.getByRole('group', { name: 'Cambiar área de trabajo' })).toBeVisible();
+    await expect(canvas.getByRole('group', { name: 'Área de trabajo' })).toBeVisible();
 
-    const grupo = canvas.getByRole('group', { name: 'Cambiar área de trabajo' });
+    const grupo = canvas.getByRole('group', { name: 'Área de trabajo' });
     const medico = within(grupo).getByRole('button', { name: /^médico$/i });
     const investigador = within(grupo).getByRole('button', { name: /^investigador$/i });
 
@@ -85,7 +85,7 @@ export const NavegacionConTab: Story = {
 
     await userEvent.keyboard('{Escape}');
     await expect(disparador).toHaveFocus();
-    await expect(canvas.queryByText('Cambiar área de trabajo')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Área de trabajo')).not.toBeInTheDocument();
   },
 };
 
@@ -99,8 +99,8 @@ export const UnaSolaArea: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /andres gaibor/i }));
 
-    const unica = canvas.getByRole('button', { name: /^médico$/i });
-    await expect(unica).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.queryByRole('button', { name: /^médico$/i })).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Área de trabajo')).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
   },
 };

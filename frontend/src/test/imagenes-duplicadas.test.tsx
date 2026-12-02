@@ -13,8 +13,11 @@ function SubidaPrueba() {
         abierto={subida.abierta}
         archivos={subida.archivos}
         guardando={subida.guardando}
+        errorReconciliacion={subida.errorReconciliacion}
         onCambiarApertura={subida.cambiarApertura}
         onArchivo={subida.elegir}
+        onRechazo={subida.rechazar}
+        onQuitar={subida.quitar}
         onSubir={() => void subida.subir()}
       />
     </>

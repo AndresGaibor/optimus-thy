@@ -1,8 +1,14 @@
-import { Lock, Mail } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Callout, Field, Input } from '../design-system';
 import { AuthLayout } from '../design-system/components/organisms/AuthLayout';
+import { AuthPasswordInput } from './AuthPasswordInput';
+import {
+  EstadoCompletada,
+  EstadoEnlaceExpirado,
+  EstadoEnviada,
+  EstadoError,
+} from './AuthRecoveryEstados';
 
 export type EstadoRecuperacion =
   'solicitud' | 'enviada' | 'error' | 'enlace-expirado' | 'nueva-contrasena' | 'completada';
@@ -20,13 +26,22 @@ export interface PasswordRecoveryPageProps {
   onRestablecer?: (password: string) => void;
 }
 
+const titulos: Record<EstadoRecuperacion, string> = {
+  solicitud: 'Recuperar contraseña',
+  enviada: 'Revisa tu correo',
+  error: 'No se pudo completar',
+  'enlace-expirado': 'El enlace ya no es válido',
+  'nueva-contrasena': 'Crea una contraseña nueva',
+  completada: 'Contraseña actualizada',
+};
+
 const descripciones: Record<EstadoRecuperacion, string> = {
-  solicitud: 'Te enviaremos un enlace para restablecerla.',
+  solicitud: 'Introduce el correo asociado a tu cuenta.',
   enviada: 'Revisa tu bandeja de entrada.',
-  error: 'No se pudo completar la solicitud.',
-  'enlace-expirado': 'El enlace ya no es válido.',
+  error: 'La solicitud no se pudo completar.',
+  'enlace-expirado': 'El enlace pudo caducar o haber sido utilizado.',
   'nueva-contrasena': 'Elige una contraseña nueva para tu cuenta.',
-  completada: 'Tu cuenta está lista.',
+  completada: 'Ya puedes entrar con tu contraseña nueva.',
 };
 
 const MINIMO_PASSWORD = 12;
@@ -39,9 +54,9 @@ const MINIMO_PASSWORD = 12;
  * ## Cuándo no usarlo
  * No lo uses para iniciar sesión ni para administrar usuarios.
  * ## Anatomía
- * Marco de acceso, descripción del estado, formulario del paso correspondiente y enlace de vuelta.
+ * Marco de acceso, icono y mensaje del estado, formulario del paso correspondiente y acciones.
  * ## Accesibilidad
- * Los campos tienen etiquetas visibles y errores asociados; los formularios se envían con Enter y el foco vuelve al primer campo inválido.
+ * Un único `h1`, etiquetas visibles, errores asociados a cada campo y mensajes con `role="alert"`.
  * ## Responsive
  * El panel mantiene el ancho adaptable de `AuthLayout` y los campos ocupan el espacio disponible.
  */
@@ -55,134 +70,150 @@ export function PasswordRecoveryPage({
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
   const [repeticion, setRepeticion] = useState('');
-  const [errorLocal, setErrorLocal] = useState<string | null>(null);
-  const mensaje = error ?? errorLocal;
+  const [errorPassword, setErrorPassword] = useState<string | null>(null);
+  const [errorRepeticion, setErrorRepeticion] = useState<string | null>(null);
+  const enviandoRef = useRef(false);
 
-  const solicitar = (evento: React.FormEvent) => {
+  useEffect(() => {
+    if (!enviando) enviandoRef.current = false;
+  }, [enviando]);
+
+  const solicitar = (evento: FormEvent) => {
     evento.preventDefault();
-    setErrorLocal(null);
+    if (enviandoRef.current || enviando) return;
+    enviandoRef.current = true;
+    setErrorPassword(null);
     if (!correo.trim()) {
-      setErrorLocal('Escribe tu correo electrónico.');
+      setErrorPassword('Escribe tu correo electrónico.');
+      enviandoRef.current = false;
       return;
     }
     onSolicitar?.(correo.trim());
   };
 
-  const restablecer = (evento: React.FormEvent) => {
+  const restablecer = (evento: FormEvent) => {
     evento.preventDefault();
-    setErrorLocal(null);
+    if (enviandoRef.current || enviando) return;
+    enviandoRef.current = true;
+    setErrorPassword(null);
+    setErrorRepeticion(null);
     if (password.length < MINIMO_PASSWORD) {
-      setErrorLocal(`Usa al menos ${MINIMO_PASSWORD} caracteres.`);
+      setErrorPassword(`Usa al menos ${MINIMO_PASSWORD} caracteres.`);
+      enviandoRef.current = false;
       return;
     }
     if (password !== repeticion) {
-      setErrorLocal('Las contraseñas no coinciden.');
+      setErrorRepeticion('Las contraseñas no coinciden.');
+      enviandoRef.current = false;
       return;
     }
     onRestablecer?.(password);
   };
 
-  return (
-    <AuthLayout
-      title="Recuperar contraseña"
-      description={descripciones[estado]}
-      footer={
-        <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
-          Volver al inicio de sesión
-        </Link>
-      }
+  const volver = (
+    <Link
+      to="/login"
+      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
     >
-      {estado === 'solicitud' ? (
-        <form onSubmit={solicitar} className="grid gap-4" noValidate>
-          <Field label="Correo electrónico">
+      Volver al inicio de sesión
+    </Link>
+  );
+
+  const contenido = (() => {
+    if (estado === 'solicitud') {
+      return (
+        <form onSubmit={solicitar} className="grid gap-5" noValidate>
+          <Field label="Correo electrónico" required error={errorPassword ?? undefined}>
             <Input
               type="email"
               autoComplete="email"
               value={correo}
               onChange={(evento) => setCorreo(evento.target.value)}
               required
+              className="h-12 px-3.5"
+              aria-invalid={Boolean(errorPassword)}
             />
           </Field>
-          {mensaje ? <Callout tone="danger">{mensaje}</Callout> : null}
-          <Button type="submit" disabled={enviando}>
-            <Mail aria-hidden="true" className="size-4" />
+          {error ? (
+            <Callout tone="danger" role="alert">
+              {error}
+            </Callout>
+          ) : null}
+          <Button
+            type="submit"
+            className="h-12 w-full font-semibold"
+            loading={enviando}
+            disabled={enviando}
+          >
             {enviando ? 'Enviando…' : 'Enviar enlace'}
           </Button>
         </form>
-      ) : null}
+      );
+    }
 
-      {estado === 'enviada' ? (
-        <Callout tone="info" title="Solicitud recibida">
-          Si el correo pertenece a una cuenta activa, recibirás un enlace con vigencia limitada.
-          Revisa también la carpeta de correo no deseado.
-        </Callout>
-      ) : null}
+    if (estado === 'enviada') return <EstadoEnviada />;
+    if (estado === 'error') return <EstadoError error={error} />;
+    if (estado === 'enlace-expirado') return <EstadoEnlaceExpirado />;
 
-      {estado === 'error' ? (
-        <Callout tone="danger" title="No se pudo completar">
-          {mensaje ?? 'Reintenta en un momento o solicita un enlace nuevo.'}
-        </Callout>
-      ) : null}
-
-      {estado === 'enlace-expirado' ? (
-        <>
-          <Callout tone="warning" title="Enlace no válido">
-            El enlace ya se usó o caducó. Solicita uno nuevo.
-          </Callout>
-          <p className="text-sm">
-            <Link
-              to="/login/recuperar"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Solicitar otro enlace
-            </Link>
-          </p>
-        </>
-      ) : null}
-
-      {estado === 'nueva-contrasena' ? (
-        <form onSubmit={restablecer} className="grid gap-4" noValidate>
-          <Field label="Contraseña nueva" hint={`Al menos ${MINIMO_PASSWORD} caracteres.`}>
-            <Input
-              type="password"
+    if (estado === 'nueva-contrasena') {
+      return (
+        <form onSubmit={restablecer} className="grid gap-5" noValidate>
+          <Field
+            label="Contraseña nueva"
+            hint={`Al menos ${MINIMO_PASSWORD} caracteres.`}
+            error={errorPassword ?? undefined}
+            required
+          >
+            <AuthPasswordInput
               autoComplete="new-password"
               value={password}
               onChange={(evento) => setPassword(evento.target.value)}
               required
+              className="h-12 px-3.5"
+              aria-invalid={Boolean(errorPassword)}
             />
           </Field>
-          <Field label="Repetir contraseña">
-            <Input
-              type="password"
+          <Field label="Repetir contraseña" error={errorRepeticion ?? undefined} required>
+            <AuthPasswordInput
               autoComplete="new-password"
               value={repeticion}
               onChange={(evento) => setRepeticion(evento.target.value)}
               required
+              className="h-12 px-3.5"
+              aria-invalid={Boolean(errorRepeticion)}
             />
           </Field>
-          {mensaje ? <Callout tone="danger">{mensaje}</Callout> : null}
-          <Button type="submit" disabled={enviando}>
-            <Lock aria-hidden="true" className="size-4" />
+          {error ? (
+            <Callout tone="danger" role="alert">
+              {error}
+            </Callout>
+          ) : null}
+          <Button
+            type="submit"
+            className="h-12 w-full font-semibold"
+            loading={enviando}
+            disabled={enviando}
+          >
             {enviando ? 'Guardando…' : 'Guardar contraseña'}
           </Button>
         </form>
-      ) : null}
+      );
+    }
 
-      {estado === 'completada' ? (
-        <>
-          <Callout tone="success" title="Contraseña actualizada">
-            Ya puedes entrar con tu contraseña nueva. Cerramos las sesiones que estaban abiertas.
-          </Callout>
-          <p className="text-sm">
-            <Link
-              to="/login"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Ir al inicio de sesión
-            </Link>
-          </p>
-        </>
-      ) : null}
+    return <EstadoCompletada />;
+  })();
+
+  return (
+    <AuthLayout
+      title={titulos[estado]}
+      description={descripciones[estado]}
+      topAction={
+        estado === 'solicitud' || estado === 'nueva-contrasena' || estado === 'enlace-expirado'
+          ? volver
+          : undefined
+      }
+    >
+      {contenido}
     </AuthLayout>
   );
 }

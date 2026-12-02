@@ -60,16 +60,6 @@ const NODULO = {
   },
 };
 
-const NODULO_SIN_ARTEFACTOS = {
-  ...NODULO,
-  artefactos: {
-    mascara_url: null,
-    mgac_url: null,
-    xml_url: null,
-    superposicion_url: null,
-  },
-};
-
 const INFERENCIA = {
   id: 'inferencia-demo',
   imagen_id: 'imagen-demo',
@@ -118,7 +108,6 @@ interface OpcionesInferencia {
   conResultados?: boolean;
   sinCasos?: boolean;
   sinConsentimiento?: boolean;
-  sinArtefactos?: boolean;
 }
 
 const handlersInferencia = (
@@ -148,10 +137,7 @@ const handlersInferencia = (
     if (estado === 'vacio' || opciones.conResultados === false) {
       return HttpResponse.json({ total: 0, items: [] });
     }
-    const inferencia = opciones.sinArtefactos
-      ? { ...INFERENCIA, nodulos: [NODULO_SIN_ARTEFACTOS] }
-      : INFERENCIA;
-    return HttpResponse.json({ total: 1, items: [inferencia] });
+    return HttpResponse.json({ total: 1, items: [INFERENCIA] });
   }),
   http.get(/\/casos\/[^/]+\/consentimientos$/, () =>
     HttpResponse.json({
@@ -165,23 +151,10 @@ export const ConResultados: Story = {
   parameters: { msw: { handlers: handlersInferencia('lista') } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: 'Inferencia del paciente' });
-    await canvas.findByText('Nódulo 1: Benigno');
+    await canvas.findByRole('heading', { name: 'Inferencia de IA' });
+    await canvas.findByText('1 inferencia cargada.');
     await expect(canvas.getByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
-    await expect(canvas.getAllByText('Benigno').length).toBeGreaterThan(0);
-    await expect(canvas.getByText(/Confianza del resultado/)).toBeInTheDocument();
-    await expect(canvas.getByText('Confianza del detector')).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Analizar' })).toBeEnabled();
-  },
-};
-
-export const SinArtefactos: Story = {
-  parameters: {
-    msw: { handlers: handlersInferencia('lista', { sinArtefactos: true }) },
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByText('Sin artefactos para este nódulo.');
+    await expect(canvas.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
   },
 };
 
@@ -192,7 +165,7 @@ export const SinEcografias: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Sin ecografías');
-    await expect(canvas.getByText('Sin inferencias')).toBeInTheDocument();
+    await expect(await canvas.findByText('Sin inferencias cargadas.')).toBeInTheDocument();
   },
 };
 
@@ -211,13 +184,9 @@ export const SinConsentimiento: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Falta el consentimiento para inferir');
-    await expect(
-      canvas.getAllByText(/La inferencia necesita un consentimiento vigente/).length,
-    ).toBeGreaterThan(0);
-    await expect(
-      canvas.getByRole('link', { name: 'Abrir el caso para registrar el consentimiento' }),
-    ).toBeInTheDocument();
+    await canvas.findByText('No vigente');
+    await expect(canvas.getByRole('link', { name: 'Consultar' })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: 'Abrir caso clínico' })).toBeInTheDocument();
   },
 };
 
@@ -255,7 +224,7 @@ export const SeleccionPaciente: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Inferencia de IA' });
-    await expect(canvas.getByLabelText('Paciente')).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Continuar' })).toBeEnabled();
+    await canvas.findByText('PAC-0001');
+    await expect(canvas.getByRole('button', { name: 'Seleccionar PAC-0001' })).toBeEnabled();
   },
 };

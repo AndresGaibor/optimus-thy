@@ -40,7 +40,7 @@ export const Predeterminada: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+    await expect(await canvas.findByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
     await expect(canvas.getByLabelText(/correo electrónico/i)).toBeInTheDocument();
   },
 };
@@ -62,10 +62,10 @@ export const CredencialesInvalidas: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: 'Entrar' });
+    await canvas.findByRole('button', { name: 'Iniciar sesión' });
     await userEvent.type(canvas.getByLabelText(/correo electrónico/i), 'medico@demo.test');
-    await userEvent.type(canvas.getByLabelText(/contraseña/i), 'clave-incorrecta');
-    await userEvent.click(canvas.getByRole('button', { name: 'Entrar' }));
+    await userEvent.type(canvas.getByLabelText(/^contraseña\b/i), 'clave-incorrecta');
+    await userEvent.click(canvas.getByRole('button', { name: 'Iniciar sesión' }));
     await expect(await canvas.findByRole('alert')).toBeInTheDocument();
   },
 };
@@ -86,10 +86,12 @@ export const Enviando: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: 'Entrar' });
+    await canvas.findByRole('button', { name: 'Iniciar sesión' });
     await userEvent.type(canvas.getByLabelText(/correo electrónico/i), 'medico@demo.test');
-    await userEvent.type(canvas.getByLabelText(/contraseña/i), 'clave-segura');
-    await userEvent.click(canvas.getByRole('button', { name: 'Entrar' }));
-    await expect(await canvas.findByRole('button', { name: 'Entrando…' })).toBeInTheDocument();
+    await userEvent.type(canvas.getByLabelText(/^contraseña\b/i), 'clave-segura');
+    await userEvent.click(canvas.getByRole('button', { name: 'Iniciar sesión' }));
+    await expect(
+      await canvas.findByRole('button', { name: 'Iniciando sesión…' }),
+    ).toBeInTheDocument();
   },
 };

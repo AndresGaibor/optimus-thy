@@ -300,6 +300,19 @@ Los controles tienen esquinas suavemente redondeadas (6px), las tarjetas una cur
 - **Shadow Strategy:** sombra tenue en tarjetas; sin elevación profunda por defecto.
 - **Internal Padding:** 24px en tarjetas base; pantallas densas pueden usar 12px o 16px.
 
+### Data tables
+
+- **Surface:** `DataPanel` agrupa filtros, tabla y pie en una sola superficie con borde y radio de tarjeta; el contenido principal no lleva padding propio y el foco no se recorta.
+- **Density:** filas de 52px, celdas con 8px verticales, encabezado de 36px y texto de 13px en encabezados.
+- **Actions:** una acción principal visible como máximo; el resto vive en `ActionsMenu` con icono y etiqueta breve. En móvil, la acción principal pasa al menú y la tabla reduce columnas sin duplicar la lógica.
+- **States:** carga, vacío, error y sin resultados conservan su lugar dentro de la superficie; el pie muestra el conteo o la paginación, nunca ambos.
+
+### Menus
+
+- **ActionsMenu:** panel de 224px, ítems de 36px con icono de 16px y etiqueta breve; el nombre accesible conserva el contexto («Editar usuario …»).
+- **ProfileMenu:** el rol activo vive como subtítulo de la marca; el selector de área sólo aparece con dos o más roles y «Cerrar sesión» queda siempre al pie.
+- **Keyboard:** flechas, Inicio, Fin, Escape y Tab conservan el foco dentro del menú; al abrir un diálogo, el foco restaurado no compite con el del diálogo.
+
 ### Inputs / Fields
 
 - **Style:** fondo de página, borde de control de 1px, radio de 6px, altura 36px, texto de 14px y padding horizontal 12px.

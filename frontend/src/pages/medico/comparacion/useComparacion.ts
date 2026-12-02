@@ -17,6 +17,8 @@ export interface EstadoComparacion {
   resumen: ResumenComparacion;
   /** Inferencias disponibles en la institución, no solo las cargadas. */
   total: number;
+  /** Inferencias efectivamente recibidas en la ventana consultada. */
+  recibidas: number;
   cargando: boolean;
   error: string | null;
   recargar: () => Promise<void>;
@@ -62,5 +64,5 @@ export function useComparacion(): EstadoComparacion {
   const grupos = useMemo(() => agruparPorImagen(items), [items]);
   const resumen = useMemo(() => resumirComparacion(grupos), [grupos]);
 
-  return { grupos, resumen, total, cargando, error, recargar: cargar };
+  return { grupos, resumen, total, recibidas: items.length, cargando, error, recargar: cargar };
 }

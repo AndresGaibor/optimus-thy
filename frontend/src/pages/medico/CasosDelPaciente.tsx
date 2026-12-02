@@ -1,13 +1,7 @@
-import { useNavigate } from 'react-router-dom';
-import {
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../design-system';
+import { ChevronRight, FolderOpen } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Button, EmptyState } from '../../design-system';
+import { formatearFecha } from './formato';
 
 export interface CasoResumen {
   id: string;
@@ -15,39 +9,40 @@ export interface CasoResumen {
   creado_en: string;
 }
 
-const FORMATO_FECHA = new Intl.DateTimeFormat('es', { dateStyle: 'medium' });
-
-/** Casos de un paciente con el acceso a su pantalla. */
+/** Casos del paciente como lista compacta con acceso a cada caso. */
 export function CasosDelPaciente({ casos }: { casos: CasoResumen[] }) {
-  const navigate = useNavigate();
+  if (casos.length === 0) {
+    return (
+      <EmptyState
+        as="h3"
+        title="Sin casos registrados"
+        description="Este paciente aún no tiene casos asociados."
+      />
+    );
+  }
+
   return (
-    <div className="overflow-hidden rounded-panel border border-border">
-      <Table caption="Listado de casos del paciente">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Código</TableHead>
-            <TableHead>Fecha</TableHead>
-            <TableHead>Acciones</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {casos.map((caso) => (
-            <TableRow key={caso.id}>
-              <TableCell className="font-medium">{caso.codigo}</TableCell>
-              <TableCell>{FORMATO_FECHA.format(new Date(caso.creado_en))}</TableCell>
-              <TableCell>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/medico/casos/${caso.id}`)}
-                >
-                  Abrir
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <ul className="flex flex-col">
+      {casos.map((caso) => (
+        <li
+          key={caso.id}
+          className="flex min-h-16 items-center justify-between gap-3 border-t border-border-subtle py-3 first:border-t-0"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <FolderOpen aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">{caso.codigo}</p>
+              <p className="text-small text-muted-foreground">{formatearFecha(caso.creado_en)}</p>
+            </div>
+          </div>
+          <Button asChild variant="ghost" size="sm" className="shrink-0 text-primary">
+            <Link to={`/medico/casos/${caso.id}`} aria-label={`Abrir caso ${caso.codigo}`}>
+              Abrir caso
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }

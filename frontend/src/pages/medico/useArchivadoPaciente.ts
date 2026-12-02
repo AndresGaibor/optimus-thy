@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { archivarPaciente, desarchivarPaciente, type Paciente } from '../../api/pacientes';
 
 interface Opciones {
@@ -18,12 +18,7 @@ interface ArchivadoPaciente {
   confirmar: () => Promise<void>;
 }
 
-/**
- * Archivado y desarchivado de un paciente con confirmación previa.
- *
- * Mantiene el paciente en transición, el estado de la petición y el error visible
- * en el diálogo; la página se queda con la lista y el aviso de éxito.
- */
+/** Archivado y desarchivado con confirmación previa y una sola operación a la vez. */
 export function useArchivadoPaciente({
   cargarPacientes,
   desplazamiento,
@@ -34,53 +29,60 @@ export function useArchivadoPaciente({
   const [paciente, setPaciente] = useState<Paciente | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const procesando = useRef(false);
 
   const abrir = useCallback((elegido: Paciente) => {
+    if (procesando.current) return;
     setError(null);
     setPaciente(elegido);
   }, []);
 
   const cerrar = useCallback(() => {
-    if (cargando) {
-      return;
-    }
+    if (procesando.current) return;
     setPaciente(null);
     setError(null);
-  }, [cargando]);
+  }, []);
 
   const confirmar = useCallback(async () => {
-    if (!paciente || cargando) {
-      return;
-    }
-
-    const desarchivar = paciente.archivado_en !== null;
+    if (!paciente || procesando.current) return;
+    const desarchivar = paciente.archivado_en != null;
+    procesando.current = true;
     setCargando(true);
     setError(null);
-    const resultado = desarchivar
-      ? await desarchivarPaciente(paciente.id)
-      : await archivarPaciente(paciente.id);
+    try {
+      const resultado = desarchivar
+        ? await desarchivarPaciente(paciente.id)
+        : await archivarPaciente(paciente.id);
 
-    if (!resultado.ok) {
+      if (!resultado.ok) {
+        setError(
+          desarchivar
+            ? 'No se pudo desarchivar el paciente. Reintenta la operación.'
+            : 'No se pudo archivar el paciente. Reintenta la operación.',
+        );
+        return;
+      }
+
+      setPaciente(null);
+      avisar(
+        desarchivar ? 'Paciente desarchivado correctamente.' : 'Paciente archivado correctamente.',
+      );
+      if (!desarchivar && !incluirArchivados && desplazamiento > 0) {
+        irAlInicio();
+        return;
+      }
+      await cargarPacientes();
+    } catch {
       setError(
         desarchivar
           ? 'No se pudo desarchivar el paciente. Reintenta la operación.'
           : 'No se pudo archivar el paciente. Reintenta la operación.',
       );
+    } finally {
+      procesando.current = false;
       setCargando(false);
-      return;
     }
-
-    setPaciente(null);
-    setCargando(false);
-    avisar(
-      desarchivar ? 'Paciente desarchivado correctamente.' : 'Paciente archivado correctamente.',
-    );
-    if (!desarchivar && !incluirArchivados && desplazamiento > 0) {
-      irAlInicio();
-      return;
-    }
-    void cargarPacientes();
-  }, [avisar, cargarPacientes, cargando, desplazamiento, incluirArchivados, irAlInicio, paciente]);
+  }, [avisar, cargarPacientes, desplazamiento, incluirArchivados, irAlInicio, paciente]);
 
   return { paciente, cargando, error, abrir, cerrar, confirmar };
 }

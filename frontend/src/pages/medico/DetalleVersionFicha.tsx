@@ -1,0 +1,99 @@
+import { Dialog, DialogClose, Button } from '../../design-system';
+import type { VersionFicha } from '../../api/fichas';
+
+const ETIQUETAS: Record<string, string> = {
+  tsh: 'TSH',
+  tsh_unidad: 'Unidad de TSH',
+  tsh_fecha: 'Fecha de TSH',
+  t3: 'T3',
+  t3_unidad: 'Unidad de T3',
+  t3_fecha: 'Fecha de T3',
+  t4: 'T4',
+  t4_unidad: 'Unidad de T4',
+  t4_fecha: 'Fecha de T4',
+  tamano_nodulo_mm: 'Tamaño del nódulo (mm)',
+  lateralidad: 'Lateralidad',
+  tirads: 'TIRADS',
+  bethesda: 'Bethesda',
+  cie10: 'CIE-10',
+  tipo_diagnostico: 'Tipo de diagnóstico',
+  tipo_consulta: 'Tipo de consulta',
+};
+
+function valor(registro: Record<string, string | null> | null, campo: string): string {
+  if (!registro || !Object.prototype.hasOwnProperty.call(registro, campo)) {
+    return 'No incluido';
+  }
+  const actual = registro[campo];
+  if (actual === null) return 'Sin valor';
+  if (actual === '') return 'Vacío';
+  return actual ?? 'No incluido';
+}
+
+function fechaHora(fechaIso: string): string {
+  try {
+    return new Intl.DateTimeFormat('es-EC', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(fechaIso));
+  } catch {
+    return fechaIso;
+  }
+}
+
+interface DetalleVersionFichaProps {
+  version: VersionFicha | null;
+  onCerrar: () => void;
+}
+
+/** Inspector de solo lectura de una versión y sus campos cambiados. */
+export function DetalleVersionFicha({ version, onCerrar }: DetalleVersionFichaProps) {
+  return (
+    <Dialog
+      open={version !== null}
+      onOpenChange={(abierto) => {
+        if (!abierto) onCerrar();
+      }}
+      side="right"
+      className="sm:max-w-lg"
+      title={version ? `Versión ${version.version}` : 'Versión'}
+      description={
+        version
+          ? `${version.autor_nombre ?? 'Autor no disponible'} · ${fechaHora(version.creado_en)}`
+          : undefined
+      }
+      footer={
+        <DialogClose asChild>
+          <Button variant="secondary">Cerrar</Button>
+        </DialogClose>
+      }
+    >
+      {version ? (
+        <dl className="flex flex-col">
+          {version.campos_cambiados.map((campo) => (
+            <div
+              key={campo}
+              className="flex flex-col gap-2 border-b border-border-subtle py-4 last:border-b-0"
+            >
+              <dt className="text-sm font-medium text-foreground">{ETIQUETAS[campo] ?? campo}</dt>
+              <dd className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <span className="text-small text-muted-foreground">Valor anterior</span>
+                  <span className="break-words text-sm text-foreground">
+                    {valor(version.antes, campo)}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-small text-muted-foreground">Valor registrado</span>
+                  <span className="break-words text-sm text-foreground">
+                    {valor(version.despues, campo)}
+                  </span>
+                </div>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </Dialog>
+  );
+}

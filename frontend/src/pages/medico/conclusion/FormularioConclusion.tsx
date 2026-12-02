@@ -1,7 +1,7 @@
-import { Badge, Callout, Field, Input, Select, Textarea } from '../../../design-system';
+import { Badge, Callout, Field, Select, Textarea } from '../../../design-system';
+import { formatearProbabilidad, partesFechaHora } from '../resultadosFormato';
 import {
   CATEGORIAS,
-  FORMATO_FECHA,
   NOTA_MAXIMA,
   NOTA_MINIMA,
   type CategoriaConclusion,
@@ -44,13 +44,11 @@ export function FormularioConclusion({
         </div>
         <div>
           <dt className="text-muted-foreground">Confianza</dt>
-          <dd>
-            {inferencia.confianza === null ? '—' : `${(inferencia.confianza * 100).toFixed(1)} %`}
-          </dd>
+          <dd>{formatearProbabilidad(inferencia.confianza)}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Fecha de la inferencia</dt>
-          <dd>{FORMATO_FECHA.format(new Date(inferencia.creado_en))}</dd>
+          <dd>{partesFechaHora(inferencia.creado_en).completa}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Modelo</dt>
@@ -77,12 +75,13 @@ export function FormularioConclusion({
       </Field>
 
       <Field
-        label="Nota"
+        label="Observaciones"
         required
         hint={`Mínimo ${NOTA_MINIMA} caracteres. Describe tu criterio clínico.`}
         error={errores.nota}
       >
         <Textarea
+          className="min-h-32"
           value={nota}
           maxLength={NOTA_MAXIMA}
           onChange={(event) => onNotaChange(event.currentTarget.value)}
@@ -92,12 +91,7 @@ export function FormularioConclusion({
         {nota.length} / {NOTA_MAXIMA} caracteres
       </p>
 
-      <Field
-        label="Fecha de la conclusión"
-        hint="La fecha y la hora las asigna el servidor al guardar; no se editan aquí."
-      >
-        <Input readOnly value="Se asigna al guardar" />
-      </Field>
+      <p className="text-sm text-muted-foreground">La fecha y el autor se registran al guardar.</p>
     </div>
   );
 }

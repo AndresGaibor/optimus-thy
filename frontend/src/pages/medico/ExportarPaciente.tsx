@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import {
   exportarDatosPaciente,
@@ -44,11 +45,13 @@ export function ExportarPaciente({ pacienteId, deshabilitado = false, onError }:
         </Select>
       </label>
       <Button
+        variant="outline"
         disabled={!puedeExportar || deshabilitado}
         loading={exportando}
         onClick={() => void exportar()}
       >
-        Exportar datos
+        <Download aria-hidden="true" className="size-4" />
+        Exportar datos del paciente
       </Button>
     </>
   );

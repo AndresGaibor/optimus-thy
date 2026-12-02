@@ -14,12 +14,7 @@ interface DialogoArchivadoPacienteProps {
   onCerrar: () => void;
 }
 
-/**
- * Confirmación de archivado o desarchivado.
- *
- * Los datos del paciente no se borran en ninguna de las dos transiciones, así que
- * el texto lo dice explícitamente antes de confirmar.
- */
+/** Confirmación de archivado o desarchivado sin acciones destructivas. */
 export function DialogoArchivadoPaciente({
   paciente,
   cargando,
@@ -33,9 +28,7 @@ export function DialogoArchivadoPaciente({
     <Dialog
       open={paciente !== null}
       onOpenChange={(abierto) => {
-        if (!abierto) {
-          onCerrar();
-        }
+        if (!abierto) onCerrar();
       }}
       title={desarchivar ? ETIQUETA_DESARCHIVAR : ETIQUETA_ARCHIVAR}
       description={
@@ -62,7 +55,12 @@ export function DialogoArchivadoPaciente({
             {error}
           </Callout>
         ) : null}
-        <p className="text-sm text-muted-foreground">{paciente?.codigo}</p>
+        {paciente ? (
+          <div className="flex flex-col gap-1 rounded-card border border-border bg-surface-subtle p-4">
+            <span className="text-small text-muted-foreground">Código interno</span>
+            <span className="text-lg font-semibold text-foreground">{paciente.codigo}</span>
+          </div>
+        ) : null}
       </div>
     </Dialog>
   );

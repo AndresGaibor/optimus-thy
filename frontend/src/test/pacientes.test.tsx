@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +32,10 @@ function montarApp() {
       </SessionProvider>
     </MemoryRouter>,
   );
+}
+
+function dialogoAlta() {
+  return within(screen.getByRole('dialog', { name: 'Nuevo paciente' }));
 }
 
 function responderJson(cuerpo: unknown, status = 200): Response {
@@ -140,7 +144,7 @@ describe('pacientes médico', () => {
     montarApp();
 
     await waitFor(() => {
-      expect(screen.getByText('No se pudo cargar la lista')).toBeInTheDocument();
+      expect(screen.getByText('No se pudieron cargar los pacientes.')).toBeInTheDocument();
     });
     expect(screen.queryByText(/403/)).not.toBeInTheDocument();
     expect(screen.queryByText(/forbidden/i)).not.toBeInTheDocument();
@@ -169,7 +173,7 @@ describe('pacientes médico', () => {
     await usuario.type(screen.getByLabelText(/^Documento/i), '12');
     await usuario.type(screen.getByLabelText(/^Fecha de nacimiento/i), '1990-05-10');
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    await usuario.click(dialogoAlta().getByRole('button', { name: 'Registrar paciente' }));
 
     await waitFor(() => {
       expect(
@@ -242,7 +246,7 @@ describe('pacientes médico', () => {
     await usuario.type(screen.getByLabelText(/^Documento/i), 'ABC-12345');
     await usuario.type(screen.getByLabelText(/^Fecha de nacimiento/i), '1990-05-10');
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    await usuario.click(dialogoAlta().getByRole('button', { name: 'Registrar paciente' }));
 
     const llamadasNoAuth = () =>
       fetchMock.mock.calls.filter((call) => !urlDe(call[0]).includes('/auth/me'));
@@ -311,7 +315,7 @@ describe('pacientes médico', () => {
     await usuario.type(screen.getByLabelText(/^Apellidos/i), 'García López');
     await usuario.type(screen.getByLabelText(/^Documento/i), 'ABC-12345');
     await usuario.type(screen.getByLabelText(/^Fecha de nacimiento/i), '1990-05-10');
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    await usuario.click(dialogoAlta().getByRole('button', { name: 'Registrar paciente' }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Registrar igualmente' })).toBeInTheDocument();
@@ -380,7 +384,7 @@ describe('pacientes médico', () => {
     const documento = screen.getByLabelText(/^Documento/i);
     await usuario.type(documento, 'ABC-12345');
     await usuario.type(screen.getByLabelText(/^Fecha de nacimiento/i), '1990-05-10');
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    await usuario.click(dialogoAlta().getByRole('button', { name: 'Registrar paciente' }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Registrar igualmente' })).toBeInTheDocument();
@@ -389,7 +393,7 @@ describe('pacientes médico', () => {
     await usuario.clear(documento);
     await usuario.type(documento, 'XYZ-67890');
     expect(screen.queryByRole('button', { name: 'Registrar igualmente' })).not.toBeInTheDocument();
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    await usuario.click(dialogoAlta().getByRole('button', { name: 'Registrar paciente' }));
 
     await waitFor(() => {
       expect(screen.getByText('Paciente creado correctamente.')).toBeInTheDocument();
@@ -414,7 +418,7 @@ describe('pacientes médico', () => {
     montarApp();
 
     await waitFor(() => {
-      expect(screen.getByText('No se pudo cargar la lista')).toBeInTheDocument();
+      expect(screen.getByText('No se pudieron cargar los pacientes.')).toBeInTheDocument();
     });
 
     const reintentar = screen.getByRole('button', { name: 'Reintentar' });
@@ -442,7 +446,7 @@ describe('pacientes médico', () => {
       expect(screen.getByText('Todavía no hay pacientes')).toBeInTheDocument();
     });
 
-    const registrar = screen.getByRole('button', { name: 'Registrar el primero' });
+    const registrar = screen.getByRole('button', { name: 'Registrar paciente' });
     expect(registrar).toBeInTheDocument();
     await usuario.click(registrar);
 

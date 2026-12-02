@@ -42,3 +42,15 @@ La barra lateral SHALL medir 232 px en escritorio, usar fondo `surface-sidebar` 
 - **WHEN** la ventana mide 1024 px o más
 - **THEN** la barra lateral ocupa 232 px y su navegación tiene scroll vertical independiente
 - **AND** el pie de perfil permanece visible o accesible mediante ese scroll
+
+## ADDED Requirements
+
+### Requirement: Entrada del área administrativa
+
+La ruta raíz del área administrativa SHALL abrir el tablero y SHALL conservar la URL canónica `/administrador/tablero`.
+
+#### Scenario: Acceso a `/administrador`
+
+- **WHEN** un administrador con sesión activa abre `/administrador`
+- **THEN** la aplicación redirige a `/administrador/tablero`
+- **AND** el tablero queda marcado como enlace activo en la barra lateral

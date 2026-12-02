@@ -97,11 +97,8 @@ export function SidebarBody({
 }: SidebarBodyProps) {
   return (
     <div className="flex h-full flex-col gap-4 px-3 pb-4 pt-4">
-      <div className="flex min-h-14 flex-col justify-center gap-1 border-b border-border px-2 pb-3">
-        {brand ?? <BrandMark />}
-        {roleLabel ? (
-          <span className="pl-10 text-caption font-medium text-muted-foreground">{roleLabel}</span>
-        ) : null}
+      <div className="flex min-h-14 items-center border-b border-border px-2 pb-3">
+        {brand ?? <BrandMark subtitle={roleLabel} />}
       </div>
       <nav aria-label={navLabel} className="min-h-0 flex-1 overflow-y-auto">
         <ul className="flex flex-col gap-0.5">

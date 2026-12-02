@@ -1,198 +1,178 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import {
-  Button,
-  Callout,
-  EmptyState,
-  PageHeader,
-  Spinner,
-  SupportNotice,
-} from '../../design-system';
-import { obtenerCaso, type CasoDetalle } from '../../api/casos';
-import { listarConsentimientos, type Consentimiento } from '../../api/consentimientos';
-import { listarImagenes, type ImagenCaso } from '../../api/imagenes';
-import { listarResultados, type Inferencia } from '../../api/resultados';
-import { consultarTrabajo, encolarInferencia } from '../../api/trabajos';
-import { GaleriaImagenes } from './GaleriaImagenes';
+import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Button, Callout, Spinner, Tabs, TabsContent } from '../../design-system';
+import { CasoAvisos } from './CasoAvisos';
+import { CasoEcografias } from './CasoEcografias';
+import { CasoEncabezado } from './CasoEncabezado';
+import { CasoNavegacion } from './CasoNavegacion';
+import { normalizarTab } from './casoUtils';
+import { CasoResumen } from './CasoResumen';
 import { ConsentimientosCaso } from './ConsentimientosCaso';
-import { ResultadosDelCaso } from './ResultadosDelCaso';
-import { DialogoSubida } from './inferencia/DialogoSubida';
-import { useSubidaEcografia } from './inferencia/useSubidaEcografia';
-import { AbrirVisor } from './visor/AbrirVisor';
 import { CronologiaCaso } from './CronologiaCaso';
 import { FichaCasoPanel } from './FichaCasoPanel';
-import { ExportarPaciente } from './ExportarPaciente';
+import { ResultadosDelCaso } from './ResultadosDelCaso';
+import { DialogoSubida } from './inferencia/DialogoSubida';
+import { useCasoClinico } from './useCasoClinico';
 
-const INTERVALO_MS = 3000;
-
+/** Ruta del caso; el espacio se remonta al cambiar de identificador. */
 export function CasoPage() {
   const { casoId = '' } = useParams();
-  const [caso, setCaso] = useState<CasoDetalle | null>(null);
-  const [imagenes, setImagenes] = useState<ImagenCaso[]>([]);
-  const [resultados, setResultados] = useState<Inferencia[]>([]);
-  const [consentimientos, setConsentimientos] = useState<Consentimiento[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [analizando, setAnalizando] = useState<string | null>(null);
-  const intervalo = useRef<number | null>(null);
+  return <CasoWorkspace key={casoId} casoId={casoId} />;
+}
+
+function CasoWorkspace({ casoId }: { casoId: string }) {
+  const [parametros, setParametros] = useSearchParams();
+  const caso = useCasoClinico(casoId);
   const [errorExportacion, setErrorExportacion] = useState<string | null>(null);
-
-  const detener = useCallback(() => {
-    if (intervalo.current !== null) {
-      window.clearInterval(intervalo.current);
-      intervalo.current = null;
-    }
-  }, []);
-
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setError(null);
-    try {
-      const [datosCaso, datosImagenes, datosResultados, datosConsentimientos] = await Promise.all([
-        obtenerCaso(casoId),
-        listarImagenes(casoId),
-        listarResultados(casoId),
-        listarConsentimientos(casoId),
-      ]);
-      setCaso(datosCaso);
-      setImagenes(datosImagenes);
-      setResultados(datosResultados);
-      setConsentimientos(datosConsentimientos);
-    } catch {
-      setError('No se pudo cargar el caso. Inténtalo de nuevo.');
-    } finally {
-      setCargando(false);
-    }
-  }, [casoId]);
+  const tab = normalizarTab(parametros.get('tab'));
+  const inferenciaId = parametros.get('inferencia') ?? '';
 
   useEffect(() => {
-    void cargar();
-    return detener;
-  }, [cargar, detener]);
-
-  const subida = useSubidaEcografia({
-    casoId,
-    alSubir: async (subidas) => {
-      const mensaje =
-        subidas === 1 ? 'Ecografía cargada y saneada.' : 'Ecografías cargadas y saneadas.';
-      setAviso(mensaje);
-      await cargar();
-    },
-  });
-
-  const esperar = (trabajoId: string) => {
-    detener();
-    intervalo.current = window.setInterval(async () => {
-      try {
-        const trabajo = await consultarTrabajo(trabajoId);
-        if (trabajo.estado === 'completado') {
-          detener();
-          setAnalizando(null);
-          setAviso('Inferencia completada.');
-          await cargar();
-        } else if (trabajo.estado === 'error') {
-          detener();
-          setAnalizando(null);
-          setError(
-            'La inferencia falló. Revisa el estado del servicio de IA e inténtalo de nuevo.',
-          );
-        }
-      } catch {
-        detener();
-        setAnalizando(null);
-        setError('No se pudo consultar el trabajo de inferencia.');
-      }
-    }, INTERVALO_MS);
-  };
-
-  const analizar = async (imagen: ImagenCaso) => {
-    setAnalizando(imagen.id);
-    setError(null);
-    setAviso('Inferencia en cola…');
-    try {
-      const trabajo = await encolarInferencia(imagen.id);
-      esperar(trabajo.id);
-    } catch {
-      setAnalizando(null);
-      setError('No se pudo encolar la inferencia.');
+    const activo = document.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    if (typeof activo?.scrollIntoView === 'function') {
+      activo.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+  }, [tab]);
+
+  const cambiarTab = (valor: string) => {
+    const siguientes = new URLSearchParams(parametros);
+    if (valor === 'ecografias') siguientes.delete('tab');
+    else siguientes.set('tab', valor);
+    setParametros(siguientes, { replace: true });
   };
 
-  if (cargando) {
+  if (caso.cargandoCaso && caso.caso === null) {
     return <Spinner size="lg" label="Cargando el caso" />;
   }
-
-  return (
-    <main className="flex flex-col gap-6">
-      <PageHeader
-        title={caso ? `Caso ${caso.codigo}` : 'Caso'}
-        description={caso ? `Paciente ${caso.paciente_codigo}` : undefined}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {caso ? (
-              <ExportarPaciente pacienteId={caso.paciente_id} onError={setErrorExportacion} />
-            ) : null}
-            <Button onClick={subida.abrir}>Subir ecografía</Button>
-          </div>
-        }
-      />
-      {errorExportacion ? (
-        <Callout tone="danger" title="Error" role="alert">
-          {errorExportacion}
-        </Callout>
-      ) : null}
-      <SupportNotice context="inferencia" />
-      <ConsentimientosCaso
-        casoId={casoId}
-        consentimientos={consentimientos}
-        onCambio={() => void cargar()}
-      />
-      {error ? (
-        <Callout tone="danger" title="Error" role="alert">
-          {error}
-        </Callout>
-      ) : null}
-      {aviso ? (
-        <Callout tone="success" title="Estado" role="status">
-          {aviso}
-        </Callout>
-      ) : null}
-
+  if (caso.errorCaso || caso.caso === null) {
+    return (
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Ecografías</h2>
-        {imagenes.length === 0 ? (
-          <EmptyState
-            title="Sin ecografías"
-            description="Sube una imagen PNG o JPEG para poder analizarla."
-            action={<Button onClick={subida.abrir}>Subir ecografía</Button>}
-          />
-        ) : (
-          <GaleriaImagenes
-            imagenes={imagenes}
-            analizando={analizando}
-            puedeAnalizar={consentimientos.some(
-              (consentimiento) =>
-                consentimiento.vigente && consentimiento.base_legal === 'atencion_de_salud',
-            )}
-            onAnalizar={(imagen) => void analizar(imagen)}
-          />
-        )}
-        {imagenes.length > 0 ? <AbrirVisor imagenes={imagenes} /> : null}
+        <Callout tone="danger" title="No se pudo cargar el caso" role="alert">
+          <div className="flex flex-col items-start gap-3">
+            <p>{caso.errorCaso ?? 'El caso no está disponible.'}</p>
+            <Button variant="secondary" onClick={() => void caso.cargarCaso()}>
+              Reintentar
+            </Button>
+          </div>
+        </Callout>
       </section>
+    );
+  }
 
-      <ResultadosDelCaso resultados={resultados} casoId={casoId} imagenes={imagenes} />
+  const datosCaso = caso.caso;
+  return (
+    <section className="space-y-6">
+      <CasoEncabezado
+        caso={datosCaso}
+        errorExportacion={errorExportacion}
+        onErrorExportacion={setErrorExportacion}
+      />
+      <CasoResumen
+        caso={datosCaso}
+        cargandoCaso={caso.cargandoCaso}
+        errorCaso={caso.errorCaso}
+        cantidadResultados={caso.resultados.length}
+        cargandoResultados={caso.cargandoResultados}
+        errorResultados={caso.errorResultados}
+        consentimiento={caso.consentimientoEstado}
+        onConsultarConsentimientos={() => cambiarTab('consentimientos')}
+      />
+
+      <CasoAvisos
+        analizando={caso.analizando}
+        errorOperacion={caso.errorOperacion}
+        errorConsulta={caso.errorConsulta}
+        aviso={caso.aviso}
+        onReintentarConsulta={caso.reintentarConsulta}
+      />
+      <Tabs value={tab} onValueChange={cambiarTab}>
+        <CasoNavegacion />
+        <TabsContent value="ecografias" className="mt-4">
+          <CasoEcografias
+            imagenes={caso.imagenes}
+            error={caso.errorImagenes}
+            cargando={caso.cargandoImagenes}
+            analizando={caso.analizando}
+            puedeAnalizar={caso.puedeAnalizar}
+            motivoNoAnalizar={caso.motivoNoAnalizar}
+            onAnalizar={(imagen) => void caso.analizar(imagen)}
+            onRefrescar={async () => {
+              await caso.cargarImagenes();
+            }}
+            onReintentar={() => void caso.cargarImagenes()}
+            onSubir={caso.subida.abrir}
+            contexto={{
+              codigoCaso: datosCaso.codigo,
+              codigoPaciente: datosCaso.paciente_codigo,
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="resultados" className="mt-4">
+          {caso.errorResultados ? (
+            <Callout tone="danger" role="alert">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <span>{caso.errorResultados}</span>
+                <Button variant="secondary" size="sm" onClick={() => void caso.cargarResultados()}>
+                  Reintentar
+                </Button>
+              </div>
+            </Callout>
+          ) : caso.cargandoResultados ? (
+            <Spinner label="Cargando los resultados" />
+          ) : (
+            <ResultadosDelCaso
+              resultados={caso.resultados}
+              casoId={casoId}
+              imagenes={caso.imagenes}
+              inferenciaId={inferenciaId}
+              onSeleccionarInferencia={(id) => {
+                const siguientes = new URLSearchParams(parametros);
+                siguientes.set('tab', 'resultados');
+                siguientes.set('inferencia', id);
+                setParametros(siguientes, { replace: true });
+              }}
+              onRefrescar={async () => {
+                await caso.cargarResultados();
+              }}
+              onRefrescarImagenes={async () => {
+                await caso.cargarImagenes();
+              }}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="consentimientos" className="mt-4">
+          <ConsentimientosCaso
+            casoId={casoId}
+            consentimientos={caso.consentimientos}
+            cargando={caso.cargandoConsentimientos}
+            error={caso.errorConsentimientos}
+            onReintentar={() => void caso.cargarConsentimientos()}
+            onCambio={caso.cambiarConsentimientos}
+          />
+        </TabsContent>
+
+        <TabsContent value="ficha" className="mt-4">
+          <FichaCasoPanel casoId={casoId} codigoCaso={datosCaso.codigo} />
+        </TabsContent>
+
+        <TabsContent value="cronologia" className="mt-4">
+          <CronologiaCaso casoId={casoId} />
+        </TabsContent>
+      </Tabs>
 
       <DialogoSubida
-        abierto={subida.abierta}
-        archivos={subida.archivos}
-        guardando={subida.guardando}
-        onCambiarApertura={subida.cambiarApertura}
-        onArchivo={subida.elegir}
-        onSubir={() => void subida.subir()}
+        abierto={caso.subida.abierta}
+        archivos={caso.subida.archivos}
+        guardando={caso.subida.guardando}
+        errorReconciliacion={caso.subida.errorReconciliacion}
+        onCambiarApertura={caso.subida.cambiarApertura}
+        onArchivo={caso.subida.elegir}
+        onRechazo={caso.subida.rechazar}
+        onQuitar={caso.subida.quitar}
+        onSubir={() => void caso.subida.subir()}
       />
-      <CronologiaCaso casoId={casoId} />
-      <FichaCasoPanel casoId={casoId} />
-    </main>
+    </section>
   );
 }

@@ -5,6 +5,8 @@ import { cn } from '../../lib/cn';
 export interface FileDropzoneProps {
   /** Recibe los archivos elegidos o soltados. El componente no sube ni procesa nada. */
   onFiles: (files: File[]) => void;
+  /** Recibe los archivos descartados por no coincidir con `accept`. */
+  onRechazo?: (files: File[]) => void;
   /** Mismo formato que el atributo `accept` de `input[type=file]`. */
   accept?: string;
   /** Permite seleccionar varios archivos; por defecto, `false`. */
@@ -46,7 +48,7 @@ function matchesAccept(file: File, accept: string | undefined): boolean {
  * ## Cuándo no usarlo
  * No lo uses para subir o procesar archivos; solo entrega los archivos aceptados mediante `onFiles`.
  * ## Anatomía
- * Etiqueta de selección y arrastre, icono decorativo, ayuda y mensaje de error opcionales.
+ * Etiqueta de selección y arrastre, icono decorativo, ayuda y mensaje de error opcionales; `onRechazo` informa de los archivos que no coinciden con `accept`.
  * ## Accesibilidad
  * El `<label>` nombra el `input type="file"` mediante `htmlFor`; `aria-describedby` relaciona la ayuda y el error. La selección nativa conserva su teclado y foco.
  * ## Responsive
@@ -55,6 +57,7 @@ function matchesAccept(file: File, accept: string | undefined): boolean {
 
 export function FileDropzone({
   onFiles,
+  onRechazo,
   accept,
   multiple = false,
   disabled = false,
@@ -72,12 +75,13 @@ export function FileDropzone({
   const [dragging, setDragging] = useState(false);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const accepted = Array.from(event.target.files ?? []).filter((file) =>
-      matchesAccept(file, accept),
-    );
+    const todos = Array.from(event.target.files ?? []);
+    const accepted = todos.filter((file) => matchesAccept(file, accept));
+    const rechazados = todos.filter((file) => !matchesAccept(file, accept));
     const files = multiple ? accepted : accepted.slice(0, 1);
     // Permite volver a elegir el mismo archivo después de un cambio.
     event.target.value = '';
+    if (rechazados.length > 0) onRechazo?.(rechazados);
     if (files.length > 0) onFiles(files);
   };
 
@@ -85,10 +89,11 @@ export function FileDropzone({
     event.preventDefault();
     setDragging(false);
     if (disabled) return;
-    const accepted = Array.from(event.dataTransfer.files).filter((file) =>
-      matchesAccept(file, accept),
-    );
+    const todos = Array.from(event.dataTransfer.files);
+    const accepted = todos.filter((file) => matchesAccept(file, accept));
+    const rechazados = todos.filter((file) => !matchesAccept(file, accept));
     const files = multiple ? accepted : accepted.slice(0, 1);
+    if (rechazados.length > 0) onRechazo?.(rechazados);
     if (files.length > 0) onFiles(files);
   };
 

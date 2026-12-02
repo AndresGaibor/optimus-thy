@@ -212,8 +212,9 @@ describe('instituciones admin', () => {
     };
     montarApp();
 
+    await user.click(await screen.findByRole('button', { name: /acciones de hospital central/i }));
     await user.click(
-      await screen.findByRole('button', { name: /desactivar institución hosp-cen/i }),
+      await screen.findByRole('menuitem', { name: /desactivar institución hosp-cen/i }),
     );
     const confirmacion = await screen.findByRole('dialog');
     await user.click(within(confirmacion).getByRole('button', { name: /^desactivar$/i }));
@@ -231,7 +232,10 @@ describe('instituciones admin', () => {
     const user = userEvent.setup();
     montarApp();
 
-    await user.click(await screen.findByRole('button', { name: /activar institución clin-sur/i }));
+    await user.click(await screen.findByRole('button', { name: /acciones de clínica sur/i }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: /activar institución clin-sur/i }),
+    );
 
     await waitFor(async () => {
       const llamada = fetchMock.mock.calls.find(
@@ -251,7 +255,7 @@ describe('instituciones admin', () => {
     const fila = (await screen.findByText('Clínica Sur')).closest('tr');
     if (!fila) throw new Error('fila de Clínica Sur no encontrada');
     expect(within(fila).getByText('0')).toBeInTheDocument();
-    expect(await screen.findByText('Mostrando 2 de 2 instituciones')).toBeInTheDocument();
+    expect(await screen.findByText('2 instituciones')).toBeInTheDocument();
   });
 
   it('el estado vacío aparece sin filas', async () => {

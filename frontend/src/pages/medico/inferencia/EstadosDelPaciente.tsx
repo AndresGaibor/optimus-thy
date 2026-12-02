@@ -9,10 +9,13 @@ import {
 } from '../../../design-system';
 import type { PacienteDetalle } from '../../../api/pacientes';
 
+const DESCRIPCION = 'Selecciona un paciente y un caso para analizar sus ecografías.';
+
 /** Estado de carga del paciente. */
 export function CargandoPaciente() {
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) px-4 py-6">
+    <section className="space-y-6">
+      <PageHeader title="Inferencia de IA" description={DESCRIPCION} />
       <Spinner size="lg" label="Cargando el paciente" />
     </section>
   );
@@ -27,11 +30,8 @@ export function PacienteNoDisponible({
   onReintentar: () => void;
 }) {
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
-      <PageHeader
-        title="Inferencia del paciente"
-        description="Revisa las ecografías del caso y el resultado de la inferencia."
-      />
+    <section className="space-y-6">
+      <PageHeader title="Inferencia de IA" description={DESCRIPCION} />
       <Callout tone="danger" title="No se pudo cargar el paciente" role="alert">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <span>{mensaje ?? 'No se pudo cargar el paciente.'}</span>
@@ -52,18 +52,18 @@ export function PacienteNoDisponible({
 /** Estado del paciente que todavía no tiene casos. */
 export function PacienteSinCasos({ paciente }: { paciente: PacienteDetalle }) {
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
-        title="Inferencia del paciente"
+        title="Inferencia de IA"
         eyebrow={`Paciente ${paciente.codigo}`}
-        description="Revisa las ecografías del caso y el resultado de la inferencia."
+        description={DESCRIPCION}
         actions={
           <Button asChild variant="outline">
             <Link to="/medico/pacientes">Volver a pacientes</Link>
           </Button>
         }
       />
-      <SupportNotice context="inferencia" />
+      <SupportNotice context="inferencia" compact />
       <EmptyState
         as="h2"
         title="Sin casos registrados"
@@ -76,7 +76,8 @@ export function PacienteSinCasos({ paciente }: { paciente: PacienteDetalle }) {
 /** Transición mientras se resuelve el caso seleccionado. */
 export function SeleccionandoCaso() {
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) px-4 py-6">
+    <section className="space-y-6">
+      <PageHeader title="Inferencia de IA" description={DESCRIPCION} />
       <Spinner size="lg" label="Seleccionando el caso" />
     </section>
   );

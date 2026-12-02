@@ -16,14 +16,15 @@ describe('cronología del caso', () => {
         ocurrido_en: '2026-11-20T10:00:00Z',
         titulo: 'Imagen agregada',
         detalle: null,
-        actor: null,
+        actor: 'Equipo médico',
       },
     ]);
 
     render(<CronologiaCaso casoId="caso-1" />);
 
-    expect(screen.getByText('Cargando la cronología')).toBeInTheDocument();
+    expect(screen.getByText(/Cargando la cronología/)).toBeInTheDocument();
     expect(await screen.findByText('Imagen agregada')).toBeInTheDocument();
+    expect(screen.getByText(/Actor: Equipo médico/)).toBeInTheDocument();
     expect(obtener).toHaveBeenCalledWith('caso-1');
   });
 

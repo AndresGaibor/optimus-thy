@@ -58,7 +58,7 @@ export const DatosParciales: Story = {
 async function afirmarErrorListado(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const alerta = await canvas.findByRole('alert');
-  await expect(alerta).toHaveTextContent('No se pudo cargar la lista');
+  await expect(alerta).toHaveTextContent('No se pudieron cargar los pacientes.');
   await canvas.findByRole('button', { name: 'Reintentar' });
 }
 
@@ -94,7 +94,7 @@ export const ErrorDeValidacion: Story = {
     await userEvent.type(dialog.getByLabelText(/^Apellidos/), 'Apellido Demo');
     await userEvent.type(dialog.getByLabelText(/^Documento/), 'DOC-12345');
     await userEvent.type(dialog.getByLabelText(/^Fecha de nacimiento/), '1990-01-01');
-    await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Registrar paciente' }));
     await expect(await dialog.findByRole('alert')).toHaveTextContent(
       'Revisa los datos introducidos. Hay campos con errores.',
     );

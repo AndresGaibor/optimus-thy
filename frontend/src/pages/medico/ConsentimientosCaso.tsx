@@ -1,13 +1,12 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import {
   Badge,
   Button,
   Callout,
-  Dialog,
-  DialogClose,
-  Field,
-  Input,
-  Select,
+  DataPanel,
+  EmptyState,
+  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -15,148 +14,148 @@ import {
   TableHeader,
   TableRow,
 } from '../../design-system';
-import {
-  crearConsentimiento,
-  revocarConsentimiento,
-  type Consentimiento,
-} from '../../api/consentimientos';
-
-const BASES: Record<string, string> = {
-  atencion_de_salud: 'Atención de salud',
-  consentimiento: 'Consentimiento informado',
-  investigacion_con_anonimizacion: 'Investigación con anonimización',
-};
+import type { Consentimiento } from '../../api/consentimientos';
+import { ConsentimientoDialog } from './ConsentimientoDialog';
+import { RevocarConsentimientoDialog } from './RevocarConsentimientoDialog';
+import { FINALIDADES } from './casoUtils';
+import { formatearFecha } from './formato';
 
 interface ConsentimientosCasoProps {
   casoId: string;
   consentimientos: Consentimiento[];
-  onCambio: () => void;
+  cargando: boolean;
+  error: string | null;
+  onReintentar: () => void;
+  onCambio: () => void | Promise<void>;
 }
 
-/** Consentimientos del caso: registrar, listar y revocar con efecto inmediato. */
+/** Consentimientos del caso: requisito visible, registro, listado y revocación confirmada. */
 export function ConsentimientosCaso({
   casoId,
   consentimientos,
+  cargando,
+  error,
+  onReintentar,
   onCambio,
 }: ConsentimientosCasoProps) {
-  const [dialogo, setDialogo] = useState(false);
-  const [baseLegal, setBaseLegal] = useState('atencion_de_salud');
-  const [version, setVersion] = useState('v1');
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const registrar = async () => {
-    setGuardando(true);
-    setError(null);
-    try {
-      await crearConsentimiento(casoId, baseLegal, version.trim());
-      setDialogo(false);
-      onCambio();
-    } catch {
-      setError('No se pudo registrar el consentimiento. Revisa la versión del texto.');
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  const revocar = async (id: string) => {
-    setError(null);
-    try {
-      await revocarConsentimiento(casoId, id);
-      onCambio();
-    } catch {
-      setError('No se pudo revocar el consentimiento.');
-    }
-  };
+  const [registrando, setRegistrando] = useState(false);
+  const [revocando, setRevocando] = useState<Consentimiento | null>(null);
+  const tieneAtencion = consentimientos.some(
+    (consentimiento) => consentimiento.vigente && consentimiento.base_legal === 'atencion_de_salud',
+  );
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Consentimiento</h2>
-        <Button variant="outline" size="sm" onClick={() => setDialogo(true)}>
-          Registrar consentimiento
-        </Button>
-      </div>
-      {error ? (
-        <Callout tone="danger" title="Error" role="alert">
-          {error}
-        </Callout>
-      ) : null}
-      {consentimientos.length === 0 ? (
-        <Callout tone="warning" title="Sin consentimiento registrado">
-          Registra el consentimiento de atención de salud para poder analizar las ecografías.
-        </Callout>
-      ) : (
-        <div className="overflow-hidden rounded-panel border border-border">
-          <Table caption="Consentimientos del caso">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Finalidad</TableHead>
-                <TableHead>Texto</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead>Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {consentimientos.map((consentimiento) => (
-                <TableRow key={consentimiento.id}>
-                  <TableCell>
-                    {BASES[consentimiento.base_legal] ?? consentimiento.base_legal}
-                  </TableCell>
-                  <TableCell>{consentimiento.version_texto}</TableCell>
-                  <TableCell>
-                    <Badge tone={consentimiento.vigente ? 'success' : 'neutral'}>
-                      {consentimiento.vigente ? 'Vigente' : 'Revocado'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {consentimiento.vigente ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void revocar(consentimiento.id)}
-                      >
-                        Revocar
-                      </Button>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <Dialog
-        open={dialogo}
-        onOpenChange={setDialogo}
-        title="Registrar consentimiento"
-        description="El retiro tiene efecto inmediato y bloquea la inferencia."
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="outline">Cancelar</Button>
-            </DialogClose>
-            <Button onClick={() => void registrar()} loading={guardando} disabled={!version.trim()}>
-              Registrar
-            </Button>
-          </>
+      <DataPanel
+        filters={
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Consentimientos</h2>
+              <Button onClick={() => setRegistrando(true)}>
+                <Plus aria-hidden="true" className="size-4" />
+                Registrar consentimiento
+              </Button>
+            </div>
+            {error ? (
+              <Callout tone="danger" role="alert">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <span>No se pudo verificar el estado de los consentimientos.</span>
+                  <Button variant="secondary" size="sm" onClick={onReintentar}>
+                    Reintentar
+                  </Button>
+                </div>
+              </Callout>
+            ) : cargando ? (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner /> Verificando consentimientos…
+              </p>
+            ) : tieneAtencion ? (
+              <Callout tone="success">Consentimiento de atención de salud vigente.</Callout>
+            ) : (
+              <Callout tone="warning">
+                Puedes cargar ecografías, pero no analizarlas hasta registrar un consentimiento
+                vigente de atención de salud.
+              </Callout>
+            )}
+          </div>
         }
       >
-        <div className="flex flex-col gap-4">
-          <Field label="Finalidad" required>
-            <Select value={baseLegal} onChange={(event) => setBaseLegal(event.currentTarget.value)}>
-              {Object.entries(BASES).map(([valor, etiqueta]) => (
-                <option key={valor} value={valor}>
-                  {etiqueta}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Versión del texto firmado" required>
-            <Input value={version} onChange={(event) => setVersion(event.currentTarget.value)} />
-          </Field>
-        </div>
-      </Dialog>
+        {!error && !cargando ? (
+          consentimientos.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                as="h3"
+                title="Sin consentimientos registrados"
+                description="Registra la finalidad y la versión del texto firmado."
+              />
+            </div>
+          ) : (
+            <Table caption="Consentimientos del caso">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Finalidad</TableHead>
+                  <TableHead>Versión del texto</TableHead>
+                  <TableHead>Fecha de registro</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {consentimientos.map((consentimiento) => (
+                  <TableRow key={consentimiento.id}>
+                    <TableCell className="text-sm">
+                      {FINALIDADES[consentimiento.base_legal] ?? consentimiento.base_legal}
+                    </TableCell>
+                    <TableCell>{consentimiento.version_texto}</TableCell>
+                    <TableCell>
+                      <span className="block text-sm text-foreground">
+                        {consentimiento.otorgado_en
+                          ? formatearFecha(consentimiento.otorgado_en)
+                          : 'No disponible'}
+                      </span>
+                      {consentimiento.revocado_en ? (
+                        <span className="block text-small text-muted-foreground">
+                          Revocado el {formatearFecha(consentimiento.revocado_en)}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <Badge tone={consentimiento.vigente ? 'success' : 'neutral'}>
+                        {consentimiento.vigente ? 'Vigente' : 'Revocado'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {consentimiento.vigente ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary"
+                          onClick={() => setRevocando(consentimiento)}
+                        >
+                          Revocar
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )
+        ) : null}
+      </DataPanel>
+
+      <ConsentimientoDialog
+        abierto={registrando}
+        casoId={casoId}
+        onAbiertoChange={setRegistrando}
+        onRegistrado={onCambio}
+      />
+      <RevocarConsentimientoDialog
+        consentimiento={revocando}
+        casoId={casoId}
+        onCerrar={() => setRevocando(null)}
+        onRevocado={onCambio}
+      />
     </section>
   );
 }

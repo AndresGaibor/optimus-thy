@@ -1,24 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  consultarDecision,
-  DecisionExistenteError,
-  registrarDecision,
-  type DecisionRegistrada,
-} from '../../api/decisiones';
-import { Button, Callout, Dialog, Spinner } from '../../design-system';
-import { DecisionRegistradaVista } from './conclusion/DecisionRegistradaVista';
-import { FormularioConclusion } from './conclusion/FormularioConclusion';
-import { PieConclusion } from './conclusion/PieConclusion';
-import { ResumenConfirmacion } from './conclusion/ResumenConfirmacion';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { consultarDecision, type DecisionRegistrada } from '../../api/decisiones';
+import { clasificarResultado } from './resultadosFormato';
+import { ConclusionVista } from './conclusion/ConclusionVista';
 import {
   CATEGORIAS,
-  RESULTADOS,
-  SIN_CLASIFICAR,
   type CategoriaConclusion,
   type Errores,
   type InferenciaResumen,
   type Paso,
 } from './conclusion/compartidos';
+import { useEnvioConclusion } from './conclusion/useEnvioConclusion';
 import { validarConclusion } from './conclusion/validacion';
 
 interface ConclusionMedicaProps {
@@ -26,6 +17,18 @@ interface ConclusionMedicaProps {
   onAbiertaChange: (abierta: boolean) => void;
   inferencia: InferenciaResumen;
   onRegistrada?: (decision: DecisionRegistrada) => void;
+  /**
+   * Decisión ya conocida por el contenedor. `undefined` obliga a consultar;
+   * `null` indica que la consulta ya se hizo y no existe una conclusión.
+   */
+  decisionInicial?: DecisionRegistrada | null;
+  /**
+   * `true` conserva un registro incierto entre aperturas: ignora el atajo de
+   * `decisionInicial` y consulta la decisión real antes de mostrar el formulario.
+   */
+  inciertoInicial?: boolean;
+  /** Notifica el estado incierto para que el contenedor lo conserve por caso e inferencia. */
+  onIncierto?: (casoId: string, inferenciaId: string, incierto: boolean) => void;
 }
 
 /**
@@ -33,167 +36,177 @@ interface ConclusionMedicaProps {
  *
  * Consulta si la inferencia ya tiene una decisión y, si no, envía la conclusión
  * al servidor. La inferencia original nunca se modifica desde aquí.
+ *
+ * El estado incierto lo conserva el contenedor en memoria mientras la página
+ * siga abierta; si el usuario abandona la pantalla, esa memoria se pierde y la
+ * consulta al servidor vuelve a ser la única forma de determinarlo.
  */
 export function ConclusionMedica({
   abierta,
   onAbiertaChange,
   inferencia,
   onRegistrada,
+  decisionInicial,
+  inciertoInicial = false,
+  onIncierto,
 }: ConclusionMedicaProps) {
-  const incrustada = inferencia.decision ?? null;
-  const [paso, setPaso] = useState<Paso>(incrustada ? 'lectura' : 'consulta');
-  const [decision, setDecision] = useState<DecisionRegistrada | null>(incrustada);
+  const conocida = decisionInicial !== undefined;
+  const pasoInicial: Paso = inciertoInicial
+    ? 'consulta'
+    : decisionInicial
+      ? 'lectura'
+      : conocida
+        ? 'formulario'
+        : 'consulta';
+  const [paso, setPaso] = useState<Paso>(pasoInicial);
+  const [decision, setDecision] = useState<DecisionRegistrada | null>(
+    inciertoInicial ? null : (decisionInicial ?? null),
+  );
   const [categoria, setCategoria] = useState<CategoriaConclusion | ''>('');
   const [nota, setNota] = useState('');
   const [errores, setErrores] = useState<Errores>({});
-  const [enviando, setEnviando] = useState(false);
-  const [errorEnvio, setErrorEnvio] = useState(false);
   const [errorConsulta, setErrorConsulta] = useState(false);
+  const [incierto, setIncierto] = useState(inciertoInicial);
+  const enviandoRef = useRef(false);
+  const generacion = useRef(0);
+  const consultaHecha = useRef(false);
+  const identidadRef = useRef({ inferenciaId: inferencia.id, decisionInicial });
+  const inciertoInicialRef = useRef(inciertoInicial);
+  const callbacksRef = useRef({ onRegistrada, onIncierto });
+  inciertoInicialRef.current = inciertoInicial;
+  callbacksRef.current = { onRegistrada, onIncierto };
 
-  const resultado = RESULTADOS[inferencia.resultado] ?? SIN_CLASIFICAR;
+  const resultado = clasificarResultado(inferencia.resultado);
   const etiquetaCategoria =
     CATEGORIAS.find((opcion) => opcion.valor === categoria)?.etiqueta ?? '—';
 
   const cargarDecision = useCallback(async () => {
+    const solicitud = ++generacion.current;
     setErrorConsulta(false);
     setPaso('consulta');
     try {
       const encontrada = await consultarDecision(inferencia.caso_id, inferencia.id);
-      setDecision(encontrada);
-      setPaso(encontrada ? 'lectura' : 'formulario');
+      if (solicitud !== generacion.current) return;
+      if (encontrada) {
+        setDecision(encontrada);
+        setPaso('lectura');
+        setIncierto(false);
+        callbacksRef.current.onIncierto?.(inferencia.caso_id, inferencia.id, false);
+        callbacksRef.current.onRegistrada?.(encontrada);
+        return;
+      }
+      if (inciertoInicialRef.current) {
+        setIncierto(true);
+        setPaso('confirmacion');
+        callbacksRef.current.onIncierto?.(inferencia.caso_id, inferencia.id, true);
+        return;
+      }
+      setDecision(null);
+      setPaso('formulario');
     } catch {
+      if (solicitud !== generacion.current) return;
       setErrorConsulta(true);
     }
   }, [inferencia.caso_id, inferencia.id]);
 
+  const { enviando, errorEnvio, setErrorEnvio, enviar } = useEnvioConclusion({
+    inferencia,
+    categoria,
+    nota,
+    incierto,
+    generacion,
+    enviandoRef,
+    cargarDecision,
+    onRegistrada,
+    onAbiertaChange,
+    onIncierto,
+    setPaso,
+    setDecision,
+    setIncierto,
+    setErrores,
+  });
+
   useEffect(() => {
-    if (!abierta || inferencia.decision) return;
+    const anterior = identidadRef.current;
+    if (anterior.inferenciaId === inferencia.id && anterior.decisionInicial === decisionInicial) {
+      return;
+    }
+    identidadRef.current = { inferenciaId: inferencia.id, decisionInicial };
+    consultaHecha.current = false;
+    setDecision(inciertoInicial ? null : (decisionInicial ?? null));
+    setPaso(pasoInicial);
+    setCategoria('');
+    setNota('');
+    setErrores({});
+    setErrorEnvio(false);
+    setErrorConsulta(false);
+    setIncierto(inciertoInicial);
+    generacion.current += 1;
+  }, [inferencia.id, decisionInicial, inciertoInicial, pasoInicial, setErrorEnvio]);
+
+  useEffect(() => {
+    if (!abierta) {
+      consultaHecha.current = false;
+      return;
+    }
+    if (consultaHecha.current) return;
+    consultaHecha.current = true;
+    if (!inciertoInicial && (decision || conocida)) return;
     void cargarDecision();
-  }, [abierta, inferencia.decision, cargarDecision]);
+  }, [abierta, conocida, inciertoInicial, decision, cargarDecision]);
+
+  useEffect(
+    () => () => {
+      generacion.current += 1;
+      enviandoRef.current = false;
+    },
+    [],
+  );
 
   function cambiarApertura(siguiente: boolean) {
+    if (!siguiente && (enviandoRef.current || enviando)) return;
     if (!siguiente) {
-      setPaso(inferencia.decision ? 'lectura' : 'consulta');
       setCategoria('');
       setNota('');
       setErrores({});
       setErrorEnvio(false);
       setErrorConsulta(false);
+      setIncierto(inciertoInicial);
+      setPaso(decision ? 'lectura' : conocida ? 'formulario' : 'consulta');
     }
     onAbiertaChange(siguiente);
   }
 
   function revisar() {
+    if (enviandoRef.current || incierto) return;
     const siguientes = validarConclusion(categoria, nota);
     setErrores(siguientes);
     if (Object.keys(siguientes).length === 0) setPaso('confirmacion');
   }
 
-  async function enviar() {
-    if (!categoria || enviando) return;
-    setEnviando(true);
-    setErrorEnvio(false);
-    try {
-      const registrada = await registrarDecision(inferencia.caso_id, inferencia.id, {
-        decision: categoria,
-        observaciones: nota.trim(),
-      });
-      setEnviando(false);
-      onRegistrada?.(registrada);
-      cambiarApertura(false);
-    } catch (error) {
-      setEnviando(false);
-      if (error instanceof DecisionExistenteError) {
-        await cargarDecision();
-      } else {
-        setErrorEnvio(true);
-      }
-    }
-  }
-
-  const titulo =
-    paso === 'confirmacion'
-      ? 'Revisa tu conclusión'
-      : paso === 'lectura'
-        ? 'Conclusión registrada'
-        : 'Conclusión del médico';
-  const descripcion =
-    paso === 'confirmacion'
-      ? 'Así quedará tu conclusión antes de enviarla.'
-      : paso === 'lectura'
-        ? 'Ya existe una conclusión para esta inferencia; puedes consultarla, no reenviarla.'
-        : paso === 'consulta'
-          ? 'Comprobando si la inferencia ya tiene una conclusión registrada.'
-          : 'Redacta tu criterio aparte de la predicción; la inferencia original no cambia.';
-
-  function contenido() {
-    if (paso === 'consulta') {
-      return errorConsulta ? (
-        <Callout tone="danger" title="No se pudo consultar la conclusión">
-          No se pudo comprobar si esta inferencia ya tiene una conclusión. Reintenta.
-          <div className="mt-3">
-            <Button variant="outline" size="sm" onClick={() => void cargarDecision()}>
-              Reintentar
-            </Button>
-          </div>
-        </Callout>
-      ) : (
-        <Spinner size="lg" label="Consultando la conclusión" />
-      );
-    }
-    if (paso === 'lectura') {
-      return decision ? (
-        <DecisionRegistradaVista decision={decision} resultado={resultado} />
-      ) : null;
-    }
-    if (paso === 'formulario') {
-      return (
-        <FormularioConclusion
-          inferencia={inferencia}
-          resultado={resultado}
-          categoria={categoria}
-          nota={nota}
-          errores={errores}
-          onCategoriaChange={setCategoria}
-          onNotaChange={setNota}
-        />
-      );
-    }
-    return (
-      <>
-        {errorEnvio ? (
-          <Callout tone="danger" title="No se pudo registrar la conclusión">
-            No se pudo guardar la conclusión. Revisa tu conexión e inténtalo de nuevo.
-          </Callout>
-        ) : null}
-        <ResumenConfirmacion
-          resultado={resultado}
-          etiquetaCategoria={etiquetaCategoria}
-          nota={nota}
-        />
-      </>
-    );
-  }
-
   return (
-    <Dialog
-      open={abierta}
+    <ConclusionVista
+      abierta={abierta}
       onOpenChange={cambiarApertura}
-      title={titulo}
-      description={descripcion}
-      size="lg"
-      footer={
-        <PieConclusion
-          paso={paso}
-          enviando={enviando}
-          errorEnvio={errorEnvio}
-          onVolver={() => setPaso('formulario')}
-          onRevisar={revisar}
-          onEnviar={() => void enviar()}
-        />
-      }
-    >
-      {contenido()}
-    </Dialog>
+      paso={paso}
+      decision={decision}
+      errorConsulta={errorConsulta}
+      errorEnvio={errorEnvio}
+      incierto={incierto}
+      inferencia={inferencia}
+      resultado={resultado}
+      etiquetaCategoria={etiquetaCategoria}
+      categoria={categoria}
+      nota={nota}
+      errores={errores}
+      onCategoriaChange={setCategoria}
+      onNotaChange={setNota}
+      onConsultar={() => void cargarDecision()}
+      onVolver={() => setPaso('formulario')}
+      onRevisar={revisar}
+      onEnviar={() => void enviar()}
+      onCerrar={() => cambiarApertura(false)}
+      enviando={enviando}
+    />
   );
 }

@@ -1,51 +1,64 @@
-import { ConfidenceBadge, EmptyState } from '../../../design-system';
-import type { ImagenCaso } from '../../../api/imagenes';
+import { Link } from 'react-router-dom';
+import { Button, Callout, Spinner } from '../../../design-system';
 import type { Inferencia } from '../../../api/resultados';
-import { ResultadoInferencia } from '../ResultadoInferencia';
 
 interface PanelResultadosProps {
-  /** Inferencias registradas para el caso seleccionado. */
+  /** Inferencias cargadas del caso. */
   resultados: Inferencia[];
+  /** Consulta de resultados en curso. */
+  cargando: boolean;
+  /** Error de la consulta de resultados, si existe. */
+  error: string | null;
   /** Caso al que pertenecen los resultados. */
   casoId: string;
-  /** Ecografías del caso, para indicar con cuál se hizo cada inferencia. */
-  imagenes: ImagenCaso[];
+  /** Reintenta la carga de resultados. */
+  onReintentar: () => void;
 }
 
-/** Sección de resultados de inferencia con la confianza y la evidencia por nódulo. */
-export function PanelResultados({ resultados, casoId, imagenes }: PanelResultadosProps) {
+/** Acceso compacto a los resultados reales del caso; el detalle vive en CasoPage. */
+export function PanelResultados({
+  resultados,
+  cargando,
+  error,
+  casoId,
+  onReintentar,
+}: PanelResultadosProps) {
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="resultados-title">
-      <h2 id="resultados-title" className="text-lg font-semibold">
-        Resultados
-      </h2>
-      {resultados.length === 0 ? (
-        <EmptyState
-          title="Sin inferencias"
-          description="Analiza una ecografía para ver el resultado por nódulo."
-        />
-      ) : (
-        resultados.map((inferencia) => {
-          const confianza =
-            inferencia.confianza === null
-              ? null
-              : Math.min(100, Math.max(0, inferencia.confianza * 100));
-          return (
-            <article key={inferencia.id} className="flex flex-col gap-3">
-              {confianza === null ? null : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <ConfidenceBadge value={confianza} tone="ai" label="Confianza del resultado" />
-                </div>
-              )}
-              <ResultadoInferencia
-                inferencia={inferencia}
-                casoId={casoId}
-                imagen={imagenes.find((imagen) => imagen.id === inferencia.imagen_id)}
-              />
-            </article>
-          );
-        })
-      )}
+    <section
+      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4 sm:p-5"
+      aria-labelledby="resultados-title"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="resultados-title" className="text-lg font-semibold text-foreground">
+            Resultados del caso
+          </h2>
+          {cargando ? (
+            <Spinner size="sm" label="Cargando resultados" />
+          ) : error ? null : (
+            <p className="text-small text-muted-foreground">
+              {resultados.length === 0
+                ? 'Sin inferencias cargadas.'
+                : resultados.length === 1
+                  ? '1 inferencia cargada.'
+                  : `${resultados.length} inferencias cargadas.`}
+            </p>
+          )}
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to={`/medico/casos/${casoId}?tab=resultados`}>Ver resultados</Link>
+        </Button>
+      </div>
+      {error ? (
+        <Callout tone="warning" title="No se pudieron cargar los resultados" role="alert">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>{error}</span>
+            <Button variant="secondary" size="sm" onClick={onReintentar}>
+              Reintentar
+            </Button>
+          </div>
+        </Callout>
+      ) : null}
     </section>
   );
 }

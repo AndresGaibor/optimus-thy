@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EstadoFicha, VersionFicha } from '../api/fichas';
@@ -68,16 +68,20 @@ beforeEach(() => {
 
 describe('panel de ficha del caso', () => {
   it('muestra autoría y valores anteriores y posteriores', async () => {
-    render(<FichaCasoPanel casoId="caso-1" />);
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
-    expect(await screen.findByText('Versión 2 · Equipo médico')).toBeInTheDocument();
-    expect(screen.getByText('tirads: TR3 → TR4')).toBeInTheDocument();
+    expect(await screen.findByText('Equipo médico')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ver cambios' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Versión 2' });
+    expect(within(dialogo).getByText('TR3')).toBeInTheDocument();
+    expect(within(dialogo).getByText('TR4')).toBeInTheDocument();
     expect(obtenerHistorial).toHaveBeenCalledWith('caso-1');
   });
 
   it('confirma el cierre antes de solicitarlo y refresca el estado', async () => {
     const user = userEvent.setup();
-    render(<FichaCasoPanel casoId="caso-1" />);
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
     await user.click(await screen.findByRole('button', { name: 'Cerrar ficha' }));
     expect(screen.getByRole('dialog', { name: 'Cerrar ficha clínica' })).toBeInTheDocument();
@@ -86,13 +90,72 @@ describe('panel de ficha del caso', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar cierre' }));
 
     await waitFor(() => expect(cerrar).toHaveBeenCalledWith('caso-1'));
-    expect(await screen.findByText(/Ficha cerrada/)).toBeInTheDocument();
+    expect(await screen.findByText('Cerrada')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Reabrir ficha' })).toBeInTheDocument();
+  });
+
+  it('distingue una ficha no registrada y no ofrece acciones de ciclo', async () => {
+    estadoActual = { ...abierta, registrada: false };
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    expect(await screen.findByText('No registrada')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cerrar ficha' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reabrir ficha' })).not.toBeInTheDocument();
+  });
+
+  it('mantiene el diálogo y muestra el error si el cierre falla', async () => {
+    cerrar.mockRejectedValueOnce(new Error('fallo'));
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar ficha' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar cierre' }));
+
+    expect(await screen.findByText('No se pudo cerrar la ficha clínica.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Cerrar ficha clínica' })).toBeInTheDocument();
+  });
+
+  it('muestra el estado no disponible y no permite operar si falla la consulta', async () => {
+    obtenerEstado.mockRejectedValueOnce(new Error('fallo'));
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    expect(await screen.findByText('No disponible')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cerrar ficha' })).not.toBeInTheDocument();
+  });
+
+  it('distingue null, vacío y ausente en el inspector', async () => {
+    obtenerHistorial.mockResolvedValueOnce([
+      {
+        version: 3,
+        creado_en: '2026-11-21T10:00:00Z',
+        autor_id: null,
+        autor_nombre: null,
+        campos_cambiados: ['tsh', 't3', 't4'],
+        antes: { tsh: null, t3: '' },
+        despues: { tsh: '2.3', t3: '', t4: 'TR4' },
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    expect(await screen.findByText('Autor no disponible')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ver cambios' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Versión 3' });
+    expect(within(dialogo).getByText('Sin valor')).toBeInTheDocument();
+    expect(within(dialogo).getAllByText('Vacío').length).toBeGreaterThan(0);
+    expect(within(dialogo).getByText('No incluido')).toBeInTheDocument();
+  });
+
+  it('muestra el vacío explícito del historial', async () => {
+    obtenerHistorial.mockResolvedValueOnce([]);
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+    expect(await screen.findByText('Sin versiones registradas')).toBeInTheDocument();
   });
 
   it('permite cancelar la confirmación sin cambiar el estado', async () => {
     const user = userEvent.setup();
-    render(<FichaCasoPanel casoId="caso-1" />);
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
     await user.click(await screen.findByRole('button', { name: 'Cerrar ficha' }));
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -104,7 +167,7 @@ describe('panel de ficha del caso', () => {
   it('confirma la reapertura de una ficha cerrada', async () => {
     estadoActual = cerrada;
     const user = userEvent.setup();
-    render(<FichaCasoPanel casoId="caso-1" />);
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
     await user.click(await screen.findByRole('button', { name: 'Reabrir ficha' }));
     expect(screen.getByRole('dialog', { name: 'Reabrir ficha clínica' })).toBeInTheDocument();

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ImagenCaso } from '../api/imagenes';
 import { AbrirVisor } from '../pages/medico/visor/AbrirVisor';
+import { DialogoVisor } from '../pages/medico/visor/DialogoVisor';
 
 function crearImagen(id: string, cambios: Partial<ImagenCaso> = {}): ImagenCaso {
   return {
@@ -30,7 +32,7 @@ async function abrirVisor() {
   const user = userEvent.setup();
   render(<AbrirVisor imagenes={IMAGENES} />);
   await user.click(screen.getByRole('button', { name: 'Abrir visor' }));
-  const dialogo = await screen.findByRole('dialog', { name: 'Imagen 1 de 2' });
+  const dialogo = await screen.findByRole('dialog', { name: 'Visor de ecografías' });
   return { user, dialogo };
 }
 
@@ -38,13 +40,16 @@ describe('visor de imágenes del caso', () => {
   it('abre la primera imagen y permite acercar y ajustar a ventana', async () => {
     const { user, dialogo } = await abrirVisor();
 
-    expect(within(dialogo).getByText('Ampliación: 100 %')).toBeInTheDocument();
+    const herramientas = within(dialogo).getByRole('toolbar', { name: 'Herramientas del visor' });
+    expect(within(dialogo).getByText('Imagen 1 de 2')).toBeInTheDocument();
+    expect(within(herramientas).getByText('100 %')).toBeInTheDocument();
 
-    await user.click(within(dialogo).getByRole('button', { name: 'Acercar imagen' }));
-    expect(within(dialogo).getByText('Ampliación: 125 %')).toBeInTheDocument();
+    await user.click(within(herramientas).getByRole('button', { name: 'Acercar imagen' }));
+    expect(within(herramientas).getByText('125 %')).toBeInTheDocument();
 
-    await user.click(within(dialogo).getByRole('button', { name: 'Ajustar a ventana' }));
-    expect(within(dialogo).getByText('Ampliación: 100 %')).toBeInTheDocument();
+    await user.click(within(herramientas).getByRole('button', { name: 'Ajustar a ventana' }));
+    expect(within(herramientas).getByText('100 %')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ajustada a ventana · Solo lectura')).toBeInTheDocument();
   });
 
   it('navega a la imagen siguiente y vuelve a la anterior', async () => {
@@ -53,25 +58,41 @@ describe('visor de imágenes del caso', () => {
     expect(within(dialogo).getByRole('button', { name: 'Anterior' })).toBeDisabled();
     await user.click(within(dialogo).getByRole('button', { name: 'Siguiente' }));
 
-    const segundo = await screen.findByRole('dialog', { name: 'Imagen 2 de 2' });
-    expect(within(segundo).getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-    expect(within(segundo).getByText('640 × 480 px')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Imagen 2 de 2')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+    expect(within(dialogo).getAllByText('640 × 480 px').length).toBeGreaterThan(0);
 
-    await user.click(within(segundo).getByRole('button', { name: 'Anterior' }));
-    const primero = await screen.findByRole('dialog', { name: 'Imagen 1 de 2' });
-    expect(within(primero).getByText('314 × 402 px')).toBeInTheDocument();
+    await user.click(within(dialogo).getByRole('button', { name: 'Anterior' }));
+    expect(within(dialogo).getByText('Imagen 1 de 2')).toBeInTheDocument();
   });
 
-  it('muestra los metadatos y el enlace de descarga de la imagen visible', async () => {
-    const { dialogo } = await abrirVisor();
+  it('limita la ampliación entre 50 y 200 por ciento', async () => {
+    const { user, dialogo } = await abrirVisor();
+    const acercar = within(dialogo).getByRole('button', { name: 'Acercar imagen' });
+    const alejar = within(dialogo).getByRole('button', { name: 'Alejar imagen' });
+
+    for (let i = 0; i < 4; i += 1) await user.click(acercar);
+    expect(acercar).toBeDisabled();
+    expect(within(dialogo).getByText('200 %', { selector: 'span' })).toBeInTheDocument();
+
+    for (let i = 0; i < 6; i += 1) await user.click(alejar);
+    expect(alejar).toBeDisabled();
+    expect(within(dialogo).getByText('50 %', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('muestra metadatos completos y descarga de la imagen visible', async () => {
+    const { user, dialogo } = await abrirVisor();
 
     expect(within(dialogo).getByText('Formato')).toBeInTheDocument();
     expect(within(dialogo).getByText('PNG')).toBeInTheDocument();
     expect(within(dialogo).getByText('Dimensiones')).toBeInTheDocument();
-    expect(within(dialogo).getByText('314 × 402 px')).toBeInTheDocument();
-    expect(within(dialogo).getByText('Tamaño')).toBeInTheDocument();
+    expect(within(dialogo).getAllByText('314 × 402 px').length).toBeGreaterThan(0);
+    expect(within(dialogo).getByText('Tamaño del archivo')).toBeInTheDocument();
     expect(within(dialogo).getByText('2 kB')).toBeInTheDocument();
     expect(within(dialogo).getByText('aaaaaaaaaaaa…')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Metadatos EXIF/DICOM eliminados')).toBeInTheDocument();
+    await user.click(within(dialogo).getByRole('button', { name: 'Ver SHA-256 completo' }));
+    expect(within(dialogo).getByText('a'.repeat(64))).toBeInTheDocument();
 
     const descarga = within(dialogo).getByRole('link', { name: 'Descargar imagen' });
     expect(descarga).toHaveAttribute('href', 'https://storage.local/img-1.png');
@@ -82,29 +103,62 @@ describe('visor de imágenes del caso', () => {
     const { dialogo } = await abrirVisor();
     const vista = within(dialogo).getByRole('img', { name: /^Ecografía PNG/ });
 
-    expect(vista.style.filter).toBe('brightness(1) contrast(1)');
+    expect(vista.style.filter).toBe('brightness(100%) contrast(100%)');
 
     fireEvent.change(within(dialogo).getByLabelText(/Brillo/), { target: { value: '120' } });
     fireEvent.change(within(dialogo).getByLabelText(/Contraste/), { target: { value: '90' } });
 
-    expect(vista.style.filter).toBe('brightness(1.2) contrast(0.9)');
+    expect(vista.style.filter).toBe('brightness(120%) contrast(90%)');
     expect(vista).toHaveAttribute('src', 'https://storage.local/img-1.png');
   });
 
-  it('muestra el error de carga y permite reintentar', async () => {
+  it('reinicia los ajustes al cambiar de imagen', async () => {
     const { user, dialogo } = await abrirVisor();
+    await user.click(within(dialogo).getByRole('button', { name: 'Acercar imagen' }));
+    fireEvent.change(within(dialogo).getByLabelText(/Brillo/), { target: { value: '130' } });
 
-    fireEvent.error(screen.getByTestId('visor-carga'));
+    await user.click(within(dialogo).getByRole('button', { name: 'Siguiente' }));
 
-    const alerta = await within(dialogo).findByRole('alert');
-    expect(alerta).toHaveTextContent('No se pudo cargar la imagen');
-    expect(
-      within(dialogo).queryByRole('button', { name: 'Acercar imagen' }),
-    ).not.toBeInTheDocument();
+    const vista = within(dialogo).getByRole('img', { name: /^Ecografía JPEG/ });
+    expect(vista.style.filter).toBe('brightness(100%) contrast(100%)');
+    const herramientas = within(dialogo).getByRole('toolbar', { name: 'Herramientas del visor' });
+    expect(within(herramientas).getByText('100 %')).toBeInTheDocument();
+  });
 
+  it('muestra el error de carga, reintenta y acepta una URL actualizada', async () => {
+    const user = userEvent.setup();
+    let nuevas = IMAGENES;
+    const refrescar = vi.fn(async () => {
+      nuevas = [crearImagen('img-1', { url: 'https://storage.local/nueva.png' }), IMAGENES[1]!];
+    });
+
+    function Harness() {
+      const [imagenes, setImagenes] = useState(IMAGENES);
+      return (
+        <DialogoVisor
+          imagenes={imagenes}
+          imagenId="img-1"
+          abierto
+          onOpenChange={() => undefined}
+          onImagenChange={() => undefined}
+          onRefrescarImagenes={async () => {
+            await refrescar();
+            setImagenes(nuevas);
+          }}
+        />
+      );
+    }
+
+    render(<Harness />);
+    const dialogo = await screen.findByRole('dialog', { name: 'Visor de ecografías' });
+    fireEvent.error(within(dialogo).getByRole('img'));
+
+    expect(within(dialogo).getByRole('alert')).toHaveTextContent('No se pudo cargar la imagen');
     await user.click(within(dialogo).getByRole('button', { name: 'Reintentar' }));
 
-    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument();
-    expect(within(dialogo).getByRole('button', { name: 'Acercar imagen' })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('img')).toHaveAttribute(
+      'src',
+      'https://storage.local/nueva.png',
+    );
   });
 });
