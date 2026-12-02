@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { crearHandlers } from '../../mocks/handlers';
+import { fechaHora } from '../../lib/fecha';
 import { AuditoriaPage } from './AuditoriaPage';
 
 const meta = {
@@ -39,7 +40,7 @@ export const ConDetalleAbierto: Story = {
     const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
     await expect(within(panel).getByText('AUTH.SESSION_START')).toBeVisible();
     await expect(within(panel).getByText('Rol')).toBeVisible();
-    await expect(within(panel).getByText('10 jun 2026, 14:32:00')).toBeVisible();
+    await expect(within(panel).getByText(fechaHora('2026-06-10T14:32:00Z') ?? '')).toBeVisible();
   },
 };
 
@@ -60,6 +61,6 @@ export const Cargando: Story = {
 export const ConError: Story = {
   parameters: { msw: { handlers: crearHandlers('error') } },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText('No se pudo cargar la bitácora');
+    await within(canvasElement).findByText(/No se pudo cargar la bitácora/);
   },
 };

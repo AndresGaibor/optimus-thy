@@ -18,13 +18,6 @@ interface ResumenResultadoProps {
   onReintentar: () => void;
 }
 
-function mensajeVacio(total: number, imagenId: string | null): string {
-  if (total === 0) return 'Sin inferencias cargadas.';
-  return imagenId === null
-    ? 'Elige una ecografía para ver su último análisis.'
-    : 'Esta ecografía todavía no se analizó.';
-}
-
 /** Lo que el médico necesita al terminar: la conclusión del modelo y cómo seguir. */
 export function ResumenResultado({
   resultados,
@@ -36,6 +29,9 @@ export function ResumenResultado({
 }: ResumenResultadoProps) {
   const inferencia = imagenId === null ? null : resultados.find((r) => r.imagen_id === imagenId);
   const global = inferencia ? clasificarResultado(inferencia.resultado) : null;
+
+  // Sin análisis que mostrar no hay panel: el estado vacío no aporta nada al médico.
+  if (!cargando && !error && !inferencia) return null;
 
   return (
     <section
@@ -55,11 +51,6 @@ export function ResumenResultado({
             </Button>
           </div>
         </Callout>
-      ) : null}
-      {!cargando && !error && !inferencia ? (
-        <p className="text-small text-muted-foreground">
-          {mensajeVacio(resultados.length, imagenId)}
-        </p>
       ) : null}
       {!error && inferencia && global ? (
         <>

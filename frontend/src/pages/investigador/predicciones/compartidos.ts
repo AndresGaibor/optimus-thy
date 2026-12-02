@@ -17,15 +17,7 @@ export const FILTROS_VACIOS: FiltrosPredicciones = {
   caso: '',
 };
 
-export const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-  timeZone: 'UTC',
-});
+export const SIN_DATO = '—';
 
 interface Etiqueta {
   texto: string;
@@ -35,7 +27,7 @@ interface Etiqueta {
 export const RESULTADOS: Record<string, Etiqueta> = {
   benigno: { texto: 'Benigno', tono: 'success' },
   maligno: { texto: 'Maligno', tono: 'danger' },
-  sin_nodulo: { texto: 'Normal (sin nódulo)', tono: 'neutral' },
+  sin_nodulo: { texto: 'Sin nódulos', tono: 'neutral' },
 };
 
 export const DECISIONES: Record<string, string> = {
@@ -49,8 +41,6 @@ export const DIFERENCIAS: Record<string, Etiqueta> = {
   difiere: { texto: 'Difiere', tono: 'warning' },
   pendiente: { texto: 'Pendiente', tono: 'neutral' },
 };
-
-export const SIN_DATO = '—';
 
 export function etiquetaResultado(resultado: string): Etiqueta {
   return RESULTADOS[resultado] ?? { texto: resultado, tono: 'neutral' };
@@ -67,10 +57,10 @@ export function referenciaDe(prediccion: PrediccionAuditada): string {
   );
 }
 
+/** Rol legible de quien lanzó la inferencia; el id completo queda en el título de la celda. */
 export function lanzadorDe(prediccion: PrediccionAuditada): string {
   if (!prediccion.lanzado_por) return SIN_DATO;
-  const rol = prediccion.lanzado_por.rol ?? 'Sin rol';
-  return `${rol} · ${prediccion.lanzado_por.id.slice(0, 8)}`;
+  return prediccion.lanzado_por.rol ?? 'Sin rol';
 }
 
 /** Huella completa en el título; en la celda basta el prefijo para comparar. */

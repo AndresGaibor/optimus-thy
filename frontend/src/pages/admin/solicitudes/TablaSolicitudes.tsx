@@ -19,8 +19,8 @@ import {
 import { Callout } from '../../../design-system/components/molecules/Callout';
 import { Field } from '../../../design-system/components/molecules/Field';
 import { Dialog } from '../../../design-system/components/organisms/Dialog';
+import { fechaCorta } from '../../../lib/fecha';
 
-const FECHA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'UTC' });
 const ETIQUETA_TIPO: Record<SolicitudDerecho['tipo'], string> = {
   acceso: 'Acceso',
   rectificacion: 'Rectificación',
@@ -36,10 +36,6 @@ const ETIQUETA_ESTADO: Record<EstadoSolicitud, string> = {
 interface TablaSolicitudesProps {
   items: SolicitudDerecho[];
   onCerrada: () => void;
-}
-
-function formatearFecha(fecha: string): string {
-  return FECHA.format(new Date(`${fecha}T00:00:00Z`));
 }
 
 export function TablaSolicitudes({ items, onCerrada }: TablaSolicitudesProps) {
@@ -108,8 +104,12 @@ export function TablaSolicitudes({ items, onCerrada }: TablaSolicitudesProps) {
                 <TableRow key={solicitud.id}>
                   <TableCell>{ETIQUETA_TIPO[solicitud.tipo]}</TableCell>
                   <TableCell className="font-mono">{solicitud.referencia_titular}</TableCell>
-                  <TableCell>{formatearFecha(solicitud.solicitada_en)}</TableCell>
-                  <TableCell>{formatearFecha(solicitud.fecha_limite)}</TableCell>
+                  <TableCell>
+                    {fechaCorta(`${solicitud.solicitada_en}T00:00:00`) ?? solicitud.solicitada_en}
+                  </TableCell>
+                  <TableCell>
+                    {fechaCorta(`${solicitud.fecha_limite}T00:00:00`) ?? solicitud.fecha_limite}
+                  </TableCell>
                   <TableCell>
                     {solicitud.dias_restantes} {solicitud.dias_restantes === 1 ? 'día' : 'días'}
                   </TableCell>

@@ -80,7 +80,7 @@ export function FiltrosHistorial({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="historial-clase">Clase</Label>
+            <Label htmlFor="historial-clase">Resultado</Label>
             <Select
               id="historial-clase"
               value={clase}
@@ -89,7 +89,7 @@ export function FiltrosHistorial({
               <option value="">Todas</option>
               <option value="benigno">Benigno</option>
               <option value="maligno">Maligno</option>
-              <option value="sin_nodulo">Sin nódulos detectados</option>
+              <option value="sin_nodulo">Sin nódulos</option>
             </Select>
           </div>
         </div>

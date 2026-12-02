@@ -73,7 +73,7 @@ export function InferenciaSeleccionImagen({
           </h2>
           {seleccionada ? (
             <p className="text-small text-muted-foreground">
-              Imagen {posicion} de {imagenes.length} · {seleccionada.formato.toUpperCase()}
+              Ecografía {posicion} de {imagenes.length} · {seleccionada.formato.toUpperCase()}
             </p>
           ) : null}
         </div>
@@ -111,7 +111,7 @@ export function InferenciaSeleccionImagen({
       ) : imagenes.length === 0 ? (
         <EmptyState
           title="Sin ecografías"
-          description="Sube una imagen PNG o JPEG para poder analizarla."
+          description="Sube una ecografía PNG o JPEG para poder analizarla."
           action={<Button onClick={onAbrirSubida}>Subir ecografía</Button>}
         />
       ) : (

@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '../../design-system';
 import { HashCopiable } from './HashCopiable';
-import { fechaDeRegistro } from './modelosIA';
+import { fechaDeRegistro, versionMostrada } from './modelosIA';
 
 interface ModelosTablaProps {
   /** Versiones registradas en el orden devuelto por la API, incluida la activa. */
@@ -55,13 +55,15 @@ export function ModelosTabla({ modelos, onActivar, ocupada }: ModelosTablaProps)
             <TableCell className="px-3 py-2">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium text-foreground">{modelo.nombre}</span>
-                <span className="text-small text-muted-foreground">{modelo.version}</span>
+                <span className="text-small text-muted-foreground">
+                  {versionMostrada(modelo.version)}
+                </span>
               </div>
             </TableCell>
             <TableCell className="px-3 py-2">
               <HashCopiable
                 hash={modelo.hash_pesos}
-                etiqueta={`${modelo.nombre} ${modelo.version}`}
+                etiqueta={`${modelo.nombre} ${versionMostrada(modelo.version)}`}
               />
             </TableCell>
             <TableCell className="px-3 py-2">{fechaDeRegistro(modelo.creado_en)}</TableCell>

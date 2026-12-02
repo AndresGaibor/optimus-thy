@@ -88,7 +88,11 @@ describe('auditoría de predicciones', () => {
     expect(within(tabla).getByText('PAC-0001')).toBeInTheDocument();
     expect(within(tabla).getByText('Swin')).toBeInTheDocument();
     expect(within(tabla).getByText('v1.2.0')).toBeInTheDocument();
-    expect(within(tabla).getByText('researcher · 7f3a1c92')).toBeInTheDocument();
+    expect(within(tabla).getByText('researcher')).toBeInTheDocument();
+    expect(within(tabla).getByText('researcher')).toHaveAttribute(
+      'title',
+      '7f3a1c92-aaaa-bbbb-cccc-000000000001',
+    );
     expect(within(tabla).getByTitle(CONFIRMADA.imagen.hash_sha256)).toHaveTextContent(
       'a1b2c3d4e5f60718',
     );
@@ -96,7 +100,7 @@ describe('auditoría de predicciones', () => {
     expect(within(tabla).getByText('Coincide')).toBeInTheDocument();
     expect(within(tabla).getByText('Pendiente')).toBeInTheDocument();
     expect(within(tabla).getByText('Sin referencia')).toBeInTheDocument();
-    expect(within(tabla).getByText('Normal (sin nódulo)')).toBeInTheDocument();
+    expect(within(tabla).getByText('Sin nódulos')).toBeInTheDocument();
   });
 
   it('envía los filtros al servidor y vuelve a la primera página', async () => {

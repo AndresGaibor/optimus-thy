@@ -4,7 +4,8 @@ import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
 import { Badge, Button, Spinner } from '../../design-system';
 import { clasificarResultado } from './resultadosFormato';
-import { formatearDimensiones, formatearFecha } from './visor/formato';
+import { fechaCorta, horaCorta } from '../../lib/fecha';
+import { formatearDimensiones } from './visor/formato';
 
 interface TarjetaEcografiaProps {
   imagen: ImagenCaso;
@@ -45,11 +46,11 @@ export function TarjetaEcografia({
         type="button"
         variant="ghost"
         className="visor-gallery-thumb"
-        aria-label={`Abrir visor de la ecografía ${posicion}`}
+        aria-label={`${fallo ? 'Sin vista previa. ' : ''}Abrir visor de la ecografía ${posicion}`}
         onClick={(evento) => onAbrir(evento.currentTarget)}
       >
         {fallo ? (
-          <span className="visor-gallery-fallback">Vista previa no disponible</span>
+          <span className="visor-gallery-fallback">Sin vista previa</span>
         ) : (
           <img
             src={imagen.url}
@@ -62,13 +63,17 @@ export function TarjetaEcografia({
         )}
       </Button>
       <div className="visor-gallery-info">
-        <h3 className="visor-gallery-position">Ecografía {posicion}</h3>
+        <h3 className="visor-gallery-position">
+          {fechaCorta(imagen.creado_en) ?? `Ecografía ${posicion}`}
+          {horaCorta(imagen.creado_en) ? ` · ${horaCorta(imagen.creado_en)}` : ''}
+        </h3>
         <p className="visor-gallery-data">
           {imagen.formato.toUpperCase()}
           {dimensiones === 'No disponible' ? '' : ` · ${dimensiones}`}
         </p>
-        <p className="visor-gallery-data">{formatearFecha(imagen.creado_en)}</p>
-        {resultado ? (
+        {analizando === imagen.id ? (
+          <Badge tone="info">Analizando…</Badge>
+        ) : resultado ? (
           <Badge tone={clasificarResultado(resultado.resultado).tono}>
             {clasificarResultado(resultado.resultado).texto}
           </Badge>

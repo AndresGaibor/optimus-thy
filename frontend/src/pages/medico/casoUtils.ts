@@ -35,7 +35,6 @@ export function estadoDeConsentimiento(
 export const CASO_TABS = [
   { value: 'ecografias', label: 'Ecografías' },
   { value: 'resultados', label: 'Resultados' },
-  { value: 'consentimientos', label: 'Consentimientos' },
   { value: 'ficha', label: 'Ficha clínica' },
   { value: 'cronologia', label: 'Cronología' },
 ] as const;

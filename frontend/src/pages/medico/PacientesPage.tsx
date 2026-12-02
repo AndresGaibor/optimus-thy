@@ -2,6 +2,7 @@ import { LockKeyhole, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, DataPanel, Pagination, PageHeader, Toast } from '../../design-system';
 import { obtenerPaciente, type Paciente, type PacienteDetalle } from '../../api/pacientes';
+import { crearCaso } from '../../api/casos';
 import { DialogoAltaPaciente } from './DialogoAltaPaciente';
 import { DialogoArchivadoPaciente } from './DialogoArchivadoPaciente';
 import { DialogoDetallePaciente } from './DialogoDetallePaciente';
@@ -14,6 +15,7 @@ import { useListadoPacientes } from './useListadoPacientes';
 export function PacientesPage() {
   const listado = useListadoPacientes();
   const [avisoExito, setAvisoExito] = useState<string | null>(null);
+  const [errorCreacion, setErrorCreacion] = useState<string | null>(null);
   const [detalleAbierto, setDetalleAbierto] = useState(false);
   const [detalle, setDetalle] = useState<PacienteDetalle | null>(null);
   const [detalleCargando, setDetalleCargando] = useState(false);
@@ -73,6 +75,17 @@ export function PacientesPage() {
     if (seleccionado) void verDetalle(seleccionado);
   };
 
+  const crearCasoDe = async (paciente: Paciente) => {
+    setErrorCreacion(null);
+    try {
+      await crearCaso(paciente.id);
+      setAvisoExito('Caso creado correctamente.');
+      await listado.recargar();
+    } catch {
+      setErrorCreacion('No se pudo crear el caso. Inténtalo de nuevo.');
+    }
+  };
+
   return (
     <section className="space-y-6">
       <PageHeader
@@ -87,6 +100,9 @@ export function PacientesPage() {
       />
 
       {avisoExito ? <Toast title={avisoExito} tone="success" /> : null}
+      {errorCreacion ? (
+        <Toast title={errorCreacion} tone="danger" onDismiss={() => setErrorCreacion(null)} />
+      ) : null}
 
       <DataPanel
         filters={
@@ -119,6 +135,7 @@ export function PacientesPage() {
           onReintentar={listado.recargar}
           onVerDetalle={(paciente) => void verDetalle(paciente)}
           onArchivar={archivado.abrir}
+          onCrearCaso={(paciente) => void crearCasoDe(paciente)}
           onRegistrar={alta.abrir}
           onLimpiarFiltros={listado.limpiarFiltros}
         />

@@ -45,7 +45,7 @@ export function AppRoutes() {
         <Route path="pacientes" element={<PacientesPage />} />
         <Route path="resultados" element={<ResultadosPage />} />
         <Route path="casos/:casoId" element={<CasoPage />} />
-        <Route path="historial" element={<HistorialInferenciasPage />} />
+        <Route path="historial" element={<Navigate to="/medico/resultados" replace />} />
         {/* Desactivada: el médico no compara modelos. La página sigue en pages/medico/ComparacionResultadosPage. */}
         <Route path="modelo" element={<ExplicacionModeloPage />} />
         <Route path="casos/:casoId/historial" element={<HistorialInferenciasPage />} />

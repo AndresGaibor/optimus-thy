@@ -1,15 +1,5 @@
 import type { CasoAnonimizado } from '../../../api/datasets';
 
-export const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-  timeZone: 'UTC',
-});
-
 export const SIN_DATO = '—';
 
 /** Huella completa en el título; en la tarjeta basta el prefijo para comparar. */

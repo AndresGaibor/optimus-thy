@@ -41,7 +41,7 @@ describe('visor de imágenes del caso', () => {
     const { user, dialogo } = await abrirVisor();
 
     const herramientas = within(dialogo).getByRole('toolbar', { name: 'Herramientas del visor' });
-    expect(within(dialogo).getByText('Imagen 1 de 2')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ecografía 1 de 2')).toBeInTheDocument();
     expect(within(herramientas).getByText('100 %')).toBeInTheDocument();
 
     await user.click(within(herramientas).getByRole('button', { name: 'Acercar imagen' }));
@@ -58,12 +58,12 @@ describe('visor de imágenes del caso', () => {
     expect(within(dialogo).getByRole('button', { name: 'Anterior' })).toBeDisabled();
     await user.click(within(dialogo).getByRole('button', { name: 'Siguiente' }));
 
-    expect(within(dialogo).getByText('Imagen 2 de 2')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ecografía 2 de 2')).toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: 'Siguiente' })).toBeDisabled();
     expect(within(dialogo).getAllByText('640 × 480 px').length).toBeGreaterThan(0);
 
     await user.click(within(dialogo).getByRole('button', { name: 'Anterior' }));
-    expect(within(dialogo).getByText('Imagen 1 de 2')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Ecografía 1 de 2')).toBeInTheDocument();
   });
 
   it('limita la ampliación entre 50 y 200 por ciento', async () => {

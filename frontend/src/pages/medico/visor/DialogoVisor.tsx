@@ -150,7 +150,7 @@ export function DialogoVisor({
         </div>
         <div className="visor-status">
           <span aria-live="polite">
-            Imagen {posicion + 1} de {total}
+            Ecografía {posicion + 1} de {total}
           </span>
           <span>
             {formato} · {dimensionesTexto}

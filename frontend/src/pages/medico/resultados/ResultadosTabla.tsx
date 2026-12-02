@@ -1,4 +1,5 @@
-import { Download, FileText } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, FileText } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ActionsMenu,
@@ -15,7 +16,7 @@ import type { ResultadoGuardado } from '../../../api/resultados';
 import {
   clasificarResultado,
   formatearConfianza,
-  idCorto,
+  formatearVersion,
   partesFechaHora,
 } from '../resultadosFormato';
 
@@ -41,12 +42,35 @@ export function ResultadosTabla({
   onDescargar,
   onConclusion,
 }: ResultadosTablaProps) {
+  const [direccion, setDireccion] = useState<'asc' | 'desc'>('desc');
+  const ordenados = [...resultados].sort((uno, otro) => {
+    const a = new Date(uno.creado_en).getTime();
+    const b = new Date(otro.creado_en).getTime();
+    const diferencia = (Number.isNaN(a) ? 0 : a) - (Number.isNaN(b) ? 0 : b);
+    return direccion === 'asc' ? diferencia : -diferencia;
+  });
+
   return (
     <Table caption="Resultados guardados">
       <TableHeader>
         <TableRow>
           <TableHead>Paciente y caso</TableHead>
-          <TableHead>Fecha</TableHead>
+          <TableHead aria-sort={direccion === 'asc' ? 'ascending' : 'descending'}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 gap-1"
+              onClick={() => setDireccion((valor) => (valor === 'asc' ? 'desc' : 'asc'))}
+              aria-label="Ordenar por fecha"
+            >
+              Fecha
+              {direccion === 'asc' ? (
+                <ArrowUp aria-hidden className="size-3.5" />
+              ) : (
+                <ArrowDown aria-hidden className="size-3.5" />
+              )}
+            </Button>
+          </TableHead>
           <TableHead>Resultado</TableHead>
           <TableHead>Confianza</TableHead>
           <TableHead>Modelo y versión</TableHead>
@@ -54,7 +78,7 @@ export function ResultadosTabla({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {resultados.map((fila) => {
+        {ordenados.map((fila) => {
           const prediccion = clasificarResultado(fila.resultado);
           const fecha = partesFechaHora(fila.creado_en);
           const ocupado = descargandoId !== null;
@@ -65,7 +89,7 @@ export function ResultadosTabla({
                   <span className="font-medium text-foreground">{fila.paciente_codigo}</span>
                   <Link
                     to={`/medico/casos/${encodeURIComponent(fila.caso_id)}`}
-                    className="text-small text-primary hover:underline"
+                    className="inline-flex min-h-7 items-center text-small text-primary hover:underline"
                   >
                     {fila.caso_codigo}
                   </Link>
@@ -86,7 +110,9 @@ export function ResultadosTabla({
               <TableCell className="py-2">
                 <div className="flex flex-col">
                   <span>{fila.modelo.nombre}</span>
-                  <span className="text-small text-muted-foreground">{fila.modelo.version}</span>
+                  <span className="text-small text-muted-foreground">
+                    {formatearVersion(fila.modelo.version)}
+                  </span>
                 </div>
               </TableCell>
               <TableCell className="py-2">
@@ -99,13 +125,13 @@ export function ResultadosTabla({
                   >
                     <Link
                       to={destinoResultado(fila)}
-                      aria-label={`Ver resultado de ${fila.paciente_codigo}, inferencia ${idCorto(fila.id)}`}
+                      aria-label={`Ver resultado de ${fila.paciente_codigo} del ${fecha.fecha}`}
                     >
                       Ver resultado
                     </Link>
                   </Button>
                   <ActionsMenu
-                    label={`Acciones de la inferencia ${idCorto(fila.id)}`}
+                    label={`Acciones del resultado de ${fila.paciente_codigo} del ${fecha.fecha}`}
                     busy={descargandoId === fila.id}
                     items={[
                       {

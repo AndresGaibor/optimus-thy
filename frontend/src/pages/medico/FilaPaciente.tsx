@@ -1,23 +1,29 @@
 import { Button, TableCell, TableRow } from '../../design-system';
 import { ActionsMenu } from '../../design-system/components/molecules/ActionsMenu';
 import type { Paciente } from '../../api/pacientes';
-import { formatearFecha } from './formato';
+import { fechaCorta } from '../../lib/fecha';
 
 interface FilaPacienteProps {
   paciente: Paciente;
   onVerDetalle: (paciente: Paciente) => void;
   onArchivar: (paciente: Paciente) => void;
+  onCrearCaso: (paciente: Paciente) => void;
 }
 
 /** Fila del listado: código interno, casos, alta, estado y acciones conectadas. */
-export function FilaPaciente({ paciente, onVerDetalle, onArchivar }: FilaPacienteProps) {
+export function FilaPaciente({
+  paciente,
+  onVerDetalle,
+  onArchivar,
+  onCrearCaso,
+}: FilaPacienteProps) {
   const archivado = paciente.archivado_en != null;
 
   return (
     <TableRow>
       <TableCell className="text-sm font-medium">{paciente.codigo}</TableCell>
       <TableCell>{paciente.total_casos}</TableCell>
-      <TableCell>{formatearFecha(paciente.creado_en)}</TableCell>
+      <TableCell>{fechaCorta(paciente.creado_en) ?? paciente.creado_en}</TableCell>
       <TableCell>
         <span className="inline-flex items-center gap-2 text-sm text-foreground">
           <span
@@ -28,7 +34,12 @@ export function FilaPaciente({ paciente, onVerDetalle, onArchivar }: FilaPacient
         </span>
       </TableCell>
       <TableCell className="text-right">
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {paciente.total_casos === 0 && !archivado ? (
+            <Button variant="secondary" size="sm" onClick={() => onCrearCaso(paciente)}>
+              Crear caso
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="sm"

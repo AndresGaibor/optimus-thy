@@ -69,10 +69,64 @@ export function etiquetaEvento(codigo: string): EtiquetaEvento {
   };
 }
 
-/** Opciones del selector de eventos: las acciones conocidas, ordenadas por texto. */
-export const OPCIONES_EVENTO = Object.entries(ACCIONES)
-  .map(([accion, titulo]) => ({ accion, titulo }))
-  .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+export interface GrupoEvento {
+  titulo: string;
+  opciones: { accion: string; titulo: string }[];
+}
+
+/** Acciones de la bitácora agrupadas para el selector de eventos. */
+const CATEGORIAS: { titulo: string; acciones: string[] }[] = [
+  {
+    titulo: 'Sesión',
+    acciones: ['SESSION_START', 'SESSION_END', 'LOGIN_FAILED', 'ROLE_SWITCH', 'ACCESS_DENIED'],
+  },
+  {
+    titulo: 'Pacientes y casos',
+    acciones: [
+      'PATIENT_READ',
+      'PATIENT_CREATE',
+      'PATIENT_ARCHIVE',
+      'PATIENT_UNARCHIVE',
+      'RECORD_READ',
+      'CASE_CREATE',
+      'CONSENT_CREATE',
+      'CONSENT_REVOKE',
+    ],
+  },
+  {
+    titulo: 'Documentos e imágenes',
+    acciones: [
+      'DOCUMENT_READ',
+      'DOCUMENT_UPLOAD',
+      'IMAGE_READ',
+      'IMAGE_UPLOAD',
+      'REPORT_DOWNLOAD',
+      'EXPORT',
+    ],
+  },
+  { titulo: 'Inferencias', acciones: ['INFERENCE_REQUEST', 'INFERENCE_READ'] },
+  {
+    titulo: 'Usuarios y roles',
+    acciones: [
+      'USER_CREATE',
+      'USER_UPDATE',
+      'USER_ROLE_CHANGE',
+      'INSTITUTION_CREATE',
+      'INSTITUTION_UPDATE',
+      'PERMISSION_CHANGE',
+      'PII_REVEAL',
+    ],
+  },
+  { titulo: 'Sistema', acciones: ['SETTINGS_CHANGE', 'AUDIT_READ'] },
+];
+
+export const GRUPOS_EVENTO: GrupoEvento[] = CATEGORIAS.map((categoria) => ({
+  titulo: categoria.titulo,
+  opciones: categoria.acciones
+    .filter((accion) => accion in ACCIONES)
+    .map((accion) => ({ accion, titulo: ACCIONES[accion] ?? accion }))
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')),
+})).filter((grupo) => grupo.opciones.length > 0);
 
 const CAMPOS: Record<string, string> = {
   role_code: 'Rol',

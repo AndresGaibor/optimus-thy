@@ -31,9 +31,14 @@ export function TablaMetricas({ metricas }: TablaMetricasProps) {
     <Card>
       <CardHeader>
         <h2 className="text-lg font-semibold text-foreground">{modelo.nombre}</h2>
-        <p className="text-sm text-muted-foreground">Versión {modelo.version}</p>
+        <p className="text-sm text-muted-foreground">v{modelo.version}</p>
         <p className="break-all text-xs text-muted-foreground">
-          Huella de pesos: <code>{modelo.hash_pesos}</code>
+          Huella de pesos:{' '}
+          <code title={modelo.hash_pesos}>
+            {modelo.hash_pesos.length > 16
+              ? `${modelo.hash_pesos.slice(0, 16)}…`
+              : modelo.hash_pesos}
+          </code>
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -52,21 +57,21 @@ export function TablaMetricas({ metricas }: TablaMetricasProps) {
           <TableBody>
             <TableRow className="bg-surface-subtle font-semibold">
               <TableHead scope="row">Total del modelo</TableHead>
-              <TableCell>{metricas.total}</TableCell>
-              <TableCell>{metricas.acepta}</TableCell>
-              <TableCell>{metricas.corrige}</TableCell>
-              <TableCell>{metricas.descarta}</TableCell>
-              <TableCell>{metricas.pendiente}</TableCell>
+              <TableCell>{metricas.total.toLocaleString('es-EC')}</TableCell>
+              <TableCell>{metricas.acepta.toLocaleString('es-EC')}</TableCell>
+              <TableCell>{metricas.corrige.toLocaleString('es-EC')}</TableCell>
+              <TableCell>{metricas.descarta.toLocaleString('es-EC')}</TableCell>
+              <TableCell>{metricas.pendiente.toLocaleString('es-EC')}</TableCell>
               <TableCell>{formatearAcuerdo(metricas.acuerdo)}</TableCell>
             </TableRow>
             {metricas.por_resultado.map((conteo) => (
               <TableRow key={conteo.resultado}>
                 <TableHead scope="row">{etiquetaResultado(conteo.resultado)}</TableHead>
-                <TableCell>{conteo.total}</TableCell>
-                <TableCell>{conteo.acepta}</TableCell>
-                <TableCell>{conteo.corrige}</TableCell>
-                <TableCell>{conteo.descarta}</TableCell>
-                <TableCell>{conteo.pendiente}</TableCell>
+                <TableCell>{conteo.total.toLocaleString('es-EC')}</TableCell>
+                <TableCell>{conteo.acepta.toLocaleString('es-EC')}</TableCell>
+                <TableCell>{conteo.corrige.toLocaleString('es-EC')}</TableCell>
+                <TableCell>{conteo.descarta.toLocaleString('es-EC')}</TableCell>
+                <TableCell>{conteo.pendiente.toLocaleString('es-EC')}</TableCell>
                 <TableCell aria-label="No aplica al desglose">—</TableCell>
               </TableRow>
             ))}

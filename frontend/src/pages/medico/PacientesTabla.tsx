@@ -1,3 +1,5 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useState } from 'react';
 import {
   Button,
   Callout,
@@ -22,6 +24,7 @@ export interface PacientesTablaProps {
   onReintentar: () => void;
   onVerDetalle: (paciente: Paciente) => void;
   onArchivar: (paciente: Paciente) => void;
+  onCrearCaso: (paciente: Paciente) => void;
   onRegistrar: () => void;
   onLimpiarFiltros: () => void;
 }
@@ -36,17 +39,68 @@ export function PacientesTabla({
   onReintentar,
   onVerDetalle,
   onArchivar,
+  onCrearCaso,
   onRegistrar,
   onLimpiarFiltros,
 }: PacientesTablaProps) {
   const conFiltro = q !== '' || incluirArchivados;
+  const [orden, setOrden] = useState<'paciente' | 'fecha'>('paciente');
+  const [direccion, setDireccion] = useState<'asc' | 'desc'>('asc');
+  const ordenados = [...pacientes].sort((uno, otro) => {
+    const diferencia =
+      orden === 'paciente'
+        ? uno.codigo.localeCompare(otro.codigo, 'es')
+        : new Date(uno.creado_en).getTime() - new Date(otro.creado_en).getTime();
+    return direccion === 'asc' ? diferencia : -diferencia;
+  });
+  const alternar = (campo: 'paciente' | 'fecha') => {
+    if (campo === orden) {
+      setDireccion((valor) => (valor === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setOrden(campo);
+    setDireccion('asc');
+  };
+  const ariaDe = (campo: 'paciente' | 'fecha') =>
+    orden === campo ? (direccion === 'asc' ? 'ascending' : 'descending') : 'none';
+  const flechaDe = (campo: 'paciente' | 'fecha') =>
+    orden === campo ? (
+      direccion === 'asc' ? (
+        <ArrowUp aria-hidden className="size-3.5" />
+      ) : (
+        <ArrowDown aria-hidden className="size-3.5" />
+      )
+    ) : null;
+
   return (
     <Table caption="Pacientes registrados">
       <TableHeader>
         <TableRow>
-          <TableHead>Paciente</TableHead>
+          <TableHead aria-sort={ariaDe('paciente')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 gap-1"
+              onClick={() => alternar('paciente')}
+              aria-label="Ordenar por paciente"
+            >
+              Paciente
+              {flechaDe('paciente')}
+            </Button>
+          </TableHead>
           <TableHead>Casos</TableHead>
-          <TableHead>Fecha de alta</TableHead>
+          <TableHead aria-sort={ariaDe('fecha')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 gap-1"
+              onClick={() => alternar('fecha')}
+              aria-label="Ordenar por fecha de alta"
+            >
+              Fecha de alta
+              {flechaDe('fecha')}
+            </Button>
+          </TableHead>
           <TableHead>Estado</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>
@@ -97,12 +151,13 @@ export function PacientesTabla({
             </TableCell>
           </TableRow>
         ) : (
-          pacientes.map((paciente) => (
+          ordenados.map((paciente) => (
             <FilaPaciente
               key={paciente.id}
               paciente={paciente}
               onVerDetalle={onVerDetalle}
               onArchivar={onArchivar}
+              onCrearCaso={onCrearCaso}
             />
           ))
         )}

@@ -8,18 +8,8 @@ import {
   TableRow,
 } from '../../design-system/components/atoms/Table';
 import type { EventoAuditoria } from '../../api/auditoria';
+import { fechaHora } from '../../lib/fecha';
 import { etiquetaEvento, etiquetaRecurso } from './etiquetas-evento';
-
-export const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-  timeZone: 'UTC',
-});
 
 export interface AuditoriaTablaProps {
   eventos: EventoAuditoria[];
@@ -36,7 +26,7 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
     <Table caption="Eventos de auditoría">
       <TableHeader>
         <TableRow>
-          <TableHead className="whitespace-nowrap">Fecha y hora (UTC)</TableHead>
+          <TableHead className="whitespace-nowrap">Fecha y hora</TableHead>
           <TableHead>Usuario</TableHead>
           <TableHead>Evento</TableHead>
           <TableHead>Recurso</TableHead>
@@ -49,7 +39,7 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
       <TableBody>
         {eventos.map((evento) => {
           const etiqueta = etiquetaEvento(evento.accion);
-          const fecha = FORMATO_FECHA.format(new Date(evento.ocurrido_en));
+          const fecha = fechaHora(evento.ocurrido_en) ?? '—';
           const usuario = evento.usuario_id
             ? (correos.get(evento.usuario_id) ?? evento.usuario_id)
             : '—';

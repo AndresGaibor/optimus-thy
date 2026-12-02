@@ -9,10 +9,10 @@ const ESTADOS: Record<
   Exclude<EstadoSeguimiento, null>,
   { titulo: string; clase: string; icono: typeof Clock3 }
 > = {
-  pendiente: { titulo: 'Inferencia en cola', clase: 'text-muted-foreground', icono: Clock3 },
+  pendiente: { titulo: 'En cola', clase: 'text-muted-foreground', icono: Clock3 },
   en_proceso: { titulo: 'Analizando ecografía', clase: 'text-primary', icono: LoaderCircle },
   completado: { titulo: 'Inferencia completada', clase: 'text-success', icono: CheckCircle2 },
-  error: { titulo: 'Error confirmado', clase: 'text-danger', icono: AlertTriangle },
+  error: { titulo: 'No se pudo completar el análisis', clase: 'text-danger', icono: AlertTriangle },
   sin_confirmar: {
     titulo: 'No se pudo confirmar el estado del trabajo',
     clase: 'text-warning',
@@ -81,11 +81,9 @@ export function InferenciaEstadoTrabajo({
           <dd className="font-medium text-foreground">{casoCodigo}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Imagen</dt>
+          <dt className="text-muted-foreground">Ecografía</dt>
           <dd className="font-medium text-foreground">
-            {imagen
-              ? `Imagen ${imagen.id.slice(0, 8)} · ${imagen.formato.toUpperCase()}`
-              : 'Imagen asociada'}
+            {imagen ? imagen.formato.toUpperCase() : 'Ecografía asociada'}
           </dd>
         </div>
       </dl>

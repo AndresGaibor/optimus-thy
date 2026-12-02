@@ -127,9 +127,11 @@ export function ModeloActivacionDialog({
 
         {error ? (
           <Callout tone="danger" title="No se pudo activar el modelo" role="alert">
-            <p>{error}</p>
+            {error === 'No se pudo activar el modelo.' ? null : <p>{error}</p>}
             {noConfirmado ? (
               <p className="mt-1">No se pudo confirmar el estado activo. Revisa el listado.</p>
+            ) : error === 'No se pudo activar el modelo.' ? (
+              <p>Reintenta la operación.</p>
             ) : null}
           </Callout>
         ) : null}

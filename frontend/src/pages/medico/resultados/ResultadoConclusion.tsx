@@ -68,7 +68,7 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
             Conclusión médica
           </h3>
           <p className="text-small text-muted-foreground">
-            Tu decisión, independiente de la predicción del modelo.
+            Registra tu criterio clínico; no depende del resultado del modelo.
           </p>
         </div>
         {decision ? (
@@ -90,7 +90,7 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
         </div>
       ) : error ? (
         <Callout tone="danger" title="No se pudo consultar la conclusión" role="alert">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span>No se pudo comprobar si esta inferencia ya tiene una conclusión.</span>
             <Button variant="secondary" size="sm" onClick={recargar}>
               Reintentar

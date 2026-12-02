@@ -222,7 +222,7 @@ async function prepararSubida(usuario: UserEvent, archivo: File) {
 describe('modelo activo', () => {
   it('muestra nombre, versión, estado, fecha y hash abreviado', async () => {
     await montarLista();
-    expect(screen.getByRole('heading', { level: 2, name: 'idi-086' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Versión v1.0' })).toBeInTheDocument();
     expect(screen.getAllByText('v1.0').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Activo').length).toBeGreaterThan(0);
     expect(screen.getAllByText('10 de mayo de 2026').length).toBeGreaterThan(0);
@@ -277,7 +277,9 @@ describe('modelo activo', () => {
 
     expect(await screen.findByText('Inconsistencia de modelos activos')).toBeInTheDocument();
     expect(screen.getByText(/devolvió 2 modelos activos a la vez/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: 'idi-086' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Versión v1.0' }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -372,7 +374,7 @@ describe('subida de paquetes', () => {
       await screen.findByText('Se registró idi-087 v1.1. La nueva versión está inactiva.'),
     ).toBeInTheDocument();
     expect(peticiones.some((peticion) => peticion.url.endsWith('/activar'))).toBe(false);
-    expect(screen.getByRole('heading', { level: 2, name: 'idi-086' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Versión v1.0' })).toBeInTheDocument();
     const nueva = screen.getByRole('row', { name: /v1\.1/ });
     expect(within(nueva).getByText('Inactivo')).toBeInTheDocument();
   });

@@ -92,12 +92,7 @@ export function AuthLayout({
               />
             </div>
             <div className="max-w-md">
-              <p className="text-3xl font-semibold leading-tight tracking-tight text-foreground">
-                Precisión clínica.
-                <br />
-                Información que conecta.
-              </p>
-              <p className="mt-3 text-body text-foreground/80">
+              <p className="text-body text-foreground/80">
                 Gestión de datos clínicos e investigación tiroidea.
               </p>
             </div>

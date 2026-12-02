@@ -20,7 +20,8 @@ import {
 import { Callout } from '../../../design-system/components/molecules/Callout';
 import { EmptyState } from '../../../design-system/components/molecules/EmptyState';
 import { BotonExportar } from './BotonExportar';
-import { COLUMNAS_CASO, FORMATO_FECHA, huellaCorta, valorCaso } from './compartidos';
+import { fechaHora } from '../../../lib/fecha';
+import { COLUMNAS_CASO, huellaCorta, SIN_DATO, valorCaso } from './compartidos';
 
 export interface DetalleDatasetProps {
   id: string | null;
@@ -72,9 +73,9 @@ export function DetalleDataset({
             {dataset.nombre}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="neutral">{dataset.total_casos} casos</Badge>
-            <Badge tone="neutral">k = {dataset.k}</Badge>
-            <Badge tone="neutral">k efectivo = {dataset.k_efectivo}</Badge>
+            <Badge tone="neutral">{dataset.total_casos.toLocaleString('es-EC')} casos</Badge>
+            <Badge tone="neutral">k = {dataset.k.toLocaleString('es-EC')}</Badge>
+            <Badge tone="neutral">k efectivo = {dataset.k_efectivo.toLocaleString('es-EC')}</Badge>
           </div>
         </div>
         <CardDescription>{dataset.descripcion ?? 'Sin descripción.'}</CardDescription>
@@ -87,8 +88,8 @@ export function DetalleDataset({
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Creado (UTC)</dt>
-            <dd className="tabular-nums">{FORMATO_FECHA.format(new Date(dataset.creado_en))}</dd>
+            <dt className="text-xs text-muted-foreground">Creado</dt>
+            <dd className="tabular-nums">{fechaHora(dataset.creado_en) ?? SIN_DATO}</dd>
           </div>
         </dl>
       </CardHeader>

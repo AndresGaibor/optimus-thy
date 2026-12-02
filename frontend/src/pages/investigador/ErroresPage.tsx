@@ -23,12 +23,10 @@ import { EmptyState } from '../../design-system/components/molecules/EmptyState'
 import { Field } from '../../design-system/components/molecules/Field';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
 import { useErrores } from './errores/useErrores';
+import { etiquetaResultado } from './predicciones/compartidos';
+import { fechaHora } from '../../lib/fecha';
 
-const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'UTC',
-});
+const SIN_DATO = '—';
 
 const ETIQUETA_TIPO: Record<ErrorPrediccion['tipo'], string> = {
   falso_positivo: 'Falso positivo',
@@ -68,11 +66,15 @@ export function ErroresPage() {
           <CardTitle as="h2" className="text-lg">
             Correcciones registradas
           </CardTitle>
-          <CardDescription>
-            {datos
-              ? `${datos.falsos_positivos} falsos positivos · ${datos.falsos_negativos} falsos negativos`
-              : 'Cargando el reparto de errores.'}
-          </CardDescription>
+          {datos ? (
+            <CardDescription>
+              {datos.falsos_positivos.toLocaleString('es-EC')} falsos positivos ·{' '}
+              {datos.falsos_negativos.toLocaleString('es-EC')} falsos negativos
+            </CardDescription>
+          ) : null}
+          {!datos && !error ? (
+            <CardDescription>Cargando el reparto de errores.</CardDescription>
+          ) : null}
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <Field label="Tipo de error" className="w-52">
               <Select value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoError)}>
@@ -114,7 +116,7 @@ export function ErroresPage() {
                     <TableHead>Predicción</TableHead>
                     <TableHead>Corrección</TableHead>
                     <TableHead>Confianza</TableHead>
-                    <TableHead>Fecha (UTC)</TableHead>
+                    <TableHead>Fecha</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -123,18 +125,18 @@ export function ErroresPage() {
                       <TableCell>
                         <TonoTipo tipo={item.tipo} />
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{item.caso_codigo}</TableCell>
-                      <TableCell className="font-mono text-xs">{item.paciente_codigo}</TableCell>
+                      <TableCell className="text-xs">{item.caso_codigo}</TableCell>
+                      <TableCell className="text-xs">{item.paciente_codigo}</TableCell>
                       <TableCell>
-                        {item.modelo.nombre} {item.modelo.version}
+                        {item.modelo.nombre} v{item.modelo.version}
                       </TableCell>
-                      <TableCell>{item.resultado}</TableCell>
-                      <TableCell>{item.resultado_corregido}</TableCell>
+                      <TableCell>{etiquetaResultado(item.resultado).texto}</TableCell>
+                      <TableCell>{etiquetaResultado(item.resultado_corregido).texto}</TableCell>
                       <TableCell className="tabular-nums">
                         {item.confianza === null ? '—' : item.confianza.toFixed(2)}
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        {FORMATO_FECHA.format(new Date(item.creado_en))}
+                        {fechaHora(item.creado_en) ?? SIN_DATO}
                       </TableCell>
                     </TableRow>
                   ))}

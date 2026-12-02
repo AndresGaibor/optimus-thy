@@ -1,11 +1,9 @@
 import type { ImagenCaso } from '../../../api/imagenes';
-
-const FORMATO_FECHA = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
+import { fechaHora } from '../../../lib/fecha';
 
 /** Fecha legible de la captura; nunca lanza con un valor inválido. */
 export function formatearFecha(iso: string): string {
-  const fecha = new Date(iso);
-  return Number.isNaN(fecha.getTime()) ? 'Fecha no disponible' : FORMATO_FECHA.format(fecha);
+  return fechaHora(iso) ?? 'Fecha no disponible';
 }
 
 /** Dimensiones legibles; `No disponible` si el listado no las incluye. */

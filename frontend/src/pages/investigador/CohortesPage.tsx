@@ -21,6 +21,7 @@ import {
   type FiltrosCohorte,
 } from '../../api/cohortes';
 import { CohorteFormulario } from './CohorteFormulario';
+import { fechaCorta } from '../../lib/fecha';
 
 export function CohortesPage() {
   const [items, setItems] = useState<CohorteInvestigacion[]>([]);
@@ -115,8 +116,8 @@ export function CohortesPage() {
                     <div>
                       <h3 className="font-semibold">{cohorte.nombre}</h3>
                       <p className="text-sm text-muted-foreground">
-                        {cohorte.total_casos} casos · creada{' '}
-                        {new Date(cohorte.creado_en).toLocaleDateString('es-EC')}
+                        {cohorte.total_casos.toLocaleString('es-EC')} casos · creada{' '}
+                        {fechaCorta(cohorte.creado_en) ?? '—'}
                       </p>
                     </div>
                     <Button variant="secondary" size="sm" onClick={() => void borrar(cohorte)}>

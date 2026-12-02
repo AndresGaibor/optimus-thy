@@ -38,7 +38,7 @@ export function ResultadoNodulo({
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={resultadoGlobal.tono}>{resultadoGlobal.texto}</Badge>
           <span className="text-sm text-muted-foreground">
-            Confianza: {formatearProbabilidad(inferencia.confianza)}
+            Confianza del modelo: {formatearProbabilidad(inferencia.confianza)}
           </span>
         </div>
         <p className="text-small text-muted-foreground">{fecha}</p>
@@ -83,9 +83,6 @@ export function ResultadoNodulo({
                 <Badge tone={clasificacionNodulo?.tono ?? 'neutral'}>
                   {clasificacionNodulo?.texto}
                 </Badge>
-                <span className="text-small tabular-nums text-muted-foreground">
-                  Confianza {formatearProbabilidad(nodulo.confianza)}
-                </span>
               </div>
               <ResultadoProbabilidades
                 benigno={nodulo.probabilidad_benigno}

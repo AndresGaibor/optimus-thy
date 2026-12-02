@@ -2,7 +2,7 @@ import { Input } from '../../design-system/components/atoms/Input';
 import { Label } from '../../design-system/components/atoms/Label';
 import { Select } from '../../design-system/components/atoms/Select';
 import { FilterBar } from '../../design-system/components/molecules/FilterBar';
-import { OPCIONES_EVENTO, etiquetaRecurso } from './etiquetas-evento';
+import { GRUPOS_EVENTO, etiquetaRecurso } from './etiquetas-evento';
 import { RECURSOS_AUDITORIA } from '../../api/auditoria';
 
 export interface FiltrosAuditoria {
@@ -28,7 +28,7 @@ export interface AuditoriaFiltrosProps {
   onCambio: (filtros: FiltrosAuditoria) => void;
 }
 
-/** Filtros de la bitácora; las fechas se envían y se muestran en UTC. */
+/** Filtros de la bitácora. */
 export function AuditoriaFiltros({
   filtros,
   usuarios,
@@ -37,6 +37,7 @@ export function AuditoriaFiltros({
 }: AuditoriaFiltrosProps) {
   const hayFiltros = Object.values(filtros).some((valor) => valor !== '');
   const cambiar = (parcial: Partial<FiltrosAuditoria>) => onCambio({ ...filtros, ...parcial });
+  const correoSeleccionado = usuarios.find((fila) => fila.id === filtros.usuario)?.correo;
 
   return (
     <FilterBar
@@ -49,11 +50,14 @@ export function AuditoriaFiltros({
           <Select
             id="bitacora-usuario"
             value={filtros.usuario}
+            className="truncate"
+            containerClassName="min-w-0"
+            {...(correoSeleccionado ? { title: correoSeleccionado } : {})}
             onChange={(evento) => cambiar({ usuario: evento.target.value })}
           >
             <option value="">Todos los usuarios</option>
             {usuarios.map((fila) => (
-              <option key={fila.id} value={fila.id}>
+              <option key={fila.id} value={fila.id} title={fila.correo}>
                 {fila.correo}
               </option>
             ))}
@@ -67,10 +71,14 @@ export function AuditoriaFiltros({
             onChange={(evento) => cambiar({ accion: evento.target.value })}
           >
             <option value="">Todos los eventos</option>
-            {OPCIONES_EVENTO.map(({ accion, titulo }) => (
-              <option key={accion} value={accion}>
-                {titulo}
-              </option>
+            {GRUPOS_EVENTO.map((grupo) => (
+              <optgroup key={grupo.titulo} label={grupo.titulo}>
+                {grupo.opciones.map(({ accion, titulo }) => (
+                  <option key={accion} value={accion}>
+                    {titulo}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </Select>
         </div>

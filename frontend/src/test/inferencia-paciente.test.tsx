@@ -199,7 +199,7 @@ describe('espacio de inferencia del paciente', () => {
     montarApp();
 
     expect(await screen.findByText('Sin ecografías')).toBeInTheDocument();
-    expect(await screen.findByText('Sin inferencias cargadas.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Resultado' })).not.toBeInTheDocument();
   });
 
   it('reintenta la carga del paciente y conserva el espacio', async () => {
@@ -231,7 +231,7 @@ describe('espacio de inferencia del paciente', () => {
     const user = await seleccionarPrimera();
     await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
 
-    expect(await screen.findByText('Inferencia en cola')).toBeInTheDocument();
+    expect(await screen.findByText('En cola')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Iniciar análisis' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Análisis en curso…' })).toBeDisabled();
     expect(
@@ -247,7 +247,7 @@ describe('espacio de inferencia del paciente', () => {
     const user = await seleccionarPrimera();
     await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
 
-    expect(await screen.findByText('Inferencia en cola')).toBeInTheDocument();
+    expect(await screen.findByText('En cola')).toBeInTheDocument();
     expect(screen.getByLabelText('Caso clínico')).toBeDisabled();
   });
 
@@ -276,7 +276,7 @@ describe('espacio de inferencia del paciente', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
 
     expect(await screen.findByText('Analizando ecografía')).toBeInTheDocument();
-    expect(screen.queryByText('Inferencia en cola')).not.toBeInTheDocument();
+    expect(screen.queryByText('En cola')).not.toBeInTheDocument();
   });
 
   it('muestra el error confirmado de la imagen', async () => {
@@ -287,7 +287,7 @@ describe('espacio de inferencia del paciente', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
 
     expect(
-      await screen.findByText('Error confirmado', undefined, { timeout: 5000 }),
+      await screen.findByText('No se pudo completar el análisis', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(
       screen.getByText('La imagen no parece una ecografía tiroidea. Selecciona una ecografía.'),

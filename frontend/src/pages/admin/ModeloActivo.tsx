@@ -2,7 +2,7 @@ import { Cpu } from 'lucide-react';
 import type { ModeloIA } from '../../api/modelos';
 import { Callout, StatusBadge } from '../../design-system';
 import { HashCopiable } from './HashCopiable';
-import { fechaDeRegistro } from './modelosIA';
+import { fechaDeRegistro, versionMostrada } from './modelosIA';
 
 interface ModeloActivoProps {
   /** Modelos marcados como activos en la última respuesta del listado. */
@@ -70,9 +70,11 @@ export function ModeloActivo({ activos, hayVersiones }: ModeloActivoProps) {
             </span>
             <div className="flex min-w-0 flex-col gap-1">
               <h2 className="text-2xl font-semibold leading-tight text-foreground">
-                {activos[0]?.nombre}
+                Versión {activos[0] ? versionMostrada(activos[0].version) : null}
               </h2>
-              <p className="text-sm text-muted-foreground">{activos[0]?.version}</p>
+              <p className="break-words font-mono text-sm text-muted-foreground">
+                {activos[0]?.nombre}
+              </p>
               <StatusBadge kind="user" status="Activo" compact className="mt-1" />
             </div>
           </div>

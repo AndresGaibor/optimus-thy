@@ -85,8 +85,8 @@ describe('análisis de errores del investigador', () => {
     const filas = screen.getAllByRole('row').slice(1);
     expect(filas).toHaveLength(2);
     expect(filas[0]).toHaveTextContent('Falso positivo');
-    expect(filas[0]).toHaveTextContent('maligno');
-    expect(filas[0]).toHaveTextContent('benigno');
+    expect(filas[0]).toHaveTextContent('Maligno');
+    expect(filas[0]).toHaveTextContent('Benigno');
     expect(filas[1]).toHaveTextContent('Falso negativo');
     expect(filas[1]).toHaveTextContent('—');
   });

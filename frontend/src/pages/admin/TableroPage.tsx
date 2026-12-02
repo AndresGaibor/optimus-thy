@@ -2,6 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Callout, PageHeader, Spinner } from '../../design-system';
 import { obtenerTablero, type TableroAdministrador } from '../../api/tablero';
+import { horaCorta } from '../../lib/fecha';
 import { TableroActividad } from './TableroActividad';
 import { TableroAviso } from './TableroAviso';
 import { TableroServicios } from './TableroServicios';
@@ -11,12 +12,14 @@ export function TableroPage() {
   const [tablero, setTablero] = useState<TableroAdministrador | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(false);
+  const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
     setError(false);
     try {
       setTablero(await obtenerTablero());
+      setActualizadoEn(new Date());
     } catch {
       setError(true);
     } finally {
@@ -34,10 +37,17 @@ export function TableroPage() {
         title="Tablero del administrador"
         description="Supervisa la actividad y el estado operativo del sistema."
         actions={
-          <Button variant="secondary" onClick={() => void cargar()} disabled={cargando}>
-            <RefreshCw aria-hidden="true" className="size-4" />
-            Actualizar
-          </Button>
+          <div className="flex items-center gap-3">
+            {actualizadoEn ? (
+              <span className="text-sm text-muted-foreground">
+                Actualizado a las {horaCorta(actualizadoEn)}
+              </span>
+            ) : null}
+            <Button variant="secondary" onClick={() => void cargar()} disabled={cargando}>
+              <RefreshCw aria-hidden="true" className="size-4" />
+              Actualizar
+            </Button>
+          </div>
         }
       />
 

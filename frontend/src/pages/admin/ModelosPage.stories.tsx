@@ -92,7 +92,9 @@ export const Lista: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('table', { name: 'Versiones registradas de modelos de IA' });
-    await expect(canvas.getByRole('heading', { level: 2, name: 'idi-086' })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole('heading', { level: 2, name: 'Versión v1.0' }),
+    ).toBeInTheDocument();
     await expect(canvas.getByText('2 versiones registradas')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Activar' }));
     const dialogo = await within(document.body).findByRole('dialog', { name: 'Activar modelo' });

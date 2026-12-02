@@ -30,7 +30,7 @@ export function InferenciaContexto({
           asChild
           variant="link"
           size="sm"
-          className="h-auto self-start px-0"
+          className="h-7 self-start px-0"
           aria-disabled={cambiarBloqueado}
         >
           <Link

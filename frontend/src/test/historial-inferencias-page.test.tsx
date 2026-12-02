@@ -131,17 +131,13 @@ describe('HistorialInferenciasPage', () => {
     montar();
 
     const tabla = await screen.findByRole('table');
-    expect(within(tabla).getByRole('columnheader', { name: 'Fecha y hora' })).toBeInTheDocument();
+    expect(within(tabla).getByRole('columnheader', { name: 'Fecha' })).toBeInTheDocument();
     expect(
       within(tabla).getByRole('columnheader', { name: 'Paciente y caso' }),
     ).toBeInTheDocument();
-    expect(within(tabla).getByRole('columnheader', { name: 'Imagen' })).toBeInTheDocument();
-    expect(
-      within(tabla).getByRole('columnheader', { name: 'Predicción del modelo' }),
-    ).toBeInTheDocument();
-    expect(
-      within(tabla).getByRole('columnheader', { name: 'Confianza informada' }),
-    ).toBeInTheDocument();
+    expect(within(tabla).getByRole('columnheader', { name: 'Ecografía' })).toBeInTheDocument();
+    expect(within(tabla).getByRole('columnheader', { name: 'Resultado' })).toBeInTheDocument();
+    expect(within(tabla).getByRole('columnheader', { name: 'Confianza' })).toBeInTheDocument();
     expect(
       within(tabla).getByRole('columnheader', { name: 'Modelo y versión' }),
     ).toBeInTheDocument();
@@ -160,8 +156,8 @@ describe('HistorialInferenciasPage', () => {
     expect(within(tabla).getByText(fecha.fecha)).toBeInTheDocument();
     expect(within(tabla).getByText(fecha.hora)).toBeInTheDocument();
 
-    expect(within(tabla).getByText('img-0001')).toBeInTheDocument();
-    expect(within(tabla).getByText('Imagen completa: img-0001-aaaa')).toBeInTheDocument();
+    expect(within(tabla).getByText('Ecografía 1')).toBeInTheDocument();
+    expect(within(tabla).getByText('Ecografía 2')).toBeInTheDocument();
     expect(within(tabla).getByText('Swin')).toBeInTheDocument();
     expect(within(tabla).getByText('v1.0')).toBeInTheDocument();
 
@@ -286,7 +282,7 @@ describe('HistorialInferenciasPage', () => {
     montar();
 
     await screen.findByRole('table');
-    await user.selectOptions(screen.getByLabelText('Clase'), 'maligno');
+    await user.selectOptions(screen.getByLabelText('Resultado'), 'maligno');
 
     expect(await screen.findByText('No se pudieron cargar las inferencias')).toBeInTheDocument();
     expect(screen.queryByText('Sin inferencias')).not.toBeInTheDocument();
@@ -318,8 +314,8 @@ describe('HistorialInferenciasPage', () => {
     montar();
 
     await screen.findByRole('table');
-    await user.selectOptions(screen.getByLabelText('Clase'), 'maligno');
-    await user.selectOptions(screen.getByLabelText('Clase'), 'benigno');
+    await user.selectOptions(screen.getByLabelText('Resultado'), 'maligno');
+    await user.selectOptions(screen.getByLabelText('Resultado'), 'benigno');
 
     await waitFor(() => {
       const tabla = screen.getByRole('table');
@@ -350,7 +346,7 @@ describe('HistorialInferenciasPage', () => {
       ).toBe('20'),
     );
 
-    await user.selectOptions(screen.getByLabelText('Clase'), 'maligno');
+    await user.selectOptions(screen.getByLabelText('Resultado'), 'maligno');
     await waitFor(() =>
       expect(consultaDe(llamadasA('/resultados').at(-1) as Request).searchParams.get('clase')).toBe(
         'maligno',
@@ -380,7 +376,7 @@ describe('HistorialInferenciasPage', () => {
     });
     expect(screen.getByLabelText('Desde')).toHaveValue('');
     expect(screen.getByLabelText('Hasta')).toHaveValue('');
-    expect(screen.getByLabelText('Clase')).toHaveValue('');
+    expect(screen.getByLabelText('Resultado')).toHaveValue('');
     expect(screen.getByText('Todos los pacientes')).toBeInTheDocument();
   });
 
@@ -414,8 +410,6 @@ describe('HistorialInferenciasPage', () => {
     const fila = within(tabla).getByText('Sin clasificar').closest('tr');
     expect(fila).not.toBeNull();
     expect(within(fila as HTMLElement).getByText('—')).toBeInTheDocument();
-    expect(
-      within(fila as HTMLElement).queryByText('Sin nódulos detectados'),
-    ).not.toBeInTheDocument();
+    expect(within(fila as HTMLElement).queryByText('Sin nódulos')).not.toBeInTheDocument();
   });
 });

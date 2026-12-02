@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, Send } from 'lucide-react';
 import { Badge, Button, Callout, Card } from '../../design-system';
 import type { ConfiguracionCorreo } from '../../api/correo';
+import { fechaHora } from '../../lib/fecha';
 import type { MensajeCorreo } from './CorreoServidorForm';
 
 export interface CorreoEstadoServidorProps {
@@ -20,15 +21,6 @@ export interface CorreoEstadoServidorProps {
   avisoEstado?: string | null;
   /** Envía la prueba con la configuración guardada. */
   onProbar: () => void;
-}
-
-function fechaDeLaPrueba(valor: string | null): string | null {
-  if (!valor) return null;
-  const fecha = new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return null;
-  return new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' }).format(
-    fecha,
-  );
 }
 
 function motivoDeBloqueo(
@@ -74,7 +66,7 @@ export function CorreoEstadoServidor({
   avisoEstado,
   onProbar,
 }: CorreoEstadoServidorProps) {
-  const fecha = fechaDeLaPrueba(guardada.ultima_prueba_en);
+  const fecha = guardada.ultima_prueba_en ? fechaHora(guardada.ultima_prueba_en) : null;
   const motivo = motivoDeBloqueo(guardada, guardando, probando, sinGuardar, bloqueoPlantilla);
   const puedeProbar = motivo === null;
 

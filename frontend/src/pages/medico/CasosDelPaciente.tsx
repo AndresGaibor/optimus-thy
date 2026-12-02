@@ -1,7 +1,7 @@
 import { ChevronRight, FolderOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState } from '../../design-system';
-import { formatearFecha } from './formato';
+import { fechaCorta } from '../../lib/fecha';
 
 export interface CasoResumen {
   id: string;
@@ -32,7 +32,9 @@ export function CasosDelPaciente({ casos }: { casos: CasoResumen[] }) {
             <FolderOpen aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">{caso.codigo}</p>
-              <p className="text-small text-muted-foreground">{formatearFecha(caso.creado_en)}</p>
+              <p className="text-small text-muted-foreground">
+                {fechaCorta(caso.creado_en) ?? caso.creado_en}
+              </p>
             </div>
           </div>
           <Button asChild variant="ghost" size="sm" className="shrink-0 text-primary">

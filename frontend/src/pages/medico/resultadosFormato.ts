@@ -1,3 +1,5 @@
+import { fechaCorta, fechaHora, horaCorta } from '../../lib/fecha';
+
 /** Clasificación textual y semántica de una salida clínica del modelo. */
 export interface ClasificacionResultado {
   /** Valor original recibido del contrato; se conserva para trazabilidad. */
@@ -15,7 +17,7 @@ export interface ClasificacionResultado {
 const CLASIFICACIONES: Record<string, Omit<ClasificacionResultado, 'codigo'>> = {
   benigno: { texto: 'Benigno', tono: 'neutral' },
   maligno: { texto: 'Maligno', tono: 'danger' },
-  sin_nodulo: { texto: 'Sin nódulos detectados', tono: 'neutral' },
+  sin_nodulo: { texto: 'Sin nódulos', tono: 'neutral' },
 };
 
 export const SIN_CLASIFICAR: ClasificacionResultado = {
@@ -68,10 +70,6 @@ export function formatearConfianza(valor: number | null | undefined): string {
   return esProbabilidadValida(valor) ? PORCENTAJE.format(valor) : '—';
 }
 
-const FECHA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium' });
-const HORA = new Intl.DateTimeFormat('es-EC', { timeStyle: 'short' });
-const FECHA_HORA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
-
 export interface FechaHora {
   fecha: string;
   hora: string;
@@ -99,9 +97,9 @@ export function partesFechaHora(valor: string | null | undefined): FechaHora {
     };
   }
   return {
-    fecha: FECHA.format(fecha),
-    hora: HORA.format(fecha),
-    completa: FECHA_HORA.format(fecha),
+    fecha: fechaCorta(fecha) ?? 'Fecha no disponible',
+    hora: horaCorta(fecha) ?? '—',
+    completa: fechaHora(fecha) ?? 'Fecha no disponible',
     valida: true,
   };
 }
@@ -113,4 +111,28 @@ export function formatearFechaHora(valor: string | null | undefined): string {
 
 export function idCorto(id: string): string {
   return id.length > 8 ? id.slice(0, 8).replace(/[-_]+$/, '') : id;
+}
+
+const NUMERO = new Intl.NumberFormat('es-EC');
+const SEGUNDOS = new Intl.NumberFormat('es-EC', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** Número entero con separador de miles local. */
+export function formatearNumero(valor: number | null | undefined): string {
+  return typeof valor === 'number' && Number.isFinite(valor)
+    ? NUMERO.format(valor)
+    : 'No disponible';
+}
+
+/** Milisegundos como segundos locales con un decimal (`11,8 s`). */
+export function formatearSegundos(milisegundos: number | null | undefined): string {
+  if (typeof milisegundos !== 'number' || !Number.isFinite(milisegundos)) return 'No disponible';
+  return `${SEGUNDOS.format(milisegundos / 1000)} s`;
+}
+
+/** Versión de modelo con prefijo `v` único (`v1.0`). */
+export function formatearVersion(version: string): string {
+  return /^v/i.test(version) ? version : `v${version}`;
 }

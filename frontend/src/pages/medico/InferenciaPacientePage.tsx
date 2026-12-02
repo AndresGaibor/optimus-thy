@@ -23,7 +23,7 @@ function InferenciaDePaciente({ pacienteId }: { pacienteId: string }) {
     <section className="space-y-6">
       <PageHeader
         title="Inferencia de IA"
-        description="Selecciona una ecografía del caso para iniciar un análisis asistido."
+        description="Elige una ecografía del caso y pulsa Iniciar análisis."
         actions={
           <Button asChild variant="outline">
             <Link to={`/medico/casos/${casoSeleccionado.id}`}>Abrir caso clínico</Link>

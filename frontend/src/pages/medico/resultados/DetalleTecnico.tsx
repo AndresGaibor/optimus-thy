@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 import { Button } from '../../../design-system';
 import { HashCopiable } from '../../admin/HashCopiable';
+import { formatearNumero, formatearSegundos } from '../resultadosFormato';
 
 function texto(valor: unknown): string {
   return valor === null || valor === undefined || valor === '' ? 'No disponible' : String(valor);
@@ -16,8 +17,21 @@ function cajaDe(nodulo: NoduloInferencia): string {
 function regionDe(nodulo: NoduloInferencia): string {
   const region = nodulo.region_analizada;
   if (!region) return 'No disponible';
-  return `x ${texto(region.xmin)} · y ${texto(region.ymin)} · x2 ${texto(region.xmax)} · y2 ${texto(region.ymax)} px`;
+  const { xmin, ymin, xmax, ymax } = region;
+  if (
+    typeof xmin !== 'number' ||
+    typeof ymin !== 'number' ||
+    typeof xmax !== 'number' ||
+    typeof ymax !== 'number'
+  ) {
+    return 'No disponible';
+  }
+  const ancho = xmax - xmin;
+  const alto = ymax - ymin;
+  return `${formatearNumero(ancho)} × ${formatearNumero(alto)} px desde (${formatearNumero(xmin)}, ${formatearNumero(ymin)})`;
 }
+
+const ETIQUETAS_UMBRAL: Record<string, string> = { max_nodulos: 'Máximo de nódulos' };
 
 interface DetalleTecnicoProps {
   inferencia: Inferencia;
@@ -52,7 +66,12 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
             </div>
             <div>
               <dt className="text-muted-foreground">Clase informada por el modelo</dt>
-              <dd>{texto(nodulo ? nodulo.clase : inferencia.resultado)}</dd>
+              <dd>
+                {(() => {
+                  const clase = texto(nodulo ? nodulo.clase : inferencia.resultado);
+                  return clase.charAt(0).toUpperCase() + clase.slice(1);
+                })()}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Dimensiones</dt>
@@ -62,16 +81,14 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
             </div>
             <div>
               <dt className="text-muted-foreground">Tiempo de inferencia</dt>
-              <dd>
-                {inferencia.tiempo_ms === null ? 'No disponible' : `${inferencia.tiempo_ms} ms`}
-              </dd>
+              <dd>{formatearSegundos(inferencia.tiempo_ms)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Versión del contrato</dt>
+              <dt className="text-muted-foreground">Versión del formato</dt>
               <dd>{texto(inferencia.version_contrato)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Huella de modelos</dt>
+              <dt className="text-muted-foreground">Versión de los modelos</dt>
               <dd>
                 {inferencia.huella_modelos ? (
                   <HashCopiable
@@ -88,7 +105,11 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
               <dd>
                 {umbrales.length === 0
                   ? 'No registrados'
-                  : umbrales.map(([clave, valor]) => `${clave}: ${texto(valor)}`).join(' · ')}
+                  : umbrales
+                      .map(
+                        ([clave, valor]) => `${ETIQUETAS_UMBRAL[clave] ?? clave}: ${texto(valor)}`,
+                      )
+                      .join(' · ')}
               </dd>
             </div>
             {nodulo ? (
@@ -102,8 +123,8 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
                   <dd>{regionDe(nodulo)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Píxeles de máscara</dt>
-                  <dd>{texto(nodulo.pixeles_mascara)}</dd>
+                  <dt className="text-muted-foreground">Área de la máscara (px)</dt>
+                  <dd>{formatearNumero(nodulo.pixeles_mascara)}</dd>
                 </div>
               </>
             ) : null}

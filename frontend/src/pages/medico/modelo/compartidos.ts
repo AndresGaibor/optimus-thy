@@ -1,4 +1,4 @@
-import { FORMATO_FECHA } from '../conclusion/compartidos';
+import { fechaCorta } from '../../../lib/fecha';
 
 export type TonoResultado = 'success' | 'danger' | 'neutral';
 
@@ -39,7 +39,7 @@ export interface SignificadoResultado {
 /** Etiquetas que produce el contrato de inferencia y cómo deben leerse. */
 export const SIGNIFICADOS: readonly SignificadoResultado[] = [
   {
-    etiqueta: 'Normal (sin nódulo)',
+    etiqueta: 'Sin nódulos',
     tono: 'neutral',
     descripcion:
       'El detector no encontró nódulos, así que no se clasificó nada. Es una observación de la imagen, no una confirmación de tiroides sana.',
@@ -129,5 +129,5 @@ export const REGISTROS_DE_AUDITORIA: readonly string[] = [
 ];
 
 export function formatearFecha(fechaIso: string): string {
-  return FORMATO_FECHA.format(new Date(fechaIso));
+  return fechaCorta(fechaIso) ?? fechaIso;
 }

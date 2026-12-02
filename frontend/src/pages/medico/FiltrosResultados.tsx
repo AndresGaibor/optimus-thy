@@ -71,7 +71,7 @@ export function FiltrosResultados({
             <option value="">Todas</option>
             <option value="benigno">Benigno</option>
             <option value="maligno">Maligno</option>
-            <option value="sin_nodulo">Normal (sin nódulo)</option>
+            <option value="sin_nodulo">Sin nódulos</option>
           </Select>
         </div>
       </div>

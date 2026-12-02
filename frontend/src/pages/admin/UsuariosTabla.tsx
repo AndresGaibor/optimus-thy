@@ -15,7 +15,6 @@ import {
 import { ActionsMenu } from '../../design-system/components/molecules/ActionsMenu';
 import { Callout } from '../../design-system/components/molecules/Callout';
 import { StatusBadge } from '../../design-system/components/molecules/StatusBadge';
-import { obtenerEtiquetaRol } from './etiquetas-rol';
 import { EncabezadoOrdenable, type CampoOrdenable } from './UsuariosEncabezadoOrdenable';
 
 export interface UsuariosTablaProps {
@@ -106,7 +105,7 @@ export function UsuariosTabla({
         <TableBody>
           {usuarios.map((usuario) => {
             const esLaPropiaCuenta = Boolean(correoSesion && usuario.correo === correoSesion);
-            const roles = (usuario.roles || []).map(obtenerEtiquetaRol);
+            const roles = usuario.roles || [];
             const estadoEnCurso = cambiandoEstadoId === usuario.id;
             return (
               <TableRow key={usuario.id}>

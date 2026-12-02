@@ -32,7 +32,7 @@ export function EstadoError({ error }: { error?: string | null }) {
       </Callout>
       <Link
         to="/login/recuperar"
-        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+        className="inline-flex min-h-7 w-fit items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         Solicitar otro enlace
       </Link>

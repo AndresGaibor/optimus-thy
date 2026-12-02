@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from 'react';
 import { Checkbox } from '../../design-system/components/atoms/Checkbox';
+import { Label } from '../../design-system/components/atoms/Label';
 import {
   Table,
   TableBody,
@@ -77,10 +78,10 @@ export function RolesTabla({ roles, permisos, seleccion, onAlternar }: RolesTabl
             {grupo.permisos.map((permiso) => (
               <TableRow key={permiso.codigo}>
                 <TableCell className="py-3">
-                  <span className="block font-medium text-foreground">
-                    {permiso.descripcion ?? permiso.codigo}
+                  <span className="block font-medium text-foreground" title={permiso.codigo}>
+                    {permiso.descripcion ?? 'Permiso sin descripción'}
+                    <span className="sr-only"> ({permiso.codigo})</span>
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground">{permiso.codigo}</span>
                 </TableCell>
                 {roles.map((rol) => {
                   const aplica = (rol.asignables ?? []).includes(permiso.codigo);
@@ -88,11 +89,13 @@ export function RolesTabla({ roles, permisos, seleccion, onAlternar }: RolesTabl
                   return (
                     <TableCell key={`${rol.id}-${permiso.codigo}`} className="py-3 text-center">
                       {aplica ? (
-                        <Checkbox
-                          checked={marcado}
-                          onChange={() => onAlternar(rol.id, permiso.codigo)}
-                          aria-label={`Permiso «${permiso.descripcion ?? permiso.codigo}» para ${etiquetaRol(rol)}`}
-                        />
+                        <Label className="mx-auto flex min-h-7 min-w-7 cursor-pointer items-center justify-center">
+                          <Checkbox
+                            checked={marcado}
+                            onChange={() => onAlternar(rol.id, permiso.codigo)}
+                            aria-label={`Permiso «${permiso.descripcion ?? permiso.codigo}» para ${etiquetaRol(rol)}`}
+                          />
+                        </Label>
                       ) : (
                         <span className="text-sm text-muted-foreground">No aplica</span>
                       )}

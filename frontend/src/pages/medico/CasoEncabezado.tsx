@@ -20,7 +20,10 @@ export function CasoEncabezado({
   return (
     <div className="flex flex-col gap-4">
       <nav aria-label="Ruta del caso" className="flex flex-wrap items-center gap-1 text-small">
-        <Link to="/medico/pacientes" className="font-medium text-primary hover:underline">
+        <Link
+          to="/medico/pacientes"
+          className="inline-flex min-h-7 items-center font-medium text-primary hover:underline"
+        >
           Pacientes
         </Link>
         <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />

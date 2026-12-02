@@ -121,7 +121,8 @@ describe('roles y permisos admin', () => {
     expect(within(tabla).getByText('Investigador')).toBeInTheDocument();
     expect(within(tabla).queryByText('Administrador')).not.toBeInTheDocument();
     expect(within(tabla).getByText('Consultar pacientes')).toBeInTheDocument();
-    expect(within(tabla).getByText('paciente.leer')).toBeInTheDocument();
+    expect(within(tabla).queryByText('paciente.leer')).not.toBeInTheDocument();
+    expect(within(tabla).getByTitle('paciente.leer')).toBeInTheDocument();
     expect(within(tabla).getByText('Pacientes')).toBeInTheDocument();
 
     const concedido = within(tabla).getByRole('checkbox', {

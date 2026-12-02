@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditoriaPage } from '../pages/admin/AuditoriaPage';
+import { fechaHora } from '../lib/fecha';
 import { eventosOk } from '../mocks/auditoria';
 
 interface FetchMock {
@@ -53,8 +54,10 @@ describe('auditoría admin', () => {
     expect(screen.getAllByText('Consultó una inferencia').length).toBeGreaterThan(0);
     expect(screen.queryByText('AUTH.SESSION_START')).toBeNull();
 
-    const fechas = screen.getAllByText(/10 jun 2026/);
-    expect(fechas[0]?.closest('td')?.textContent).toContain('14:32:00');
+    const fecha = fechaHora('2026-06-10T14:32:00Z');
+    if (!fecha) throw new Error('fecha inválida');
+    expect(screen.getAllByText(fecha).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(fecha)[0]?.closest('td')?.textContent).toBe(fecha);
   });
 
   it('abre el detalle en un panel lateral, conserva los filtros y lo cierra con Escape', async () => {

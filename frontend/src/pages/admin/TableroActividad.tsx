@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../design-system';
 import type { TableroAdministrador } from '../../api/tablero';
+import { fechaHora } from '../../lib/fecha';
 
 const ETIQUETAS: Record<string, string> = {
   'AUTH.SESSION_START': 'Inicio de sesión',
@@ -81,7 +82,7 @@ export function TableroActividad({ actividad }: { actividad: TableroAdministrado
           </div>
           <Link
             to="/administrador/auditoria"
-            className="text-small font-medium text-primary hover:underline"
+            className="inline-flex min-h-7 items-center text-small font-medium text-primary hover:underline"
           >
             Ver auditoría
           </Link>
@@ -112,7 +113,7 @@ export function TableroActividad({ actividad }: { actividad: TableroAdministrado
                     <TableCell className="py-2 text-right">
                       <time
                         dateTime={evento.ultima}
-                        title={fecha ? fecha.toLocaleString('es-EC') : 'Fecha no disponible'}
+                        title={fechaHora(evento.ultima) ?? 'Fecha no disponible'}
                       >
                         {fecha ? fechaRelativa(fecha) : 'Fecha no disponible'}
                       </time>

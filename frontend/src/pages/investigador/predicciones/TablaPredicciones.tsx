@@ -8,13 +8,14 @@ import {
   TableRow,
 } from '../../../design-system/components/atoms/Table';
 import type { PrediccionAuditada } from '../../../api/predicciones';
+import { fechaHora } from '../../../lib/fecha';
 import {
-  FORMATO_FECHA,
   etiquetaDiferencia,
   etiquetaResultado,
   huellaCorta,
   lanzadorDe,
   referenciaDe,
+  SIN_DATO,
 } from './compartidos';
 
 export interface TablaPrediccionesProps {
@@ -27,12 +28,12 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
     <Table caption="Predicciones auditadas">
       <TableHeader>
         <TableRow>
-          <TableHead className="whitespace-nowrap">Fecha y hora (UTC)</TableHead>
+          <TableHead className="whitespace-nowrap">Fecha y hora</TableHead>
           <TableHead>Caso</TableHead>
           <TableHead className="whitespace-nowrap">Modelo</TableHead>
           <TableHead>Resultado</TableHead>
           <TableHead>Lanzó</TableHead>
-          <TableHead>Huella de la imagen</TableHead>
+          <TableHead>Huella</TableHead>
           <TableHead>Referencia clínica</TableHead>
           <TableHead>Diferencia</TableHead>
         </TableRow>
@@ -45,7 +46,7 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
           return (
             <TableRow key={prediccion.id}>
               <TableCell className="whitespace-nowrap tabular-nums">
-                {FORMATO_FECHA.format(new Date(prediccion.creado_en))}
+                {fechaHora(prediccion.creado_en) ?? SIN_DATO}
               </TableCell>
               <TableCell className="whitespace-nowrap">
                 <span className="font-medium text-foreground">{prediccion.caso_codigo}</span>
@@ -67,17 +68,23 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
                   </span>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap">{lanzadorDe(prediccion)}</TableCell>
-              <TableCell className="whitespace-nowrap font-mono text-xs">
-                <span title={prediccion.imagen.hash_sha256}>
-                  {huellaCorta(prediccion.imagen.hash_sha256)}
-                </span>
+              <TableCell
+                className="whitespace-nowrap"
+                {...(prediccion.lanzado_por ? { title: prediccion.lanzado_por.id } : {})}
+              >
+                {lanzadorDe(prediccion)}
+              </TableCell>
+              <TableCell
+                className="whitespace-nowrap font-mono text-xs"
+                {...(prediccion.imagen.hash_sha256 ? { title: prediccion.imagen.hash_sha256 } : {})}
+              >
+                <span>{huellaCorta(prediccion.imagen.hash_sha256)}</span>
               </TableCell>
               <TableCell className="max-w-56">
                 <span className="block truncate">{referenciaDe(prediccion)}</span>
                 {referencia ? (
                   <span className="block text-xs text-muted-foreground tabular-nums">
-                    {FORMATO_FECHA.format(new Date(referencia.creado_en))}
+                    {fechaHora(referencia.creado_en) ?? SIN_DATO}
                   </span>
                 ) : (
                   <span className="block text-xs text-muted-foreground">

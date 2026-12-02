@@ -122,7 +122,7 @@ export function LoginPage() {
       topAction={
         <Link
           to="/"
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-7 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           Volver al inicio
         </Link>
@@ -156,7 +156,7 @@ export function LoginPage() {
         </Field>
         <Link
           to="/login/recuperar"
-          className="justify-self-end text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-7 items-center justify-self-end text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           ¿Olvidaste tu contraseña?
         </Link>

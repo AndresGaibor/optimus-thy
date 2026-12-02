@@ -12,7 +12,7 @@ import {
 import {
   clasificarResultado,
   formatearConfianza,
-  idCorto,
+  formatearVersion,
   partesFechaHora,
 } from '../resultadosFormato';
 import type { FilaHistorial } from './compartidos';
@@ -47,22 +47,20 @@ export function TablaHistorial({ filas, modo }: TablaHistorialProps) {
     <Table caption="Historial de inferencias">
       <TableHeader>
         <TableRow>
-          <TableHead>Fecha y hora</TableHead>
+          <TableHead>Fecha</TableHead>
           {institucional ? <TableHead>Paciente y caso</TableHead> : null}
-          <TableHead>Imagen</TableHead>
-          <TableHead>Predicción del modelo</TableHead>
-          <TableHead>Confianza informada</TableHead>
+          <TableHead>Ecografía</TableHead>
+          <TableHead>Resultado</TableHead>
+          <TableHead>Confianza</TableHead>
           <TableHead>Modelo y versión</TableHead>
           <TableHead>Acciones</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {filas.map((fila) => {
+        {filas.map((fila, posicion) => {
           const fecha = partesFechaHora(fila.creado_en);
           const clasificacion = clasificarResultado(fila.resultado);
-          const version = /^v/i.test(fila.modelo.version)
-            ? fila.modelo.version
-            : `v${fila.modelo.version}`;
+          const version = formatearVersion(fila.modelo.version);
           return (
             <TableRow key={fila.id} className="h-14">
               <TableCell className="whitespace-nowrap">
@@ -73,7 +71,7 @@ export function TablaHistorial({ filas, modo }: TablaHistorialProps) {
                 <TableCell>
                   <span className="block font-medium">{fila.paciente_codigo ?? '—'}</span>
                   <Link
-                    className="text-small underline underline-offset-4"
+                    className="inline-flex min-h-7 items-center text-small underline underline-offset-4"
                     to={`/medico/casos/${encodeURIComponent(fila.caso_id)}`}
                   >
                     {fila.caso_codigo ?? 'Ver caso'}
@@ -81,10 +79,9 @@ export function TablaHistorial({ filas, modo }: TablaHistorialProps) {
                 </TableCell>
               ) : null}
               <TableCell>
-                <span className="font-mono text-small" title={fila.imagen_id} aria-hidden="true">
-                  {idCorto(fila.imagen_id)}
+                <span className="text-small" title={fila.imagen_id}>
+                  Ecografía {posicion + 1}
                 </span>
-                <span className="sr-only">Imagen completa: {fila.imagen_id}</span>
               </TableCell>
               <TableCell>
                 <Badge tone={clasificacion.tono}>{clasificacion.texto}</Badge>

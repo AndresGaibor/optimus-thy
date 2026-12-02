@@ -1,6 +1,5 @@
 import { Pencil, Power, PowerOff } from 'lucide-react';
 import {
-  ActionsMenu,
   Button,
   StatusBadge,
   Table,
@@ -11,7 +10,6 @@ import {
   TableRow,
 } from '../../design-system';
 import type { InstitucionAdmin } from '../../api/instituciones';
-import { useEsMovil } from './useEsMovil';
 
 export interface InstitucionesTablaProps {
   instituciones: InstitucionAdmin[];
@@ -27,8 +25,6 @@ export function InstitucionesTabla({
   onActivar,
   onSolicitarDesactivar,
 }: InstitucionesTablaProps) {
-  const movil = useEsMovil();
-
   return (
     <Table
       caption="Listado de instituciones"
@@ -40,7 +36,7 @@ export function InstitucionesTabla({
           <TableHead>Institución</TableHead>
           <TableHead className="hidden w-32 text-right sm:table-cell">Usuarios activos</TableHead>
           <TableHead className="w-28">Estado</TableHead>
-          <TableHead className="w-28 px-2 sm:w-32">
+          <TableHead className="w-28 px-2 sm:w-44">
             <span className="sr-only">Acciones</span>
           </TableHead>
         </TableRow>
@@ -76,40 +72,29 @@ export function InstitucionesTabla({
                   size="sm"
                   onClick={() => onEditar(institucion)}
                   aria-label={`Editar institución ${institucion.codigo}`}
-                  className="hidden whitespace-nowrap text-primary hover:text-primary sm:inline-flex"
+                  className="whitespace-nowrap text-primary hover:text-primary"
                 >
                   <Pencil aria-hidden="true" className="size-4" />
-                  Editar
+                  <span className="hidden sm:inline">Editar</span>
                 </Button>
-                <ActionsMenu
-                  label={`Acciones de ${institucion.nombre}`}
-                  items={[
-                    ...(movil
-                      ? [
-                          {
-                            label: 'Editar',
-                            accessibleLabel: `Editar institución ${institucion.codigo}`,
-                            icon: Pencil,
-                            onSelect: () => onEditar(institucion),
-                          },
-                        ]
-                      : []),
-                    institucion.activa
-                      ? {
-                          label: 'Desactivar',
-                          accessibleLabel: `Desactivar institución ${institucion.codigo}`,
-                          icon: PowerOff,
-                          tone: 'danger' as const,
-                          onSelect: () => onSolicitarDesactivar(institucion),
-                        }
-                      : {
-                          label: 'Activar',
-                          accessibleLabel: `Activar institución ${institucion.codigo}`,
-                          icon: Power,
-                          onSelect: () => onActivar(institucion),
-                        },
-                  ]}
-                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    institucion.activa ? onSolicitarDesactivar(institucion) : onActivar(institucion)
+                  }
+                  aria-label={`${institucion.activa ? 'Desactivar' : 'Activar'} institución ${institucion.codigo}`}
+                  className="whitespace-nowrap"
+                >
+                  {institucion.activa ? (
+                    <PowerOff aria-hidden="true" className="size-4" />
+                  ) : (
+                    <Power aria-hidden="true" className="size-4" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {institucion.activa ? 'Desactivar' : 'Activar'}
+                  </span>
+                </Button>
               </div>
             </TableCell>
           </TableRow>

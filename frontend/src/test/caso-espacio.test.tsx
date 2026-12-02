@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -157,7 +157,7 @@ describe('espacio de trabajo del caso', () => {
     ).toHaveLength(antes);
   });
 
-  it('mantiene errores independientes entre ecografías, resultados y consentimientos', async () => {
+  it('mantiene errores independientes entre ecografías y resultados', async () => {
     fallarImagenes = true;
     montar();
 
@@ -165,11 +165,6 @@ describe('espacio de trabajo del caso', () => {
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole('tab', { name: 'Resultados' }));
     expect(await screen.findByText('Benigno')).toBeInTheDocument();
-
-    await usuario.click(screen.getByRole('tab', { name: 'Consentimientos' }));
-    expect(
-      await screen.findByText(/no analizarlas hasta registrar un consentimiento vigente/i),
-    ).toBeInTheDocument();
   });
 
   it('no condiciona el análisis a un consentimiento de atención', async () => {
@@ -177,52 +172,5 @@ describe('espacio de trabajo del caso', () => {
 
     await screen.findByText('Ecografías del caso');
     expect(await screen.findByRole('button', { name: /^Analizar/ })).toBeEnabled();
-  });
-
-  it('registra un consentimiento con validación y refresca el requisito', async () => {
-    const usuario = userEvent.setup();
-    montar('/casos/caso-demo?tab=consentimientos');
-    await screen.findByRole('heading', { name: 'Consentimientos' });
-    await usuario.click(screen.getByRole('button', { name: 'Registrar consentimiento' }));
-
-    const dialogo = await screen.findByRole('dialog', { name: 'Registrar consentimiento' });
-    const version = within(dialogo).getByLabelText(/Versión del texto firmado/i);
-    await usuario.clear(version);
-    await usuario.type(version, 'a b');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar consentimiento' }));
-    expect(await within(dialogo).findByText(/Usa entre 1 y 32 caracteres/i)).toBeInTheDocument();
-    expect(peticiones.filter((peticion) => peticion.startsWith('POST'))).toHaveLength(0);
-
-    await usuario.clear(version);
-    await usuario.type(version, 'v2');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar consentimiento' }));
-    await waitFor(() =>
-      expect(peticiones.filter((peticion) => peticion.startsWith('POST'))).toHaveLength(1),
-    );
-    expect(await screen.findByText('Atención de salud')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: 'Registrar consentimiento' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('no revoca hasta confirmar y actualiza el estado real', async () => {
-    consentimientos = [ATENCION];
-    const usuario = userEvent.setup();
-    montar('/casos/caso-demo?tab=consentimientos');
-    await screen.findByText('Atención de salud');
-    await usuario.click(screen.getByRole('button', { name: 'Revocar' }));
-
-    const dialogo = await screen.findByRole('dialog', { name: 'Revocar consentimiento' });
-    expect(peticiones.filter((peticion) => peticion.includes('POST'))).toHaveLength(0);
-    expect(within(dialogo).getByText(/efecto inmediato/i)).toBeInTheDocument();
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar revocación' }));
-
-    await waitFor(() =>
-      expect(peticiones.filter((peticion) => peticion.endsWith('/revocar'))).toHaveLength(1),
-    );
-    expect(await screen.findByText('Revocado')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: 'Revocar consentimiento' }),
-    ).not.toBeInTheDocument();
   });
 });

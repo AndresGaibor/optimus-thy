@@ -58,7 +58,7 @@ export function FiltrosMetricas({
             <option value="">Todos los modelos</option>
             {modelos.map((modelo) => (
               <option key={modelo.id} value={modelo.id}>
-                {modelo.nombre} · {modelo.version}
+                {modelo.nombre} v{modelo.version}
               </option>
             ))}
           </Select>

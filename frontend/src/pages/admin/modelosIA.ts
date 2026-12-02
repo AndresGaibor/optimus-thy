@@ -1,4 +1,5 @@
 import type { ModeloIA } from '../../api/modelos';
+import { fechaLarga } from '../../lib/fecha';
 
 /** Nombres exactos que el servidor exige dentro del paquete. */
 export const NOMBRES_REQUERIDOS = ['best_yolo.pt', 'best_bgaunet.keras', 'best_swin.pth'] as const;
@@ -32,9 +33,12 @@ export function hashAbreviado(hash: string): string {
 
 /** Fecha absoluta con año; nunca lanza con un valor inválido. */
 export function fechaDeRegistro(valor: string): string {
-  const fecha = new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return 'Fecha no disponible';
-  return new Intl.DateTimeFormat('es-EC', { dateStyle: 'long' }).format(fecha);
+  return fechaLarga(valor) ?? 'Fecha no disponible';
+}
+
+/** Versión con un único prefijo `v`, sin duplicarlo si la API ya lo trae. */
+export function versionMostrada(version: string): string {
+  return /^v/i.test(version) ? version : `v${version}`;
 }
 
 /** Mismo slug que usa el backend para comparar identificadores normalizados. */

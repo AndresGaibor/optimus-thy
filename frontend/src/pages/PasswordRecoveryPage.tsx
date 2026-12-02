@@ -39,9 +39,9 @@ const descripciones: Record<EstadoRecuperacion, string> = {
   solicitud: 'Introduce el correo asociado a tu cuenta.',
   enviada: 'Revisa tu bandeja de entrada.',
   error: 'La solicitud no se pudo completar.',
-  'enlace-expirado': 'El enlace pudo caducar o haber sido utilizado.',
+  'enlace-expirado': '',
   'nueva-contrasena': 'Elige una contraseña nueva para tu cuenta.',
-  completada: 'Ya puedes entrar con tu contraseña nueva.',
+  completada: '',
 };
 
 const MINIMO_PASSWORD = 12;
@@ -113,7 +113,7 @@ export function PasswordRecoveryPage({
   const volver = (
     <Link
       to="/login"
-      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+      className="inline-flex min-h-7 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
     >
       Volver al inicio de sesión
     </Link>
@@ -206,7 +206,7 @@ export function PasswordRecoveryPage({
   return (
     <AuthLayout
       title={titulos[estado]}
-      description={descripciones[estado]}
+      {...(descripciones[estado] ? { description: descripciones[estado] } : {})}
       topAction={
         estado === 'solicitud' || estado === 'nueva-contrasena' || estado === 'enlace-expirado'
           ? volver

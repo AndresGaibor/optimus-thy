@@ -54,9 +54,11 @@ export function InferenciaPreparacion({
         <p className="text-small text-muted-foreground">
           {activo || preparando
             ? 'El seguimiento continúa mientras permaneces en esta pantalla.'
-            : imagenValida
-              ? `Ecografía ${imagen.id.slice(0, 8)} lista para analizar.`
-              : 'Elige una ecografía de la lista.'}
+            : motivoNoAnalizar
+              ? motivoNoAnalizar
+              : imagenValida
+                ? 'La ecografía elegida está lista para analizar.'
+                : 'Elige una ecografía de la lista.'}
         </p>
       </div>
 
@@ -115,9 +117,6 @@ export function InferenciaPreparacion({
         )}
         {preparando ? 'Enviando solicitud…' : activo ? 'Análisis en curso…' : 'Iniciar análisis'}
       </Button>
-      {!puedeIniciar && !preparando && !activo && motivoNoAnalizar ? (
-        <p className="text-small text-warning">{motivoNoAnalizar}</p>
-      ) : null}
     </section>
   );
 }

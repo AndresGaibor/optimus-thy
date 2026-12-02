@@ -2,7 +2,8 @@ import type { DatasetResumen } from '../../../api/datasets';
 import { Badge } from '../../../design-system/components/atoms/Badge';
 import { Button } from '../../../design-system/components/atoms/Button';
 import { Card, CardContent, CardTitle } from '../../../design-system/components/atoms/Card';
-import { FORMATO_FECHA, huellaCorta } from './compartidos';
+import { fechaHora } from '../../../lib/fecha';
+import { huellaCorta, SIN_DATO } from './compartidos';
 
 export interface ListaDatasetsProps {
   datasets: DatasetResumen[];
@@ -32,15 +33,21 @@ export function ListaDatasets({ datasets, seleccionado, onSeleccionar }: ListaDa
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <div>
                     <dt className="text-xs text-muted-foreground">Casos</dt>
-                    <dd className="font-medium tabular-nums">{dataset.total_casos}</dd>
+                    <dd className="font-medium tabular-nums">
+                      {dataset.total_casos.toLocaleString('es-EC')}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">k mínimo</dt>
-                    <dd className="font-medium tabular-nums">{dataset.k}</dd>
+                    <dd className="font-medium tabular-nums">
+                      {dataset.k.toLocaleString('es-EC')}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">k efectivo</dt>
-                    <dd className="font-medium tabular-nums">{dataset.k_efectivo}</dd>
+                    <dd className="font-medium tabular-nums">
+                      {dataset.k_efectivo.toLocaleString('es-EC')}
+                    </dd>
                   </div>
                   <div className="col-span-2">
                     <dt className="text-xs text-muted-foreground">Huella</dt>
@@ -49,10 +56,8 @@ export function ListaDatasets({ datasets, seleccionado, onSeleccionar }: ListaDa
                     </dd>
                   </div>
                   <div className="col-span-2">
-                    <dt className="text-xs text-muted-foreground">Creado (UTC)</dt>
-                    <dd className="tabular-nums">
-                      {FORMATO_FECHA.format(new Date(dataset.creado_en))}
-                    </dd>
+                    <dt className="text-xs text-muted-foreground">Creado</dt>
+                    <dd className="tabular-nums">{fechaHora(dataset.creado_en) ?? SIN_DATO}</dd>
                   </div>
                 </dl>
                 <Button

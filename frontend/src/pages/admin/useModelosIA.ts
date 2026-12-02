@@ -98,5 +98,7 @@ export function useModelosIA() {
     [setModelos, sincronizar],
   );
 
-  return { modelos, cargando, errorCarga, aviso, operacion, cargar, subir, activar };
+  const cerrarAviso = useCallback(() => setAviso(null), []);
+
+  return { modelos, cargando, errorCarga, aviso, operacion, cargar, subir, activar, cerrarAviso };
 }

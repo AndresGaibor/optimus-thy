@@ -48,13 +48,13 @@ export function MetricasPage() {
   return (
     <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
       <PageHeader
-        title="Métricas de acuerdo"
-        description="Resumen de las decisiones médicas registradas para cada modelo; fechas en UTC."
+        title="Acuerdo entre modelo y médico"
+        description="Resumen de las decisiones médicas registradas para cada modelo."
       />
 
       <Callout tone="info" title="Alcance de la métrica">
-        El acuerdo refleja acepta / total, incluida la revisión pendiente. No representa
-        sensibilidad, especificidad ni una validación clínica.
+        Mide cuántas predicciones acepta el médico sobre el total; no es una validación clínica ni
+        una medida de sensibilidad o especificidad.
       </Callout>
 
       <FiltrosMetricas

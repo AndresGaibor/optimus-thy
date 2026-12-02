@@ -32,7 +32,7 @@ export function InferenciaMiniatura({
       onClick={onSeleccionar}
     >
       {fallo ? (
-        <span className="inferencia-thumb-texto text-caption">Vista no disponible</span>
+        <span className="inferencia-thumb-texto text-caption">Sin vista</span>
       ) : (
         <img
           src={imagen.url}

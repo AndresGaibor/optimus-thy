@@ -31,28 +31,36 @@ export function ExportarPaciente({ pacienteId, deshabilitado = false, onError }:
     }
   };
 
+  const sinPermiso = !puedeExportar;
+
   return (
     <>
-      <label className="flex items-center gap-2 text-sm">
-        <span>Formato de exportación</span>
-        <Select
-          aria-label="Formato de exportación"
-          value={formato}
-          onChange={(evento) => setFormato(evento.target.value as FormatoExportacionPaciente)}
-        >
-          <option value="json">JSON</option>
-          <option value="csv">CSV</option>
-        </Select>
-      </label>
-      <Button
-        variant="outline"
-        disabled={!puedeExportar || deshabilitado}
-        loading={exportando}
-        onClick={() => void exportar()}
+      <Select
+        aria-label="Formato de exportación"
+        containerClassName="w-24"
+        value={formato}
+        onChange={(evento) => setFormato(evento.target.value as FormatoExportacionPaciente)}
       >
-        <Download aria-hidden="true" className="size-4" />
-        Exportar datos del paciente
-      </Button>
+        <option value="json">JSON</option>
+        <option value="csv">CSV</option>
+      </Select>
+      <span
+        {...(sinPermiso ? { title: 'No tienes permiso para exportar datos del paciente.' } : {})}
+      >
+        <Button
+          variant="outline"
+          aria-label="Exportar datos del paciente"
+          disabled={sinPermiso || deshabilitado}
+          loading={exportando}
+          onClick={() => void exportar()}
+        >
+          <Download aria-hidden="true" className="size-4" />
+          Exportar
+        </Button>
+      </span>
+      {sinPermiso ? (
+        <span className="sr-only">No tienes permiso para exportar datos del paciente.</span>
+      ) : null}
     </>
   );
 }

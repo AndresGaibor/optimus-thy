@@ -54,13 +54,7 @@ export function LoginChallengeForm({
             } desde que se solicitó.`
       }
       topAction={
-        <Button
-          variant="link"
-          size="sm"
-          className="h-auto p-0"
-          disabled={enviando}
-          onClick={onVolver}
-        >
+        <Button variant="link" size="sm" className="px-0" disabled={enviando} onClick={onVolver}>
           Volver al inicio de sesión
         </Button>
       }

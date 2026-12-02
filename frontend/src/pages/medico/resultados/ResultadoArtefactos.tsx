@@ -149,9 +149,6 @@ export function ResultadoArtefactos({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
-        <p className="text-small text-muted-foreground">
-          {error ? 'El recurso no está disponible en este momento.' : ''}
-        </p>
         <Button
           variant="outline"
           size="sm"
@@ -162,7 +159,7 @@ export function ResultadoArtefactos({
           }}
         >
           <Maximize2 aria-hidden="true" />
-          Ampliar
+          Ampliar imagen
         </Button>
       </div>
       {url ? (

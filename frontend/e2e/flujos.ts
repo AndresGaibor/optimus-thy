@@ -238,7 +238,7 @@ async function flujoInvestigador(browser: Browser): Promise<void> {
     await page.getByLabel(/^Contraseña/).fill('clave-sintetica');
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await page.getByRole('link', { name: 'Métricas' }).click();
-    await page.getByRole('heading', { name: 'Métricas de acuerdo' }).waitFor();
+    await page.getByRole('heading', { name: 'Acuerdo entre modelo y médico' }).waitFor();
     await page.getByRole('heading', { name: datos.metricas.modelo.nombre }).waitFor();
     await page.getByRole('link', { name: 'Datasets' }).click();
     await page.getByRole('heading', { name: 'Datasets anonimizados' }).waitFor();

@@ -13,8 +13,9 @@ import {
   type FiltrosBitacora,
 } from '../../api/auditoria';
 import { listarUsuarios, type Usuario } from '../../api/usuarios';
+import { fechaHora } from '../../lib/fecha';
 import { AuditoriaFiltros, FILTROS_VACIOS, type FiltrosAuditoria } from './AuditoriaFiltros';
-import { AuditoriaTabla, FORMATO_FECHA } from './AuditoriaTabla';
+import { AuditoriaTabla } from './AuditoriaTabla';
 import { etiquetaEvento, etiquetaRecurso, nombreCampo } from './etiquetas-evento';
 
 const LIMITE_POR_PAGINA = 50;
@@ -130,7 +131,7 @@ export function AuditoriaPage() {
       ) : null}
 
       {error ? (
-        <Callout tone="danger" title="No se pudo cargar la bitácora">
+        <Callout tone="danger" role="alert">
           {error}
         </Callout>
       ) : null}
@@ -151,7 +152,7 @@ export function AuditoriaPage() {
         />
       ) : !rangoInvalido ? (
         <>
-          <p className="text-sm text-muted-foreground">Más reciente primero · Horas en UTC</p>
+          <p className="text-sm text-muted-foreground">Más reciente primero</p>
           <AuditoriaTabla eventos={eventos} correos={correos} onVerDetalle={setDetalle} />
         </>
       ) : null}
@@ -194,7 +195,7 @@ function DetalleEvento({ evento, correos }: DetalleEventoProps) {
   const etiqueta = etiquetaEvento(evento.accion);
   const usuario = evento.usuario_id ? (correos.get(evento.usuario_id) ?? evento.usuario_id) : '—';
   const campos: [string, string][] = [
-    ['Fecha y hora (UTC)', FORMATO_FECHA.format(new Date(evento.ocurrido_en))],
+    ['Fecha y hora', fechaHora(evento.ocurrido_en) ?? '—'],
     ['Usuario', usuario],
     ['Código', etiqueta.codigo],
     ['Módulo', etiqueta.modulo ?? '—'],
@@ -204,7 +205,11 @@ function DetalleEvento({ evento, correos }: DetalleEventoProps) {
     ],
     ['Origen registrado', evento.direccion_ip ?? '—'],
     ...Object.entries(evento.detalles ?? {}).map(
-      ([clave, valor]) => [nombreCampo(clave), String(valor)] as [string, string],
+      ([clave, valor]) =>
+        [
+          nombreCampo(clave),
+          typeof valor === 'number' ? valor.toLocaleString('es-EC') : String(valor),
+        ] as [string, string],
     ),
   ];
 

@@ -9,7 +9,7 @@ import { ListaDatasets } from './datasets/ListaDatasets';
 import { useDatasets } from './datasets/useDatasets';
 import { useDetalleDataset } from './datasets/useDetalleDataset';
 
-/** Consulta de datasets anonimizados construidos con casos consentidos (HU-090). */
+/** Consulta de conjuntos anonimizados para investigación (HU-090). */
 export function DatasetsPage() {
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const lista = useDatasets();
@@ -21,7 +21,7 @@ export function DatasetsPage() {
     <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
       <PageHeader
         title="Datasets anonimizados"
-        description="Conjuntos construidos solo con casos que aceptaron investigación. Sin identificadores de pacientes."
+        description="Conjuntos anonimizados, sin identificadores de pacientes, listos para análisis agregado."
       />
 
       <Callout tone="info" title="Datos desidentificados">
@@ -46,7 +46,7 @@ export function DatasetsPage() {
         <EmptyState
           as="h2"
           title="Sin datasets"
-          description="Todavía no hay conjuntos anonimizados. Aparecerán aquí cuando se construyan a partir de casos con consentimiento de investigación."
+          description="Todavía no hay conjuntos anonimizados. Aparecerán aquí cuando se construyan."
         />
       ) : null}
 

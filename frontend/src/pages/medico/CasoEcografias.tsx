@@ -87,7 +87,7 @@ export function CasoEcografias({
       ) : (
         <EmptyState
           title="Sin ecografías"
-          description="Sube una imagen PNG o JPEG para poder analizarla."
+          description="Sube una ecografía PNG o JPEG para poder analizarla."
           action={
             <Button onClick={onSubir}>
               <Upload aria-hidden="true" className="size-4" />

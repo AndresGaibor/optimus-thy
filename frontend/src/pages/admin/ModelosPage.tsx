@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ModeloIA } from '../../api/modelos';
 import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
 import { ModeloActivacionDialog } from './ModeloActivacionDialog';
@@ -35,6 +35,13 @@ export function ModelosPage() {
 
   const activos = modelos.modelos.filter((modelo) => modelo.activo);
   const ocupada = modelos.operacion !== null;
+  const { aviso, cerrarAviso } = modelos;
+
+  useEffect(() => {
+    if (!aviso) return;
+    const temporizador = window.setTimeout(cerrarAviso, 6000);
+    return () => window.clearTimeout(temporizador);
+  }, [aviso, cerrarAviso]);
 
   const abrirSubida = () => {
     if (ocupada) return;
@@ -54,9 +61,9 @@ export function ModelosPage() {
         }
       />
 
-      {modelos.aviso ? (
+      {aviso ? (
         <Callout tone="success" role="status">
-          {modelos.aviso}
+          {aviso}
         </Callout>
       ) : null}
 

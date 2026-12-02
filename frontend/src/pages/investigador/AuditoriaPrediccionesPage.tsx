@@ -34,7 +34,7 @@ export function AuditoriaPrediccionesPage() {
     <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
       <PageHeader
         title="Predicciones auditadas"
-        description="Caso por caso: predicción del modelo, referencia clínica y diferencia. Horas en UTC."
+        description="Caso por caso: predicción del modelo, referencia clínica y diferencia."
       />
 
       <FiltrosPredicciones
@@ -70,7 +70,7 @@ export function AuditoriaPrediccionesPage() {
         />
       ) : !rangoInvalido ? (
         <>
-          <p className="text-sm text-muted-foreground">Más reciente primero · Horas en UTC</p>
+          <p className="text-sm text-muted-foreground">Más reciente primero</p>
           <TablaPredicciones predicciones={items} />
         </>
       ) : null}
