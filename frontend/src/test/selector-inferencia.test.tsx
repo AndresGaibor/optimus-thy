@@ -66,10 +66,12 @@ describe('selector de paciente para inferencia', () => {
     expect(await screen.findByText('Destino de inferencia')).toBeInTheDocument();
   });
 
-  it('muestra los pacientes sin casos y deshabilita su acción', async () => {
+  it('permite abrir un paciente sin casos para crear el primero', async () => {
+    const user = userEvent.setup();
     montarApp();
 
     expect(await screen.findByText('Sin casos')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Seleccionar PAC-0003 (sin casos)' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Seleccionar PAC-0003' }));
+    expect(await screen.findByText('Destino de inferencia')).toBeInTheDocument();
   });
 });

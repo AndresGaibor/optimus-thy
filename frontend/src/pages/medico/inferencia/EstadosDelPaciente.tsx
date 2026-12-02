@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Button,
@@ -8,6 +9,7 @@ import {
   SupportNotice,
 } from '../../../design-system';
 import type { PacienteDetalle } from '../../../api/pacientes';
+import { crearCaso } from '../../../api/casos';
 
 const DESCRIPCION = 'Selecciona un paciente y un caso para analizar sus ecografías.';
 
@@ -49,8 +51,29 @@ export function PacienteNoDisponible({
   );
 }
 
-/** Estado del paciente que todavía no tiene casos. */
-export function PacienteSinCasos({ paciente }: { paciente: PacienteDetalle }) {
+/** Estado del paciente que todavía no tiene casos: permite crear el primero. */
+export function PacienteSinCasos({
+  paciente,
+  onCasoCreado,
+}: {
+  paciente: PacienteDetalle;
+  onCasoCreado: () => void;
+}) {
+  const [creando, setCreando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const crear = async () => {
+    setCreando(true);
+    setError(null);
+    try {
+      await crearCaso(paciente.id);
+      onCasoCreado();
+    } catch {
+      setError('No se pudo crear el caso. Reintenta la operación.');
+      setCreando(false);
+    }
+  };
+
   return (
     <section className="space-y-6">
       <PageHeader
@@ -64,10 +87,20 @@ export function PacienteSinCasos({ paciente }: { paciente: PacienteDetalle }) {
         }
       />
       <SupportNotice context="inferencia" compact />
+      {error ? (
+        <Callout tone="danger" title="No se pudo crear el caso" role="alert">
+          {error}
+        </Callout>
+      ) : null}
       <EmptyState
         as="h2"
         title="Sin casos registrados"
-        description="Este paciente aún no tiene un caso con ecografías para analizar."
+        description="Crea un caso para cargar ecografías y ejecutar el análisis."
+        action={
+          <Button onClick={() => void crear()} disabled={creando}>
+            {creando ? 'Creando caso…' : 'Crear caso'}
+          </Button>
+        }
       />
     </section>
   );
