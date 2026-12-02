@@ -57,7 +57,7 @@ def entrar(client, correo: str) -> None:
 def servicios_ok(monkeypatch) -> None:
     monkeypatch.setattr(
         "app.api.usuarios.get_cliente_ia",
-        lambda: SimpleNamespace(health=lambda: {"status": "ok", "modelos_cargados": True}),
+        lambda: SimpleNamespace(health=lambda: {"status": "ok"}),
     )
     monkeypatch.setattr(
         "app.api.usuarios.get_storage",
@@ -132,7 +132,7 @@ def test_servicio_ia_sin_modelos_se_muestra_degradado(client, mundo, monkeypatch
     servicios_ok(monkeypatch)
     monkeypatch.setattr(
         "app.api.usuarios.get_cliente_ia",
-        lambda: SimpleNamespace(health=lambda: {"status": "ok", "modelos_cargados": False}),
+        lambda: SimpleNamespace(health=lambda: {"status": "degradado"}),
     )
     entrar(client, mundo["admin"].email)
 

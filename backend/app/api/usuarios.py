@@ -552,12 +552,8 @@ def tablero_administrador(
 
     try:
         salud_ia = get_cliente_ia().health()
-        if salud_ia.get("status") != "ok":
-            estado_ia = "caido"
-        elif not salud_ia.get("modelos_cargados", False):
-            estado_ia = "degradado"
-        else:
-            estado_ia = "ok"
+        # Contrato de IA: "ok" con los tres modelos cargados, "degradado" si falta alguno.
+        estado_ia = {"ok": "ok", "degradado": "degradado"}.get(str(salud_ia.get("status")), "caido")
     except Exception:
         estado_ia = "caido"
 
