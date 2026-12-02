@@ -208,6 +208,31 @@ describe('configuración del correo: servidor', () => {
     expect(screen.getByRole('button', { name: /^descartar$/i })).toBeDisabled();
   });
 
+  it('muestra la ayuda y los enlaces de Gmail solo con el proveedor Gmail', async () => {
+    const usuario = userEvent.setup();
+    montar();
+    await screen.findByLabelText('Usuario SMTP');
+
+    const seguridad = screen.getByRole('link', { name: /verificación en dos pasos/i });
+    expect(seguridad).toHaveAttribute('href', 'https://myaccount.google.com/security');
+    expect(seguridad).toHaveAttribute('target', '_blank');
+    expect(seguridad).toHaveAttribute('rel', 'noreferrer');
+    expect(seguridad).toHaveAccessibleName(/se abre en una pestaña nueva/i);
+
+    const aplicacion = screen.getByRole('link', { name: /contraseña de aplicación/i });
+    expect(aplicacion).toHaveAttribute('href', 'https://myaccount.google.com/apppasswords');
+    expect(aplicacion).toHaveAttribute('target', '_blank');
+
+    await usuario.selectOptions(screen.getByLabelText('Proveedor'), 'otro');
+
+    expect(
+      screen.queryByRole('link', { name: /verificación en dos pasos/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /contraseña de aplicación/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('guarda sin enviar la contraseña cuando no se escribe una nueva', async () => {
     const usuario = userEvent.setup();
     montar();

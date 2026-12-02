@@ -1,6 +1,7 @@
 import { Callout, Card, Field, Input, Select, Switch } from '../../design-system';
 import type { ConfiguracionCorreo } from '../../api/correo';
 import type { ErroresServidor } from './correoServidor';
+import { CorreoAutenticacion } from './CorreoAutenticacion';
 import { CorreoServidorAcciones } from './CorreoServidorAcciones';
 import { CorreoServidorSeccion } from './CorreoServidorSeccion';
 
@@ -67,12 +68,6 @@ export function CorreoServidorForm({
   onGuardar,
   onDescartar,
 }: CorreoServidorFormProps) {
-  const ayudaPassword = guardada.tiene_password
-    ? 'Déjala vacía para conservar la contraseña guardada.'
-    : preset === 'gmail'
-      ? 'En Gmail usa una contraseña de aplicación de 16 caracteres.'
-      : 'Introduce la contraseña de tu servidor SMTP.';
-
   return (
     <form
       noValidate
@@ -141,28 +136,16 @@ export function CorreoServidorForm({
           </div>
         </CorreoServidorSeccion>
 
-        <CorreoServidorSeccion titulo="Autenticación" className="border-t border-border">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Usuario SMTP" error={errores.usuario}>
-              <Input
-                value={borrador.usuario}
-                autoComplete="username"
-                disabled={guardando}
-                onChange={(evento) => onChange({ usuario: evento.target.value })}
-              />
-            </Field>
-            <Field label="Contraseña" hint={ayudaPassword} error={errores.password}>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                placeholder={guardada.tiene_password ? 'Sin cambios' : ''}
-                disabled={guardando}
-                onChange={(evento) => onPassword(evento.target.value)}
-              />
-            </Field>
-          </div>
-        </CorreoServidorSeccion>
+        <CorreoAutenticacion
+          preset={preset}
+          guardada={guardada}
+          borrador={borrador}
+          password={password}
+          errores={errores}
+          guardando={guardando}
+          onChange={onChange}
+          onPassword={onPassword}
+        />
 
         <CorreoServidorSeccion
           titulo="Identidad del remitente"
