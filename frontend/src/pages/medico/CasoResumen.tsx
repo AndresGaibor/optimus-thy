@@ -1,6 +1,4 @@
-import { Button } from '../../design-system';
 import type { CasoDetalle } from '../../api/casos';
-import type { EstadoConsentimiento } from './casoUtils';
 
 interface CasoResumenProps {
   caso: CasoDetalle | null;
@@ -9,16 +7,7 @@ interface CasoResumenProps {
   cantidadResultados: number;
   cargandoResultados: boolean;
   errorResultados: string | null;
-  consentimiento: EstadoConsentimiento;
-  onConsultarConsentimientos: () => void;
 }
-
-const ETIQUETA_CONSENTIMIENTO: Record<EstadoConsentimiento, string> = {
-  vigente: 'Vigente',
-  no_vigente: 'No vigente',
-  sin_verificar: 'Sin verificar',
-  cargando: 'Sin verificar',
-};
 
 function cantidad(
   valor: number | undefined,
@@ -30,7 +19,7 @@ function cantidad(
   return { texto: String(valor), disponible: true };
 }
 
-/** Banda única con los conteos reales del caso y el estado del requisito de análisis. */
+/** Conteos reales del caso, en una banda compacta. */
 export function CasoResumen({
   caso,
   cargandoCaso,
@@ -38,8 +27,6 @@ export function CasoResumen({
   cantidadResultados,
   cargandoResultados,
   errorResultados,
-  consentimiento,
-  onConsultarConsentimientos,
 }: CasoResumenProps) {
   const imagenes = cantidad(caso?.imagenes, cargandoCaso, errorCaso);
   const documentos = cantidad(caso?.documentos, cargandoCaso, errorCaso);
@@ -48,36 +35,20 @@ export function CasoResumen({
   return (
     <section
       aria-label="Resumen del caso"
-      className="rounded-card border border-border bg-surface p-4 sm:p-5"
+      className="rounded-card border border-border bg-surface px-4 py-3"
     >
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-border">
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
         <div className="flex flex-col gap-1 sm:px-4 sm:first:pl-0">
           <dt className="text-small text-muted-foreground">Ecografías</dt>
-          <dd className="text-3xl font-semibold text-foreground">{imagenes.texto}</dd>
+          <dd className="text-2xl font-semibold text-foreground">{imagenes.texto}</dd>
         </div>
         <div className="flex flex-col gap-1 sm:px-4">
           <dt className="text-small text-muted-foreground">Documentos</dt>
-          <dd className="text-3xl font-semibold text-foreground">{documentos.texto}</dd>
-        </div>
-        <div className="flex flex-col gap-1 sm:px-4">
-          <dt className="text-small text-muted-foreground">Inferencias cargadas</dt>
-          <dd className="text-3xl font-semibold text-foreground">{inferencias.texto}</dd>
+          <dd className="text-2xl font-semibold text-foreground">{documentos.texto}</dd>
         </div>
         <div className="flex flex-col gap-1 sm:px-4 sm:last:pr-0">
-          <dt className="text-small text-muted-foreground">Consentimiento de atención</dt>
-          <dd className="text-sm font-medium text-foreground">
-            {ETIQUETA_CONSENTIMIENTO[consentimiento]}
-          </dd>
-          <dd>
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto p-0"
-              onClick={onConsultarConsentimientos}
-            >
-              Consultar
-            </Button>
-          </dd>
+          <dt className="text-small text-muted-foreground">Análisis realizados</dt>
+          <dd className="text-2xl font-semibold text-foreground">{inferencias.texto}</dd>
         </div>
       </dl>
     </section>

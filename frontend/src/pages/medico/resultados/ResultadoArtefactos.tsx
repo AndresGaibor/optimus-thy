@@ -8,9 +8,9 @@ type TipoArtefacto = 'original' | 'superposicion' | 'mascara' | 'mgac';
 
 const ETIQUETAS: Record<TipoArtefacto, string> = {
   original: 'Original',
-  superposicion: 'Superposición',
+  superposicion: 'Nódulo marcado',
   mascara: 'Máscara',
-  mgac: 'MGAC',
+  mgac: 'Contorno',
 };
 
 interface ResultadoArtefactosProps {
@@ -48,7 +48,9 @@ export function ResultadoArtefactos({
   onRefrescar,
   onRefrescarImagenes,
 }: ResultadoArtefactosProps) {
-  const [tipo, setTipo] = useState<TipoArtefacto>('original');
+  const [tipo, setTipo] = useState<TipoArtefacto>(() =>
+    urlDe('superposicion', imagen, nodulo) ? 'superposicion' : 'original',
+  );
   const [estado, setEstado] = useState<'cargando' | 'disponible' | 'no_disponible'>(
     imagen?.url ? 'cargando' : 'no_disponible',
   );
@@ -150,9 +152,7 @@ export function ResultadoArtefactos({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
         <p className="text-small text-muted-foreground">
-          {error
-            ? 'El recurso no está disponible en este momento.'
-            : 'Vista de recursos de la inferencia.'}
+          {error ? 'El recurso no está disponible en este momento.' : ''}
         </p>
         <Button
           variant="outline"

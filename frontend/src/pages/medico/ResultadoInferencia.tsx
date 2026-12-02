@@ -37,8 +37,7 @@ export function ResultadoInferencia({
     <div className="flex flex-col gap-4">
       {imagen ? (
         <p className="text-small text-muted-foreground">
-          Ecografía {imagen.id.slice(0, 8)} · {imagen.formato.toUpperCase()} · {imagen.ancho} ×{' '}
-          {imagen.alto} px
+          Ecografía {imagen.id.slice(0, 8)} · {imagen.formato.toUpperCase()}
         </p>
       ) : null}
       <div className="resultado-revision">

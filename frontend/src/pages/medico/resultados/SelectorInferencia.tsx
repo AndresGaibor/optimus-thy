@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
 import { Button, Label, Select } from '../../../design-system';
 import type { Inferencia } from '../../../api/resultados';
-import { idCorto, partesFechaHora } from '../resultadosFormato';
+import { clasificarResultado, partesFechaHora } from '../resultadosFormato';
 
 interface SelectorInferenciaProps {
   inferencias: Inferencia[];
@@ -21,27 +21,33 @@ export function SelectorInferencia({
 }: SelectorInferenciaProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex w-full flex-col gap-1 resultado-selector">
-        <Label htmlFor="selector-inferencia">Inferencia</Label>
-        <Select
-          id="selector-inferencia"
-          value={seleccionadaId ?? ''}
-          onChange={(evento) => onSeleccionar(evento.currentTarget.value)}
-        >
-          <option value="" disabled>
-            Selecciona una inferencia
-          </option>
-          {inferencias.map((inferencia) => {
-            const fecha = partesFechaHora(inferencia.creado_en);
-            const etiqueta = `${fecha.completa} · ${inferencia.modelo.nombre} ${inferencia.modelo.version} · ${idCorto(inferencia.id)}`;
-            return (
-              <option key={inferencia.id} value={inferencia.id}>
-                {etiqueta}
-              </option>
-            );
-          })}
-        </Select>
-      </div>
+      {inferencias.length > 1 ? (
+        <div className="flex w-full flex-col gap-1 resultado-selector">
+          <Label htmlFor="selector-inferencia">Análisis</Label>
+          <Select
+            id="selector-inferencia"
+            value={seleccionadaId ?? ''}
+            onChange={(evento) => onSeleccionar(evento.currentTarget.value)}
+          >
+            <option value="" disabled>
+              Elige un análisis
+            </option>
+            {inferencias.map((inferencia) => {
+              const fecha = partesFechaHora(inferencia.creado_en);
+              const etiqueta = `${fecha.completa} · ${clasificarResultado(inferencia.resultado).texto} · ecografía ${inferencia.imagen_id.slice(0, 8)}`;
+              return (
+                <option key={inferencia.id} value={inferencia.id}>
+                  {etiqueta}
+                </option>
+              );
+            })}
+          </Select>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Análisis del {partesFechaHora(inferencias[0]?.creado_en ?? '').completa}
+        </p>
+      )}
       <Button
         variant="outline"
         onClick={onDescargar}

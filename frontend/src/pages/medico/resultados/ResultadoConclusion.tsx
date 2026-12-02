@@ -68,7 +68,7 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
             Conclusión médica
           </h3>
           <p className="text-small text-muted-foreground">
-            Decisión del profesional, separada de la predicción del modelo.
+            Tu decisión, independiente de la predicción del modelo.
           </p>
         </div>
         {decision ? (
@@ -107,7 +107,6 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
             <span className="text-small text-muted-foreground">
               {partesFechaHora(decision.creado_en).completa}
             </span>
-            <span className="text-small text-muted-foreground">Autor: {decision.autor.id}</span>
           </div>
           <p className="whitespace-pre-wrap text-sm text-foreground">{decision.observaciones}</p>
         </div>

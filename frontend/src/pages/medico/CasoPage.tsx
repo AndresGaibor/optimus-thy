@@ -74,8 +74,6 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
         cantidadResultados={caso.resultados.length}
         cargandoResultados={caso.cargandoResultados}
         errorResultados={caso.errorResultados}
-        consentimiento={caso.consentimientoEstado}
-        onConsultarConsentimientos={() => cambiarTab('consentimientos')}
       />
 
       <CasoAvisos

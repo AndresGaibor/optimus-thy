@@ -4,7 +4,6 @@ import { AlertTriangle, CheckCircle2, Clock3, LoaderCircle } from 'lucide-react'
 import { Button } from '../../../design-system';
 import type { EstadoSeguimiento } from '../seguimientoTipos';
 import type { ImagenCaso } from '../../../api/imagenes';
-import { formatearDimensiones } from '../visor/formato';
 
 const ESTADOS: Record<
   Exclude<EstadoSeguimiento, null>,
@@ -85,7 +84,7 @@ export function InferenciaEstadoTrabajo({
           <dt className="text-muted-foreground">Imagen</dt>
           <dd className="font-medium text-foreground">
             {imagen
-              ? `Imagen ${imagen.id.slice(0, 8)} · ${imagen.formato.toUpperCase()} · ${formatearDimensiones(imagen.ancho, imagen.alto)}`
+              ? `Imagen ${imagen.id.slice(0, 8)} · ${imagen.formato.toUpperCase()}`
               : 'Imagen asociada'}
           </dd>
         </div>

@@ -33,7 +33,7 @@ export function ResultadoNodulo({
     <aside className="resultado-inspector" aria-labelledby="resultado-clinico">
       <div className="flex flex-col gap-2">
         <h3 id="resultado-clinico" className="text-lg font-semibold text-foreground">
-          Resultado de la inferencia
+          Resultado
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={resultadoGlobal.tono}>{resultadoGlobal.texto}</Badge>

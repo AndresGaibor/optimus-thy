@@ -72,6 +72,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
+    await user.click(screen.getByRole('button', { name: 'Original' }));
     fireEvent.error(screen.getByRole('img', { name: 'Recurso original de la inferencia' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
@@ -121,6 +122,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
+    await user.click(screen.getByRole('button', { name: 'Original' }));
     fireEvent.error(screen.getByRole('img', { name: 'Recurso original de la inferencia' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
