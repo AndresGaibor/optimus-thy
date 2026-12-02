@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Badge, Button, Callout, Spinner, SupportNotice } from '../../../design-system';
+import { Badge, Button, Callout, Spinner } from '../../../design-system';
 import type { Inferencia } from '../../../api/resultados';
 import { clasificarResultado, formatearProbabilidad, partesFechaHora } from '../resultadosFormato';
 
@@ -85,7 +85,9 @@ export function ResumenResultado({
               ))}
             </ul>
           ) : null}
-          <SupportNotice context="inferencia" compact />
+          <p className="text-caption text-muted-foreground">
+            Apoyo a la revisión profesional; no constituye un diagnóstico.
+          </p>
           <Button asChild className="self-start">
             <Link to={`/medico/casos/${casoId}?tab=resultados&inferencia=${inferencia.id}`}>
               Ver resultado completo y conclusión

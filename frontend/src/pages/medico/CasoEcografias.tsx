@@ -1,5 +1,5 @@
 import { Upload } from 'lucide-react';
-import { Button, Callout, EmptyState, Spinner, SupportNotice } from '../../design-system';
+import { Button, Callout, EmptyState, Spinner } from '../../design-system';
 import type { ImagenCaso } from '../../api/imagenes';
 import { GaleriaImagenes } from './GaleriaImagenes';
 
@@ -44,7 +44,6 @@ export function CasoEcografias({
           </Button>
         ) : null}
       </div>
-      <SupportNotice context="inferencia" compact />
       {error && !hayImagenes ? (
         <Callout tone="danger" role="alert">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

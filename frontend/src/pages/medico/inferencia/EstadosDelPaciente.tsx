@@ -1,13 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Button,
-  Callout,
-  EmptyState,
-  PageHeader,
-  Spinner,
-  SupportNotice,
-} from '../../../design-system';
+import { Button, Callout, EmptyState, PageHeader, Spinner } from '../../../design-system';
 import type { PacienteDetalle } from '../../../api/pacientes';
 import { crearCaso } from '../../../api/casos';
 
@@ -86,7 +79,6 @@ export function PacienteSinCasos({
           </Button>
         }
       />
-      <SupportNotice context="inferencia" compact />
       {error ? (
         <Callout tone="danger" title="No se pudo crear el caso" role="alert">
           {error}

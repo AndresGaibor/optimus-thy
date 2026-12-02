@@ -153,7 +153,9 @@ export const ConResultados: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Inferencia de IA' });
     await canvas.findByText('1 inferencia cargada.');
-    await expect(canvas.getByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
+    ).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
   },
 };

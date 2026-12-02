@@ -150,7 +150,9 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Caso CASO-0001');
-    await expect(canvas.getByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
+    ).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await expect(canvas.getAllByText('Benigno').length).toBeGreaterThan(0);
   },

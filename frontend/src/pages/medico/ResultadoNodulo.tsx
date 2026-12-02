@@ -96,6 +96,9 @@ export function ResultadoNodulo({
         </div>
       )}
 
+      <p className="text-caption text-muted-foreground">
+        Apoyo a la revisión profesional; no constituye un diagnóstico.
+      </p>
       <DetalleTecnico inferencia={inferencia} nodulo={nodulo} />
     </aside>
   );

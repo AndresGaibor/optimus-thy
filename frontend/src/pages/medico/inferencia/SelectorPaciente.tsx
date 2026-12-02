@@ -8,7 +8,6 @@ import {
   Pagination,
   SearchInput,
   Spinner,
-  SupportNotice,
   Table,
   TableBody,
   TableCell,
@@ -38,7 +37,6 @@ export function SelectorPaciente() {
           </Button>
         }
       />
-      <SupportNotice context="inferencia" compact />
       <DataPanel
         className="max-w-3xl"
         filters={

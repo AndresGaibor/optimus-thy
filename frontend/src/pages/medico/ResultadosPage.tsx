@@ -7,7 +7,6 @@ import {
   PageHeader,
   Pagination,
   Spinner,
-  SupportNotice,
 } from '../../design-system';
 import { descargarReporte, type ResultadoGuardado } from '../../api/resultados';
 import { ConclusionMedica } from './ConclusionMedica';
@@ -80,7 +79,6 @@ export function ResultadosPage() {
         description="Consulta las inferencias registradas y accede a sus resultados y conclusiones médicas."
       />
       <h2 className="sr-only">Listado de resultados</h2>
-      <SupportNotice context="inferencia" compact />
 
       {avisoConclusion ? (
         <Callout tone="success" title="Conclusión registrada" role="status">

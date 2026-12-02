@@ -160,7 +160,9 @@ describe('espacio de inferencia del paciente', () => {
     const user = await seleccionarPrimera();
 
     expect(screen.getByText('Analizar ecografía')).toBeInTheDocument();
-    expect(await screen.findByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Nódulo 1 · Benigno/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Ver resultado completo y conclusión' }),

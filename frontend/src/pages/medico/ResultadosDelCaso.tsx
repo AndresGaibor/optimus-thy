@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Callout, EmptyState, SupportNotice } from '../../design-system';
+import { Callout, EmptyState } from '../../design-system';
 import type { ImagenCaso } from '../../api/imagenes';
 import { descargarReporte, type Inferencia } from '../../api/resultados';
 import { ResultadoInferencia } from './ResultadoInferencia';
@@ -72,7 +72,6 @@ export function ResultadosDelCaso({
           Resultados del caso
         </h2>
       </div>
-      <SupportNotice context="inferencia" compact />
 
       {resultados.length === 0 ? (
         <EmptyState

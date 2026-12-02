@@ -218,11 +218,9 @@ async function flujoMedico(browser: Browser): Promise<void> {
       .getByText(/Confianza\s72/)
       .first()
       .waitFor({ timeout: 15_000 });
-    await page.getByText('Resultado de IA: apoyo, no diagnóstico', { exact: true }).waitFor();
     await page
-      .getByText('La inferencia orienta la revisión profesional y no constituye un diagnóstico.', {
-        exact: true,
-      })
+      .getByText('Apoyo a la revisión profesional; no constituye un diagnóstico.')
+      .first()
       .waitFor();
     if (api.inesperadas.length)
       throw new Error(`Solicitudes API sin fixture: ${api.inesperadas.join(', ')}`);
