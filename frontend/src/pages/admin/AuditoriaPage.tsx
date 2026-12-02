@@ -15,7 +15,7 @@ import {
 import { listarUsuarios, type Usuario } from '../../api/usuarios';
 import { AuditoriaFiltros, FILTROS_VACIOS, type FiltrosAuditoria } from './AuditoriaFiltros';
 import { AuditoriaTabla, FORMATO_FECHA } from './AuditoriaTabla';
-import { etiquetaEvento, nombreCampo } from './etiquetas-evento';
+import { etiquetaEvento, etiquetaRecurso, nombreCampo } from './etiquetas-evento';
 
 const LIMITE_POR_PAGINA = 50;
 
@@ -198,7 +198,10 @@ function DetalleEvento({ evento, correos }: DetalleEventoProps) {
     ['Usuario', usuario],
     ['Código', etiqueta.codigo],
     ['Módulo', etiqueta.modulo ?? '—'],
-    ['Recurso', `${evento.entidad}${evento.entidad_id ? ` · ${evento.entidad_id}` : ''}`],
+    [
+      'Recurso',
+      `${etiquetaRecurso(evento.entidad)}${evento.entidad_id ? ` · ${evento.entidad_id}` : ''}`,
+    ],
     ['Origen registrado', evento.direccion_ip ?? '—'],
     ...Object.entries(evento.detalles ?? {}).map(
       ([clave, valor]) => [nombreCampo(clave), String(valor)] as [string, string],

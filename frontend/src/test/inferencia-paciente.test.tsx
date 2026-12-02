@@ -155,7 +155,7 @@ describe('espacio de inferencia del paciente', () => {
     return user;
   }
 
-  it('exige una selección explícita antes de habilitar el análisis', async () => {
+  it('habilita el análisis al elegir la ecografía', async () => {
     montarApp();
     const user = await seleccionarPrimera();
 
@@ -174,7 +174,17 @@ describe('espacio de inferencia del paciente', () => {
     expect(user).toBeDefined();
   });
 
+  it('selecciona sola la única ecografía del caso', async () => {
+    montarApp();
+    await screen.findByRole('heading', { name: 'Inferencia de IA' });
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeEnabled(),
+    );
+  });
+
   it('mantiene el botón deshabilitado sin una miniatura elegida', async () => {
+    imagenes = [IMAGEN, { ...IMAGEN, id: 'imagen-2' }];
     montarApp();
     await screen.findByRole('heading', { name: 'Inferencia de IA' });
     await screen.findByRole('button', { name: 'Seleccionar ecografía 1' });

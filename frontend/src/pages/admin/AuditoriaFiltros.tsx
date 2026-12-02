@@ -2,7 +2,7 @@ import { Input } from '../../design-system/components/atoms/Input';
 import { Label } from '../../design-system/components/atoms/Label';
 import { Select } from '../../design-system/components/atoms/Select';
 import { FilterBar } from '../../design-system/components/molecules/FilterBar';
-import { OPCIONES_EVENTO } from './etiquetas-evento';
+import { OPCIONES_EVENTO, etiquetaRecurso } from './etiquetas-evento';
 import { RECURSOS_AUDITORIA } from '../../api/auditoria';
 
 export interface FiltrosAuditoria {
@@ -84,7 +84,7 @@ export function AuditoriaFiltros({
             <option value="">Todos los recursos</option>
             {RECURSOS_AUDITORIA.map((valor) => (
               <option key={valor} value={valor}>
-                {valor}
+                {etiquetaRecurso(valor)}
               </option>
             ))}
           </Select>

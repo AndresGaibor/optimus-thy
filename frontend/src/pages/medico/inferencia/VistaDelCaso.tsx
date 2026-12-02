@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Callout } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
 import { DialogoSubida } from './DialogoSubida';
@@ -27,6 +27,11 @@ export function VistaDelCaso({
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
   const bloqueado =
     seguimientoActivo(clinico.estadoTrabajo) || clinico.preparando || clinico.subida.guardando;
+  // Con una sola ecografía no hay nada que elegir: queda lista para analizar.
+  const unicaId = clinico.imagenes.length === 1 ? clinico.imagenes[0]!.id : null;
+  useEffect(() => {
+    if (unicaId !== null) setSeleccionadaId((actual) => actual ?? unicaId);
+  }, [unicaId]);
   const seleccionada = clinico.imagenes.find((imagen) => imagen.id === seleccionadaId) ?? null;
   const trabajoImagen =
     clinico.imagenes.find((imagen) => imagen.id === clinico.trabajoImagenId) ?? null;

@@ -166,7 +166,7 @@ export function InferenciaSeleccionImagen({
               <p className="text-small text-muted-foreground">
                 {seleccionBloqueada
                   ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
-                  : 'La selección no inicia el análisis.'}
+                  : ''}
               </p>
               <Button
                 variant="outline"

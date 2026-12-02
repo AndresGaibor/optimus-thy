@@ -8,7 +8,7 @@ import {
   TableRow,
 } from '../../design-system/components/atoms/Table';
 import type { EventoAuditoria } from '../../api/auditoria';
-import { etiquetaEvento } from './etiquetas-evento';
+import { etiquetaEvento, etiquetaRecurso } from './etiquetas-evento';
 
 export const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
   day: '2-digit',
@@ -61,7 +61,7 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
                 {etiqueta.titulo}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {evento.entidad}
+                {etiquetaRecurso(evento.entidad)}
                 {evento.entidad_id ? ` · ${evento.entidad_id.slice(0, 8)}` : ''}
               </TableCell>
               <TableCell className="whitespace-nowrap tabular-nums">

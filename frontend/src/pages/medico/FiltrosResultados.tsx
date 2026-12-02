@@ -62,7 +62,7 @@ export function FiltrosResultados({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="filtro-clase">Clase</Label>
+          <Label htmlFor="filtro-clase">Resultado</Label>
           <Select
             id="filtro-clase"
             value={clase}

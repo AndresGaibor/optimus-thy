@@ -85,3 +85,26 @@ const CAMPOS: Record<string, string> = {
 export function nombreCampo(clave: string): string {
   return CAMPOS[clave] ?? clave;
 }
+
+const RECURSOS: Record<string, string> = {
+  PATIENT: 'Paciente',
+  CASE: 'Caso',
+  RECORD: 'Ficha clínica',
+  DOCUMENT: 'Documento',
+  IMAGE: 'Ecografía',
+  INFERENCE: 'Inferencia',
+  CONSENT: 'Consentimiento',
+  USER: 'Usuario',
+  ROLE: 'Rol',
+  SYSTEM: 'Sistema',
+  DATASET: 'Dataset',
+  REPORT: 'Reporte',
+  AUDIT: 'Bitácora',
+  AUTH: 'Sesión',
+  RIGHTS_REQUEST: 'Solicitud de derechos',
+};
+
+/** Nombre legible del tipo de recurso; uno desconocido se muestra tal cual. */
+export function etiquetaRecurso(entidad: string): string {
+  return RECURSOS[entidad] ?? entidad;
+}
