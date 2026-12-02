@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import type { Inferencia } from '../../api/resultados';
 import { ResultadoNodulo } from './ResultadoNodulo';
 
@@ -56,6 +56,7 @@ export const Maligno: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText('Maligno').length).toBeGreaterThan(0);
     await expect(canvas.getByText(/92/)).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Detalles técnicos' }));
     await expect(canvas.getByRole('link', { name: /Descargar XML/ })).toBeInTheDocument();
   },
 };

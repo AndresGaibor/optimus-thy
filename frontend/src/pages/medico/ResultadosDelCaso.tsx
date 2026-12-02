@@ -71,9 +71,6 @@ export function ResultadosDelCaso({
         <h2 id="resultados-del-caso" className="text-lg font-semibold">
           Resultados del caso
         </h2>
-        <p className="text-small text-muted-foreground">
-          Cada inferencia conserva su resultado; la conclusión médica es independiente.
-        </p>
       </div>
       <SupportNotice context="inferencia" compact />
 

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Callout, SupportNotice } from '../../../design-system';
+import { Callout } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
 import { DialogoSubida } from './DialogoSubida';
 import { InferenciaContexto } from './InferenciaContexto';
 import { InferenciaPreparacion } from './InferenciaPreparacion';
 import { InferenciaSeleccionImagen } from './InferenciaSeleccionImagen';
-import { PanelResultados } from './PanelResultados';
+import { ResumenResultado } from './ResumenResultado';
 import { seguimientoActivo } from '../seguimientoTipos';
 import { useCasoClinico } from '../useCasoClinico';
 
@@ -16,7 +16,7 @@ interface VistaDelCasoProps {
   onCambiarCaso: (id: string) => void;
 }
 
-/** Espacio de inferencia del paciente: contexto, selección y preparación/estado. */
+/** Espacio de inferencia del paciente: contexto, selección, análisis y último resultado. */
 export function VistaDelCaso({
   paciente,
   casoSeleccionado,
@@ -50,7 +50,6 @@ export function VistaDelCaso({
         onCambiarCaso={cambiarCaso}
         cambiarBloqueado={bloqueado}
       />
-      <SupportNotice context="inferencia" compact />
       {clinico.aviso && clinico.aviso !== 'Inferencia completada.' ? (
         <Callout tone="success" role="status">
           {clinico.aviso}
@@ -73,11 +72,8 @@ export function VistaDelCaso({
           contexto={{ codigoCaso: casoSeleccionado.codigo, codigoPaciente: paciente.codigo }}
         />
         <InferenciaPreparacion
-          casoDisponible={clinico.caso !== null}
           casoCodigo={casoSeleccionado.codigo}
           casoId={casoSeleccionado.id}
-          cargandoCaso={clinico.cargandoCaso}
-          errorCaso={clinico.errorCaso}
           imagen={seleccionada}
           imagenes={clinico.imagenes}
           estadoTrabajo={clinico.estadoTrabajo}
@@ -94,8 +90,9 @@ export function VistaDelCaso({
           onReintentarResultados={() => void clinico.cargarResultados()}
         />
       </div>
-      <PanelResultados
+      <ResumenResultado
         resultados={clinico.resultados}
+        imagenId={seleccionadaId}
         cargando={clinico.cargandoResultados}
         error={clinico.errorResultados}
         casoId={casoSeleccionado.id}

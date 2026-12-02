@@ -214,16 +214,16 @@ async function flujoMedico(browser: Browser): Promise<void> {
     await page.getByRole('heading', { name: `Caso ${datos.caso.codigo}` }).waitFor();
     await page.getByRole('button', { name: 'Analizar', exact: true }).click();
     await page.getByRole('tab', { name: 'Resultados' }).click();
-    await page.getByText('Confianza del detector', { exact: true }).waitFor({ timeout: 15_000 });
+    await page
+      .getByText(/Confianza\s72/)
+      .first()
+      .waitFor({ timeout: 15_000 });
     await page.getByText('Resultado de IA: apoyo, no diagnóstico', { exact: true }).waitFor();
     await page
       .getByText('La inferencia orienta la revisión profesional y no constituye un diagnóstico.', {
         exact: true,
       })
       .waitFor();
-    const confianza = page.getByText('Confianza del detector', { exact: true }).locator('..');
-    if (!(await confianza.getByText(/72/).isVisible()))
-      throw new Error('No se mostró la confianza sintética del detector.');
     if (api.inesperadas.length)
       throw new Error(`Solicitudes API sin fixture: ${api.inesperadas.join(', ')}`);
   } finally {

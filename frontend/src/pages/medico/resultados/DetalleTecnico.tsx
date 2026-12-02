@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, FileDown } from 'lucide-react';
 import { useState } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 import { Button } from '../../../design-system';
@@ -46,6 +46,14 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
       {abierto ? (
         <div className="mt-3 flex flex-col gap-3">
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">Inferencia</dt>
+              <dd className="break-all">{inferencia.id}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Clase informada por el modelo</dt>
+              <dd>{texto(nodulo ? nodulo.clase : inferencia.resultado)}</dd>
+            </div>
             <div>
               <dt className="text-muted-foreground">Dimensiones</dt>
               <dd>
@@ -100,6 +108,14 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
               </>
             ) : null}
           </dl>
+          {nodulo?.artefactos.xml_url ? (
+            <Button asChild variant="outline" size="sm" className="self-start">
+              <a href={nodulo.artefactos.xml_url} target="_blank" rel="noreferrer" download>
+                <FileDown aria-hidden="true" />
+                Descargar XML del nódulo {nodulo.indice}
+              </a>
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

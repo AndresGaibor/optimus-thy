@@ -61,6 +61,23 @@ function montarApp() {
   );
 }
 
+const RESULTADO = {
+  id: 'inferencia-demo',
+  imagen_id: 'imagen-demo',
+  resultado: 'benigno',
+  confianza: 0.76,
+  creado_en: '2026-03-18T10:20:00Z',
+  nodulos: [
+    {
+      indice: 1,
+      clase: 'benigno',
+      confianza: 0.8,
+      probabilidad_benigno: 0.9,
+      probabilidad_maligno: 0.1,
+    },
+  ],
+};
+
 describe('espacio de inferencia del paciente', () => {
   let respuestaPaciente: { status: number; body: unknown };
   let imagenes: unknown[];
@@ -77,7 +94,7 @@ describe('espacio de inferencia del paciente', () => {
     vi.restoreAllMocks();
     respuestaPaciente = { status: 200, body: PACIENTE };
     imagenes = [IMAGEN];
-    resultados = [{ id: 'inferencia-demo', imagen_id: 'imagen-demo' }];
+    resultados = [RESULTADO];
     consentimientos = [CONSENTIMIENTO];
     estadoEncolado = 'pendiente';
     estadoConsulta = 'completado';
@@ -142,14 +159,16 @@ describe('espacio de inferencia del paciente', () => {
     montarApp();
     const user = await seleccionarPrimera();
 
-    expect(screen.getByText('Preparar análisis')).toBeInTheDocument();
-    expect(screen.getByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
-    expect(await screen.findByText('1 inferencia cargada.')).toBeInTheDocument();
+    expect(screen.getByText('Analizar ecografía')).toBeInTheDocument();
+    expect(await screen.findByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
+    expect(screen.getByText(/Nódulo 1 · Benigno/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Ver resultado completo y conclusión' }),
+    ).toHaveAttribute('href', '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-demo');
     const iniciar = screen.getByRole('button', { name: 'Iniciar análisis' });
     expect(iniciar).toBeEnabled();
     expect(screen.getByRole('img', { name: 'Ecografía seleccionada PNG' })).toBeInTheDocument();
 
-    expect(screen.queryByText(/Nódulo 1/)).not.toBeInTheDocument();
     expect(user).toBeDefined();
   });
 
@@ -183,7 +202,7 @@ describe('espacio de inferencia del paciente', () => {
     respuestaPaciente = { status: 200, body: PACIENTE };
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByText('Preparar análisis')).toBeInTheDocument();
+    expect(await screen.findByText('Analizar ecografía')).toBeInTheDocument();
     expect(screen.getByText('PAC-0001')).toBeInTheDocument();
   });
 
@@ -206,11 +225,9 @@ describe('espacio de inferencia del paciente', () => {
     expect(
       await screen.findByText('Inferencia completada', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver resultados' })).toHaveAttribute(
-      'href',
-      '/medico/casos/caso-demo?tab=resultados',
-    );
-    expect(await screen.findByText('1 inferencia cargada.')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Ver resultado completo y conclusión' }),
+    ).toHaveAttribute('href', '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-demo');
   }, 10000);
 
   it('bloquea el cambio de caso mientras la inferencia sigue activa', async () => {
