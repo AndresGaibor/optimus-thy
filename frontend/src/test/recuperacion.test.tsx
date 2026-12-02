@@ -45,7 +45,8 @@ describe('recuperación de contraseña', () => {
     await usuario.type(screen.getByLabelText(/correo electrónico/i), 'quien.sea@example.test');
     await usuario.click(screen.getByRole('button', { name: /enviar enlace/i }));
 
-    expect(await screen.findByText(/solicitud recibida/i)).toBeInTheDocument();
+    const titulo = await screen.findByRole('heading', { name: 'Revisa tu correo' });
+    expect(titulo).toHaveFocus();
     expect(screen.getByText(/si el correo pertenece a una cuenta activa/i)).toBeInTheDocument();
 
     const [llamada] = fetchMock.mock.calls;
@@ -62,7 +63,8 @@ describe('recuperación de contraseña', () => {
     await usuario.type(screen.getByLabelText(/repetir contraseña/i), 'corta');
     await usuario.click(screen.getByRole('button', { name: /guardar contraseña/i }));
 
-    expect(await screen.findByText(/usa al menos 12 caracteres/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/contraseña nueva/i)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText(/usa al menos 12 caracteres/i).length).toBeGreaterThan(0);
     expect(fetchMock.mock.calls).toHaveLength(0);
   });
 
@@ -77,7 +79,9 @@ describe('recuperación de contraseña', () => {
     await usuario.type(screen.getByLabelText(/repetir contraseña/i), 'nuevaClave-987');
     await usuario.click(screen.getByRole('button', { name: /guardar contraseña/i }));
 
-    expect(await screen.findByText(/enlace no válido/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /el enlace ya no es válido/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /solicitar otro enlace/i })).toBeInTheDocument();
   });
 

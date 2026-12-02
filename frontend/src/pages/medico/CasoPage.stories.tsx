@@ -1,7 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { delay, http, HttpResponse } from 'msw';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { crearHandlers } from '../../mocks/handlers';
 import { CasoPage } from './CasoPage';
 
@@ -151,8 +151,8 @@ export const ConResultados: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText('Caso CASO-0001');
     await expect(canvas.getByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await expect(canvas.getAllByText('Benigno').length).toBeGreaterThan(0);
-    await expect(canvas.getByRole('button', { name: 'Analizar' })).toBeInTheDocument();
   },
 };
 
@@ -161,6 +161,7 @@ export const Vacio: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Sin ecografías');
+    await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await canvas.findByText('Sin inferencias');
   },
 };
@@ -175,8 +176,7 @@ export const ErrorDeCarga: Story = {
 export const TrabajoEnCurso: Story = {
   parameters: { msw: { handlers: handlersCaso('trabajo', { conResultados: false }) } },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: 'Analizar' });
+    await within(canvasElement).findByText('Caso CASO-0001');
   },
 };
 
@@ -184,8 +184,9 @@ export const NormalSinNodulo: Story = {
   parameters: { msw: { handlers: handlersCaso('lista', { normal: true }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await canvas.findByText('Caso CASO-0001');
+    await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await canvas.findByText('Normal: sin nódulo detectado');
-    await expect(canvas.getByText('Normal (sin nódulo)')).toBeInTheDocument();
   },
 };
 
@@ -195,10 +196,7 @@ export const SinConsentimiento: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Sin consentimiento registrado');
-    await expect(canvas.getByRole('button', { name: 'Analizar' })).toBeDisabled();
-    await expect(
-      canvas.getByText('Falta un consentimiento vigente de atención de salud.'),
-    ).toBeInTheDocument();
+    await canvas.findByText('No vigente');
+    await expect(canvas.queryByText('Vigente')).not.toBeInTheDocument();
   },
 };

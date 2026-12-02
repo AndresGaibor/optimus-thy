@@ -1,148 +1,219 @@
-import { RotateCcw, Save, Send } from 'lucide-react';
-import {
-  Button,
-  Callout,
-  Field,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  Textarea,
-} from '../../design-system';
+import { useState } from 'react';
+import { Button, Callout, Tabs, TabsContent, TabsList, TabsTrigger } from '../../design-system';
 import type { MensajeCorreo } from './CorreoServidorForm';
-import type { ModoPlantilla } from './usePlantillaCorreo';
 import { CorreoCampoPlantilla } from './CorreoCampoPlantilla';
+import { CorreoEditorHtml } from './CorreoEditorHtml';
+import { CorreoPlantillaAcciones, type EstadoPlantilla } from './CorreoPlantillaAcciones';
 import { CorreoVistaPrevia } from './CorreoVistaPrevia';
-import { ASUNTO_CAMPO, CAMPOS, VARIABLES } from './plantilla-marcadores';
+import type {
+  BorradorPlantilla,
+  ErroresPlantilla,
+  EstadoVista,
+  ModoPlantilla,
+  VistaCorreo,
+} from './plantillaCorreo';
+import { ASUNTO_CAMPO, CAMPOS } from './plantilla-marcadores';
 
 export interface CorreoPlantillaFormProps {
-  asunto: string;
-  modo: ModoPlantilla;
-  campos: Record<string, string>;
-  html: string;
-  vista: { asunto: string; html: string } | null;
-  vistaCargando: boolean;
+  borrador: BorradorPlantilla;
+  errores: ErroresPlantilla;
+  valido: boolean;
+  sinGuardar: boolean;
+  estado: EstadoPlantilla;
+  deFabrica: boolean;
+  modoGuardado: ModoPlantilla;
   mensaje: MensajeCorreo | null;
   guardando: boolean;
+  restaurando: boolean;
   probando: boolean;
-  deFabrica: boolean;
-  sinGuardar: boolean;
-  onAsunto: (asunto: string) => void;
-  onModo: (modo: ModoPlantilla) => void;
-  onCampo: (clave: string, valor: string) => void;
-  onHtml: (html: string) => void;
+  ocupado: boolean;
+  motivoPrueba: string | null;
+  vista: VistaCorreo | null;
+  vistaEstado: EstadoVista;
+  vistaError: string | null;
+  onCambiar: (parcial: Partial<BorradorPlantilla>) => void;
+  onDescartar: () => void;
   onGuardar: () => void;
   onProbar: () => void;
   onRestaurar: () => void;
+  onReintentarVista: () => void;
 }
 
 /**
- * Editor del correo de recuperación con dos formas de trabajo.
+ * Editor del correo de recuperación con barra de acciones, edición y vista previa.
  *
  * ## Cuándo usarlo
  * En `/administrador/correo`, pestaña Plantilla, para cambiar el asunto y el cuerpo del correo.
  * ## Cuándo no usarlo
  * No sirve para cambiar el servidor SMTP ni para otras plantillas que no existan todavía.
  * ## Anatomía
- * Asunto, pestañas Diseño (campos con marcadores) y HTML, aviso de resultado, acciones y, a la
- * derecha, la maqueta de bandeja con la vista previa que compone el servidor.
+ * Barra de acciones, panel con asunto, modo Diseño/HTML y restauración secundaria, y a la derecha
+ * la vista previa compuesta por el servidor.
  * ## Accesibilidad
- * Etiquetas visibles y ayudas asociadas a cada campo; el aviso del resultado se anuncia con
- * `role="status"`; la vista previa es un `iframe` aislado con título.
+ * Etiquetas visibles y errores asociados a cada campo; el resultado se anuncia con `role="status"`
+ * y el selector de ancho con `aria-pressed`.
  * ## Responsive
- * Una columna en móvil; editor y vista previa lado a lado desde `lg` (1024 px).
+ * Una columna por debajo de `xl`; desde ahí, editor y vista previa lado a lado sin desbordar.
  */
 export function CorreoPlantillaForm({
-  asunto,
-  modo,
-  campos,
-  html,
-  vista,
-  vistaCargando,
+  borrador,
+  errores,
+  valido,
+  sinGuardar,
+  estado,
+  deFabrica,
+  modoGuardado,
   mensaje,
   guardando,
+  restaurando,
   probando,
-  deFabrica,
-  sinGuardar,
-  onAsunto,
-  onModo,
-  onCampo,
-  onHtml,
+  ocupado,
+  motivoPrueba,
+  vista,
+  vistaEstado,
+  vistaError,
+  onCambiar,
+  onDescartar,
   onGuardar,
   onProbar,
   onRestaurar,
+  onReintentarVista,
 }: CorreoPlantillaFormProps) {
+  const [tocados, setTocados] = useState<Record<string, boolean>>({});
+  const [intentado, setIntentado] = useState(false);
+  const bloqueado = guardando || restaurando;
+  const visible = (clave: string) => intentado || Boolean(tocados[clave]);
+  const tocar = (clave: string) => setTocados((actual) => ({ ...actual, [clave]: true }));
+
+  const guardar = () => {
+    setIntentado(true);
+    if (valido) onGuardar();
+  };
+
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <div className="grid gap-4">
-        <CorreoCampoPlantilla campo={ASUNTO_CAMPO} valor={asunto} onCambio={onAsunto} />
+    <div className="grid gap-4">
+      <CorreoPlantillaAcciones
+        estado={estado}
+        guardando={guardando}
+        restaurando={restaurando}
+        probando={probando}
+        ocupado={ocupado}
+        motivoPrueba={motivoPrueba}
+        onDescartar={onDescartar}
+        onGuardar={guardar}
+        onProbar={onProbar}
+      />
 
-        <Tabs value={modo} onValueChange={(valor) => onModo(valor as ModoPlantilla)}>
-          <TabsList>
-            <TabsTrigger value="visual">Diseño</TabsTrigger>
-            <TabsTrigger value="html">HTML</TabsTrigger>
-          </TabsList>
+      <div className="grid min-w-0 gap-5 xl:grid-cols-11 xl:items-start">
+        <section className="min-w-0 rounded-card border border-border bg-surface p-4 lg:p-5 xl:col-span-5">
+          <h2 className="text-base font-semibold text-foreground">Contenido del correo</h2>
 
-          <TabsContent value="visual" className="grid gap-4 pt-4">
-            {CAMPOS.map((campo) => (
-              <CorreoCampoPlantilla
-                key={campo.clave}
-                campo={campo}
-                valor={campos[campo.clave] ?? ''}
-                onCambio={(valor) => onCampo(campo.clave, valor)}
+          <div className="mt-4">
+            <CorreoCampoPlantilla
+              campo={ASUNTO_CAMPO}
+              valor={borrador.asunto}
+              error={errores.asunto}
+              mostrarError={visible('asunto')}
+              deshabilitado={bloqueado}
+              onCambio={(asunto) => onCambiar({ asunto })}
+              onTocar={() => tocar('asunto')}
+            />
+          </div>
+
+          <div className="my-4 border-t border-border" />
+
+          <Tabs
+            value={borrador.modo}
+            onValueChange={(valor) => onCambiar({ modo: valor as ModoPlantilla })}
+          >
+            <TabsList className="h-9 w-auto items-center gap-1 rounded-control border border-border bg-surface-subtle p-1">
+              <TabsTrigger
+                value="visual"
+                className="h-7 rounded-control border-b-0 px-3 text-small data-[state=active]:bg-surface data-[state=active]:text-foreground"
+                disabled={bloqueado}
+              >
+                Diseño
+              </TabsTrigger>
+              <TabsTrigger
+                value="html"
+                className="h-7 rounded-control border-b-0 px-3 text-small data-[state=active]:bg-surface data-[state=active]:text-foreground"
+                disabled={bloqueado}
+              >
+                HTML
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="visual" className="grid gap-4 pt-4">
+              <h3 className="text-small font-semibold text-foreground">Cuerpo del mensaje</h3>
+              {CAMPOS.map((campo) => (
+                <CorreoCampoPlantilla
+                  key={campo.clave}
+                  campo={campo}
+                  valor={borrador.campos[campo.clave] ?? ''}
+                  error={errores[campo.clave]}
+                  mostrarError={visible(campo.clave)}
+                  deshabilitado={bloqueado}
+                  onCambio={(valor) =>
+                    onCambiar({ campos: { ...borrador.campos, [campo.clave]: valor } })
+                  }
+                  onTocar={() => tocar(campo.clave)}
+                />
+              ))}
+            </TabsContent>
+
+            <TabsContent value="html" className="pt-4">
+              <CorreoEditorHtml
+                valor={borrador.html}
+                error={errores.html}
+                mostrarError={visible('html')}
+                deshabilitado={bloqueado}
+                onCambio={(html) => onCambiar({ html })}
+                onTocar={() => tocar('html')}
               />
-            ))}
-          </TabsContent>
+            </TabsContent>
+          </Tabs>
 
-          <TabsContent value="html" className="grid gap-4 pt-4">
-            <Callout tone="info" title="HTML completo">
-              <span className="font-mono text-xs">
-                {VARIABLES.map((fila) => `{{${fila.clave}}}`).join(' · ')}
-              </span>
-            </Callout>
-            <Field
-              label="Contenido HTML"
-              hint="Se envía tal cual. La vista previa usa el mismo renderizado que el envío."
+          <p className="mt-4 text-small text-muted-foreground">
+            Cambiar de modo no convierte el contenido: Diseño y HTML son borradores distintos.
+          </p>
+          {sinGuardar && borrador.modo !== modoGuardado ? (
+            <p className="mt-1 text-small text-warning" role="status">
+              Se guardará solo el modo {borrador.modo === 'html' ? 'HTML' : 'Diseño'}.
+            </p>
+          ) : null}
+          <div className="mt-4 border-t border-border pt-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onRestaurar}
+              disabled={deFabrica || bloqueado || ocupado}
             >
-              <Textarea
-                rows={16}
-                value={html}
-                onChange={(evento) => onHtml(evento.target.value)}
-                className="font-mono text-xs"
-              />
-            </Field>
-          </TabsContent>
-        </Tabs>
+              Restaurar plantilla de fábrica
+            </Button>
+            {deFabrica ? (
+              <p className="text-small text-muted-foreground">Usando la plantilla de fábrica.</p>
+            ) : null}
+          </div>
+        </section>
 
-        {mensaje ? (
-          <Callout tone={mensaje.tipo === 'ok' ? 'success' : 'danger'} role="status">
-            {mensaje.texto}
-          </Callout>
-        ) : null}
-
-        <div className="flex flex-wrap items-center gap-2">
-          {sinGuardar ? (
-            <span className="text-sm text-muted-foreground">Cambios sin guardar</span>
-          ) : null}
-          <Button onClick={onGuardar} disabled={guardando || !sinGuardar}>
-            <Save aria-hidden="true" className="size-4" />
-            Guardar plantilla
-          </Button>
-          <Button variant="outline" onClick={onProbar} disabled={probando}>
-            <Send aria-hidden="true" className="size-4" />
-            Enviar prueba con esta plantilla
-          </Button>
-          <Button variant="outline" onClick={onRestaurar} disabled={guardando || deFabrica}>
-            <RotateCcw aria-hidden="true" className="size-4" />
-            Restaurar la de fábrica
-          </Button>
-          {deFabrica ? (
-            <span className="text-sm text-muted-foreground">Usando la plantilla de fábrica.</span>
-          ) : null}
+        <div className="min-w-0 xl:col-span-6">
+          <CorreoVistaPrevia
+            vista={vista}
+            estado={vistaEstado}
+            error={vistaError}
+            onReintentar={onReintentarVista}
+          />
         </div>
       </div>
 
-      <CorreoVistaPrevia asunto={asunto} vista={vista} cargando={vistaCargando} />
+      {mensaje ? (
+        <Callout
+          tone={mensaje.tipo === 'ok' ? 'success' : 'danger'}
+          role={mensaje.tipo === 'ok' ? 'status' : 'alert'}
+        >
+          {mensaje.texto}
+        </Callout>
+      ) : null}
     </div>
   );
 }

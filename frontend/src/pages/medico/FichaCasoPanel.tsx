@@ -1,210 +1,146 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  Button,
-  Callout,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Dialog,
-  DialogClose,
-  EmptyState,
-  Spinner,
-} from '../../design-system';
-import {
-  cerrarFicha,
-  obtenerEstadoFicha,
-  obtenerHistorialFicha,
-  reabrirFicha,
-  type EstadoFicha,
-  type VersionFicha,
-} from '../../api/fichas';
+import { useState } from 'react';
+import { Button, Callout, Dialog, DialogClose, Spinner } from '../../design-system';
+import type { VersionFicha } from '../../api/fichas';
+import { DetalleVersionFicha } from './DetalleVersionFicha';
+import { HistorialFichaTabla } from './HistorialFichaTabla';
+import { finDeFicha } from './fichaEstado';
+import { useEstadoFicha, type AccionFicha } from './useEstadoFicha';
 
-type Accion = 'cerrar' | 'reabrir';
-
-const TITULO_DIALOGO: Record<Accion, string> = {
+const TITULO: Record<AccionFicha, string> = {
   cerrar: 'Cerrar ficha clínica',
   reabrir: 'Reabrir ficha clínica',
 };
-
-const TEXTO_CONFIRMACION: Record<Accion, string> = {
+const CONFIRMAR: Record<AccionFicha, string> = {
+  cerrar: 'Confirmar cierre',
+  reabrir: 'Confirmar reapertura',
+};
+const CONSECUENCIA: Record<AccionFicha, string> = {
   cerrar:
     'Mientras la ficha esté cerrada no se podrán registrar cambios. Podrás reabrirla si hace falta corregir algo.',
   reabrir: 'Al reabrirla vuelven a permitirse cambios y queda constancia de quién lo hizo.',
 };
 
-const ETIQUETA_CONFIRMAR: Record<Accion, string> = {
-  cerrar: 'Confirmar cierre',
-  reabrir: 'Confirmar reapertura',
-};
+/** Estado, cierre, reapertura e historial de la ficha clínica del caso. */
+export function FichaCasoPanel({ casoId, codigoCaso }: { casoId: string; codigoCaso: string }) {
+  const ficha = useEstadoFicha(casoId);
+  const [accion, setAccion] = useState<AccionFicha | null>(null);
+  const [version, setVersion] = useState<VersionFicha | null>(null);
 
-/**
- * Historial de versiones y estado de cierre de la ficha clínica de un caso.
- *
- * ## Cuándo usarlo
- * En la página e historia clínica de un caso, para consultar quién cambió qué y
- * para cerrar o reabrir la ficha. Requiere el identificador del caso ya cargado.
- *
- * ## Cuándo no usarlo
- * Fuera de la ficha de un caso, ni como historial de auditoría general: la
- * bitácora del sistema cubre ese alcance.
- *
- * ## Anatomía
- * Cabecera con el título y el botón de cerrar o reabrir; cuerpo con el aviso de
- * ficha cerrada, la lista de versiones (autor, fecha y valores antes → después)
- * y un diálogo de confirmación antes de cada acción.
- *
- * ## Accesibilidad
- * Cada acción pasa por un diálogo con título y descripción propios; el estado de
- * carga se anuncia con `role="status"` y el cierre se comunica con un `Callout`,
- * no solo con color. Los botones se deshabilitan mientras la petición está en curso.
- *
- * ## Responsive
- * La cabecera envuelve el botón debajo del título en pantallas estrechas; la lista
- * de versiones es una columna que se apila sin desplazamiento horizontal.
- */
-export function FichaCasoPanel({ casoId }: { casoId: string }) {
-  const [estado, setEstado] = useState<EstadoFicha | null>(null);
-  const [versiones, setVersiones] = useState<VersionFicha[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [accion, setAccion] = useState<Accion | null>(null);
-  const [procesando, setProcesando] = useState(false);
-
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    try {
-      const [ficha, historial] = await Promise.all([
-        obtenerEstadoFicha(casoId),
-        obtenerHistorialFicha(casoId),
-      ]);
-      setEstado(ficha ?? null);
-      setVersiones(Array.isArray(historial) ? historial : []);
-      setError(null);
-    } catch {
-      setError('No se pudo cargar el historial de la ficha.');
-    } finally {
-      setCargando(false);
-    }
-  }, [casoId]);
-
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+  const estadoVisible = ficha.errorEstado
+    ? 'No disponible'
+    : ficha.cargandoEstado
+      ? 'Cargando…'
+      : !ficha.estado
+        ? 'No disponible'
+        : ficha.estado.registrada === false
+          ? 'No registrada'
+          : ficha.estado.cerrada_en != null
+            ? 'Cerrada'
+            : 'Abierta';
 
   const confirmar = async () => {
     if (!accion) return;
-    setProcesando(true);
-    try {
-      setEstado(accion === 'cerrar' ? await cerrarFicha(casoId) : await reabrirFicha(casoId));
-      setAccion(null);
-      setError(null);
-    } catch {
-      setError(
-        accion === 'cerrar'
-          ? 'No se pudo cerrar la ficha clínica.'
-          : 'No se pudo reabrir la ficha clínica.',
-      );
-      setAccion(null);
-    } finally {
-      setProcesando(false);
-    }
+    if (await ficha.ejecutar(accion)) setAccion(null);
   };
 
-  const cerrada = estado?.cerrada_en != null;
-
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <CardTitle>Historial de la ficha</CardTitle>
-          <CardDescription>
-            Autor, fecha y valores de cada cambio; el cierre bloquea ediciones posteriores.
-          </CardDescription>
+    <section className="flex flex-col gap-6">
+      <div className="rounded-card border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-base font-semibold text-foreground">Estado de la ficha</h3>
+            <p className="text-sm text-muted-foreground">
+              Estado actual: <span className="font-medium text-foreground">{estadoVisible}</span>
+            </p>
+            {ficha.estado?.cerrada_en ? (
+              <p className="text-small text-muted-foreground">
+                Cerrada el {finDeFicha(ficha.estado.cerrada_en)}
+                {ficha.estado.cerrada_por_nombre ? ` por ${ficha.estado.cerrada_por_nombre}` : ''}.
+              </p>
+            ) : null}
+          </div>
+          {!ficha.cargandoEstado && !ficha.errorEstado && ficha.estado?.registrada ? (
+            <Button
+              variant={ficha.estado.cerrada_en ? 'outline' : 'default'}
+              onClick={() => setAccion(ficha.estado?.cerrada_en ? 'reabrir' : 'cerrar')}
+            >
+              {ficha.estado.cerrada_en ? 'Reabrir ficha' : 'Cerrar ficha'}
+            </Button>
+          ) : null}
         </div>
-        {estado?.registrada ? (
-          <Button
-            type="button"
-            variant={cerrada ? 'outline' : 'default'}
-            disabled={procesando}
-            onClick={() => setAccion(cerrada ? 'reabrir' : 'cerrar')}
-          >
-            {cerrada ? 'Reabrir ficha' : 'Cerrar ficha'}
-          </Button>
-        ) : null}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {cargando ? (
-          <div className="flex items-center gap-2 text-muted-foreground" role="status">
-            <Spinner /> Cargando el historial de la ficha…
+        {ficha.cargandoEstado ? (
+          <div className="mt-4 flex items-center gap-2 text-muted-foreground" role="status">
+            <Spinner /> Cargando el estado de la ficha…
           </div>
         ) : null}
-
-        {error ? (
-          <Callout tone="danger" title="No se pudo cargar la ficha">
-            {error}
+        {ficha.errorEstado ? (
+          <div className="mt-4 flex flex-col gap-3">
+            <Callout tone="danger" role="alert">
+              {ficha.errorEstado}
+            </Callout>
+            <Button
+              variant="secondary"
+              className="self-start"
+              onClick={() => void ficha.cargarEstado()}
+            >
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
+        {!ficha.cargandoEstado && !ficha.errorEstado && ficha.estado?.registrada === false ? (
+          <Callout tone="info" className="mt-4">
+            La ficha aún no está registrada; no hay datos que cerrar o reabrir.
           </Callout>
         ) : null}
+      </div>
 
-        {!cargando && cerrada ? (
-          <Callout tone="info" title="Ficha cerrada">
-            {estado?.cerrada_por_nombre
-              ? `Cerrada por ${estado.cerrada_por_nombre}. Reábrela para registrar correcciones.`
-              : 'La ficha está cerrada. Reábrela para registrar correcciones.'}
-          </Callout>
-        ) : null}
-
-        {!cargando && !error && versiones.length === 0 ? (
-          <EmptyState
-            title="Sin versiones"
-            description="Los cambios de la ficha aparecerán aquí en cuanto se registre el primero."
-          />
-        ) : null}
-
-        {versiones.length > 0 ? (
-          <ol className="flex flex-col gap-3">
-            {versiones.map((version) => (
-              <li key={version.version} className="rounded-panel border border-border p-3">
-                <p className="text-sm font-medium text-foreground">
-                  {`Versión ${version.version} · ${version.autor_nombre ?? 'Sin autor'}`}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {new Date(version.creado_en).toLocaleString('es-EC')}
-                </p>
-                <ul className="mt-2 flex flex-col gap-1 text-sm text-foreground">
-                  {version.campos_cambiados.map((campo) => (
-                    <li key={campo}>
-                      {`${campo}: ${version.antes?.[campo] ?? 'vacío'} → ${
-                        version.despues[campo] ?? 'vacío'
-                      }`}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-      </CardContent>
+      <HistorialFichaTabla
+        versiones={ficha.versiones}
+        cargando={ficha.cargandoHistorial}
+        error={ficha.errorHistorial}
+        onReintentar={() => void ficha.cargarHistorial()}
+        onVerVersion={setVersion}
+      />
 
       <Dialog
         open={accion !== null}
         onOpenChange={(abierto) => {
-          if (!abierto) setAccion(null);
+          if (!abierto && !ficha.procesando) setAccion(null);
         }}
-        title={accion ? TITULO_DIALOGO[accion] : ''}
-        description={accion ? TEXTO_CONFIRMACION[accion] : undefined}
+        title={accion ? TITULO[accion] : ''}
+        description={accion ? CONSECUENCIA[accion] : undefined}
         footer={
-          <>
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <DialogClose asChild>
-              <Button variant="outline">Cancelar</Button>
+              <Button variant="secondary" disabled={ficha.procesando}>
+                Cancelar
+              </Button>
             </DialogClose>
-            <Button onClick={() => void confirmar()} loading={procesando}>
-              {accion ? ETIQUETA_CONFIRMAR[accion] : ''}
+            <Button onClick={() => void confirmar()} loading={ficha.procesando}>
+              {accion ? CONFIRMAR[accion] : ''}
             </Button>
-          </>
+          </div>
         }
-      />
-    </Card>
+      >
+        <div className="flex flex-col gap-4">
+          {ficha.errorAccion ? (
+            <Callout tone="danger" role="alert">
+              {ficha.errorAccion}
+            </Callout>
+          ) : null}
+          <dl className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1">
+              <dt className="text-small text-muted-foreground">Caso</dt>
+              <dd className="text-sm font-medium text-foreground">{codigoCaso}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-small text-muted-foreground">Estado actual</dt>
+              <dd className="text-sm text-foreground">{estadoVisible}</dd>
+            </div>
+          </dl>
+        </div>
+      </Dialog>
+      <DetalleVersionFicha version={version} onCerrar={() => setVersion(null)} />
+    </section>
   );
 }

@@ -1,5 +1,4 @@
 import type { Inferencia, ResultadoGuardado } from '../../../api/resultados';
-import { FORMATO_FECHA, RESULTADOS, SIN_CLASIFICAR } from '../conclusion/compartidos';
 
 /** Elementos por página; coincide con el máximo razonable del historial. */
 export const LIMITE_POR_PAGINA = 20;
@@ -44,19 +43,4 @@ export function filaDeResultado(resultado: ResultadoGuardado): FilaHistorial {
     caso_codigo: resultado.caso_codigo,
     paciente_codigo: resultado.paciente_codigo,
   };
-}
-
-export function etiquetaResultado(resultado: string): {
-  texto: string;
-  tono: 'success' | 'danger' | 'neutral';
-} {
-  return RESULTADOS[resultado] ?? SIN_CLASIFICAR;
-}
-
-export function formatearFecha(fechaIso: string): string {
-  return FORMATO_FECHA.format(new Date(fechaIso));
-}
-
-export function formatearConfianza(valor: number | null): string {
-  return valor === null ? '—' : `${(valor * 100).toFixed(1)} %`;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { probarEnvio } from '../../api/correo';
+import { useGuardiaCorreo } from './useGuardiaCorreo';
 import { usePlantillaCorreo } from './usePlantillaCorreo';
 import { useServidorCorreo } from './useServidorCorreo';
 
@@ -9,80 +9,79 @@ function textoDe(fallo: unknown, porDefecto: string): string {
 
 /** Estado y acciones de la administración del correo: servidor y plantilla. */
 export function useCorreo() {
-  const servidor = useServidorCorreo();
-  const plantilla = usePlantillaCorreo();
-  const [cargando, setCargando] = useState(true);
-  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  // Una sola guardia para servidor y plantilla: guardar, restaurar y probar comparten bloqueo.
+  const guardia = useGuardiaCorreo();
+  const servidor = useServidorCorreo(guardia);
+  const plantilla = usePlantillaCorreo(guardia);
+  const { cargarServidor } = servidor;
+  const { cargarPlantilla } = plantilla;
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setErrorCarga(null);
+  const [cargandoServidor, setCargandoServidor] = useState(true);
+  const [errorServidor, setErrorServidor] = useState<string | null>(null);
+  const [cargandoPlantilla, setCargandoPlantilla] = useState(true);
+  const [errorPlantilla, setErrorPlantilla] = useState<string | null>(null);
+
+  const recargarServidor = useCallback(async () => {
+    setCargandoServidor(true);
+    setErrorServidor(null);
     try {
-      await Promise.all([servidor.cargarServidor(), plantilla.cargarPlantilla()]);
+      await cargarServidor();
     } catch (fallo) {
-      setErrorCarga(textoDe(fallo, 'No se pudo cargar la configuración.'));
+      setErrorServidor(textoDe(fallo, 'No se pudo cargar la configuración del correo.'));
     } finally {
-      setCargando(false);
+      setCargandoServidor(false);
     }
-  }, [servidor.cargarServidor, plantilla.cargarPlantilla]);
+  }, [cargarServidor]);
+
+  const recargarPlantilla = useCallback(async () => {
+    setCargandoPlantilla(true);
+    setErrorPlantilla(null);
+    try {
+      await cargarPlantilla();
+    } catch (fallo) {
+      setErrorPlantilla(textoDe(fallo, 'No se pudo cargar la plantilla del correo.'));
+    } finally {
+      setCargandoPlantilla(false);
+    }
+  }, [cargarPlantilla]);
 
   useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    void recargarServidor();
+    void recargarPlantilla();
+  }, [recargarServidor, recargarPlantilla]);
 
-  /** La misma prueba, pero con el aviso en la pestaña de la plantilla. */
+  const ocupado = guardia.clave !== null;
+
+  /** Guarda el servidor solo si no hay otra operación reservada. */
+  const guardarServidor = async () => {
+    if (guardia.ocupada()) return;
+    await servidor.guardarServidor();
+  };
+
+  /** Envía la prueba de la pestaña del servidor sin solaparse con otra operación. */
+  const enviarPrueba = async () => {
+    if (guardia.ocupada()) return;
+    await servidor.enviarPrueba();
+  };
+
+  /** Envía la prueba de la pestaña de la plantilla con su propio mensaje. */
   const enviarPruebaPlantilla = async () => {
-    servidor.setProbando(true);
-    plantilla.setMensaje(null);
-    try {
-      const { destinatario } = await probarEnvio();
-      plantilla.setMensaje({
-        tipo: 'ok',
-        texto: `Correo de prueba con la plantilla actual enviado a ${destinatario}.`,
-      });
-    } catch (fallo) {
-      plantilla.setMensaje({
-        tipo: 'error',
-        texto: textoDe(fallo, 'No se pudo enviar la prueba.'),
-      });
-    } finally {
-      servidor.setProbando(false);
-      await servidor.refrescarEstado();
-    }
+    if (guardia.ocupada()) return;
+    await servidor.enviarPruebaPlantilla(plantilla.setMensaje);
   };
 
   return {
-    configuracion: servidor.configuracion,
-    preset: servidor.preset,
-    password: servidor.password,
-    mensaje: servidor.mensaje,
-    cargando,
-    errorCarga,
-    guardando: servidor.guardando,
-    probando: servidor.probando,
-    cargar,
-    cambiar: servidor.cambiar,
-    elegirPreset: servidor.elegirPreset,
-    setPassword: servidor.setPassword,
-    guardarServidor: servidor.guardarServidor,
-    enviarPrueba: servidor.enviarPrueba,
+    servidor,
+    plantilla,
+    ocupado,
+    cargandoServidor,
+    errorServidor,
+    recargarServidor,
+    cargandoPlantilla,
+    errorPlantilla,
+    recargarPlantilla,
+    guardarServidor,
+    enviarPrueba,
     enviarPruebaPlantilla,
-    plantillaGuardada: plantilla.plantilla,
-    asunto: plantilla.asunto,
-    modo: plantilla.modo,
-    campos: plantilla.campos,
-    html: plantilla.html,
-    vista: plantilla.vista,
-    vistaCargando: plantilla.vistaCargando,
-    sinGuardar: plantilla.sinGuardar,
-    mensajePlantilla: plantilla.mensaje,
-    guardandoPlantilla: plantilla.guardando,
-    setMensajePlantilla: plantilla.setMensaje,
-    setAsunto: plantilla.setAsunto,
-    setModo: plantilla.setModo,
-    setHtml: plantilla.setHtml,
-    editarCampo: plantilla.editarCampo,
-    guardarLaPlantilla: plantilla.guardar,
-    restaurar: plantilla.restaurar,
   };
 }

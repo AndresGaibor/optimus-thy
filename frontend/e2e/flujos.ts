@@ -139,6 +139,17 @@ async function instalarApi(
       );
       return;
     }
+    if (
+      path === `/api/casos/${ids.caso}/inferencias/${ids.inferencia}/decision` &&
+      method === 'GET'
+    ) {
+      await route.fulfill(
+        responder(404, {
+          error: { code: 'decision_no_encontrada', message: 'Sin decisión registrada.' },
+        }),
+      );
+      return;
+    }
     if (path === '/api/trabajos' && method === 'POST') {
       inferenciaEncolada = true;
       await route.fulfill(responder(201, datos.trabajoPendiente));
@@ -189,8 +200,8 @@ async function flujoMedico(browser: Browser): Promise<void> {
   try {
     await page.goto(`${base}/login`);
     await page.getByLabel('Correo electrónico').fill('medico.e2e@example.test');
-    await page.getByLabel('Contraseña').fill('clave-sintetica');
-    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByLabel(/^Contraseña/).fill('clave-sintetica');
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await page.getByRole('link', { name: 'Pacientes' }).click();
     await page
       .getByRole('table', { name: 'Pacientes registrados' })
@@ -199,9 +210,10 @@ async function flujoMedico(browser: Browser): Promise<void> {
     await page.getByRole('button', { name: 'Ver detalle' }).click();
     const detalle = page.getByRole('dialog');
     await detalle.getByRole('heading', { name: 'Detalle del paciente' }).waitFor();
-    await detalle.getByRole('button', { name: 'Abrir' }).click();
+    await detalle.getByRole('link', { name: /^Abrir caso/ }).click();
     await page.getByRole('heading', { name: `Caso ${datos.caso.codigo}` }).waitFor();
     await page.getByRole('button', { name: 'Analizar', exact: true }).click();
+    await page.getByRole('tab', { name: 'Resultados' }).click();
     await page.getByText('Confianza del detector', { exact: true }).waitFor({ timeout: 15_000 });
     await page.getByText('Resultado de IA: apoyo, no diagnóstico', { exact: true }).waitFor();
     await page
@@ -225,8 +237,8 @@ async function flujoInvestigador(browser: Browser): Promise<void> {
   try {
     await page.goto(`${base}/login`);
     await page.getByLabel('Correo electrónico').fill('investigador.e2e@example.test');
-    await page.getByLabel('Contraseña').fill('clave-sintetica');
-    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByLabel(/^Contraseña/).fill('clave-sintetica');
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await page.getByRole('link', { name: 'Métricas' }).click();
     await page.getByRole('heading', { name: 'Métricas de acuerdo' }).waitFor();
     await page.getByRole('heading', { name: datos.metricas.modelo.nombre }).waitFor();

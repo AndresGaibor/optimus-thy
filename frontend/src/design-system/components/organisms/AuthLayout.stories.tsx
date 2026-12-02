@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { Button } from '../atoms/Button';
 import { Input } from '../atoms/Input';
 import { Label } from '../atoms/Label';
@@ -37,5 +37,13 @@ export const AnchoPredeterminado: Story = {
 };
 export const PanelAmplio: Story = {
   args: { width: 'lg', title: 'Verificación de acceso' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Verificación de acceso' })).toBeVisible();
+    await expect(canvas.getByText('OPTIMUS-THY')).toBeVisible();
+    await expect(canvasElement.querySelector('main')?.className ?? '').not.toContain(
+      'lg:grid-cols-[53fr_47fr]',
+    );
+  },
 };
 export const Playground: Story = {};

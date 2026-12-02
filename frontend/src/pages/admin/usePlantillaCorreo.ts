@@ -1,133 +1,116 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   guardarPlantilla,
-  previsualizarPlantilla,
   leerPlantilla,
   restaurarPlantilla,
   type PlantillaCorreo,
 } from '../../api/correo';
 import type { MensajeCorreo } from './CorreoServidorForm';
-import { CAMPOS } from './plantilla-marcadores';
+import { SIN_EXCLUSION, type ExclusionCorreo } from './correoExclusion';
+import {
+  BORRADOR_VACIO,
+  borradorDe,
+  entradaDePlantilla,
+  hayCambiosPlantilla,
+  validarPlantilla,
+  type BorradorPlantilla,
+} from './plantillaCorreo';
+import { useVistaPlantilla } from './useVistaPlantilla';
 
-/** Espera antes de pedir la vista previa mientras se escribe, en milisegundos. */
-const REBOTE_VISTA = 350;
-
-export type ModoPlantilla = 'visual' | 'html';
-
-function textoDe(fallo: unknown, porDefecto: string): string {
-  return fallo instanceof Error ? fallo.message : porDefecto;
-}
-
-/** Borrador de la plantilla del correo, con vista previa compuesta por el servidor. */
-export function usePlantillaCorreo() {
-  const [plantilla, setPlantilla] = useState<PlantillaCorreo | null>(null);
-  const [asunto, setAsunto] = useState('');
-  const [modo, setModo] = useState<ModoPlantilla>('visual');
-  const [campos, setCampos] = useState<Record<string, string>>({});
-  const [html, setHtml] = useState('');
-  const [vista, setVista] = useState<{ asunto: string; html: string } | null>(null);
-  const [vistaCargando, setVistaCargando] = useState(false);
+/**
+ * Plantilla del correo de recuperación: guardada, borrador, vista previa y operaciones.
+ *
+ * La plantilla guardada es la última respuesta válida del servidor; el borrador conserva los dos
+ * cuerpos (Diseño y HTML) y la contraseña no interviene aquí.
+ */
+export function usePlantillaCorreo(exclusion: ExclusionCorreo = SIN_EXCLUSION) {
+  const [guardada, setGuardada] = useState<PlantillaCorreo | null>(null);
+  const [borrador, setBorrador] = useState<BorradorPlantilla>(BORRADOR_VACIO);
   const [mensaje, setMensaje] = useState<MensajeCorreo | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const [iniciado, setIniciado] = useState(false);
+  const [restaurando, setRestaurando] = useState(false);
+
+  const errores = useMemo(() => validarPlantilla(borrador), [borrador]);
+  const valido = Object.keys(errores).length === 0;
+  const vista = useVistaPlantilla(borrador, guardada !== null, valido);
 
   const aplicar = useCallback((fila: PlantillaCorreo) => {
-    setPlantilla(fila);
-    setAsunto(fila.asunto);
-    setModo(fila.modo);
-    setCampos({ ...fila.campos });
-    setHtml(fila.html);
-    setIniciado(true);
+    setGuardada(fila);
+    setBorrador(borradorDe(fila));
   }, []);
 
   const cargarPlantilla = useCallback(async () => {
     aplicar(await leerPlantilla());
   }, [aplicar]);
 
-  // La vista previa la compone el servidor: es el mismo HTML que se envía.
-  useEffect(() => {
-    if (!iniciado) return;
-    let vigente = true;
-    const temporizador = setTimeout(async () => {
-      setVistaCargando(true);
-      try {
-        const entrada = modo === 'visual' ? { asunto, modo, campos } : { asunto, modo, html };
-        const nueva = await previsualizarPlantilla(entrada);
-        if (vigente) setVista(nueva);
-      } catch {
-        // Informativa: si falla, se conserva la última vista válida.
-      } finally {
-        if (vigente) setVistaCargando(false);
-      }
-    }, REBOTE_VISTA);
-    return () => {
-      vigente = false;
-      clearTimeout(temporizador);
-    };
-  }, [iniciado, asunto, modo, campos, html]);
+  const cambiar = useCallback((parcial: Partial<BorradorPlantilla>) => {
+    setBorrador((actual) => ({ ...actual, ...parcial }));
+  }, []);
 
-  /** Hay cambios sin guardar si el borrador difiere de lo que está en el servidor. */
-  const sinGuardar = useMemo(() => {
-    if (!plantilla) return false;
-    if (plantilla.asunto !== asunto || plantilla.modo !== modo) return true;
-    if (modo === 'html') return plantilla.html !== html;
-    return CAMPOS.some(
-      (campo) => (plantilla.campos?.[campo.clave] ?? '') !== (campos[campo.clave] ?? ''),
-    );
-  }, [plantilla, asunto, modo, html, campos]);
+  const descartar = useCallback(() => {
+    if (!guardada || exclusion.ocupada()) return;
+    setBorrador(borradorDe(guardada));
+    setMensaje(null);
+  }, [exclusion, guardada]);
 
-  const editarCampo = (clave: string, valor: string) => {
-    setCampos((actual) => ({ ...actual, [clave]: valor }));
-  };
-
-  const guardar = async () => {
+  const guardar = useCallback(async () => {
+    if (!valido || !exclusion.iniciar('plantilla')) return;
     setGuardando(true);
     setMensaje(null);
     try {
-      const guardada = await guardarPlantilla(
-        modo === 'visual' ? { asunto, modo, campos } : { asunto, modo, html },
-      );
-      aplicar(guardada);
+      const fila = await guardarPlantilla(entradaDePlantilla(borrador));
+      aplicar(fila);
       setMensaje({ tipo: 'ok', texto: 'Plantilla guardada.' });
     } catch (fallo) {
-      setMensaje({ tipo: 'error', texto: textoDe(fallo, 'No se pudo guardar la plantilla.') });
+      setMensaje({
+        tipo: 'error',
+        texto: fallo instanceof Error ? fallo.message : 'No se pudo guardar la plantilla.',
+      });
     } finally {
       setGuardando(false);
+      exclusion.terminar('plantilla');
     }
-  };
+  }, [aplicar, borrador, exclusion, valido]);
 
-  const restaurar = async () => {
-    setGuardando(true);
+  /** Devuelve `true` solo cuando el servidor confirmó la restauración. */
+  const restaurar = useCallback(async () => {
+    if (!exclusion.iniciar('restauracion')) return false;
+    setRestaurando(true);
     setMensaje(null);
     try {
       aplicar(await restaurarPlantilla());
       setMensaje({ tipo: 'ok', texto: 'Plantilla de fábrica restaurada.' });
+      return true;
     } catch (fallo) {
-      setMensaje({ tipo: 'error', texto: textoDe(fallo, 'No se pudo restaurar la plantilla.') });
+      setMensaje({
+        tipo: 'error',
+        texto: fallo instanceof Error ? fallo.message : 'No se pudo restaurar la plantilla.',
+      });
+      return false;
     } finally {
-      setGuardando(false);
+      setRestaurando(false);
+      exclusion.terminar('restauracion');
     }
-  };
+  }, [aplicar, exclusion]);
 
   return {
-    plantilla,
-    sinGuardar,
-    asunto,
-    modo,
-    campos,
-    html,
-    vista,
-    vistaCargando,
+    guardada,
+    borrador,
+    errores,
+    valido,
+    sinGuardar: hayCambiosPlantilla(guardada, borrador),
     mensaje,
     guardando,
-    aplicar,
+    restaurando,
+    vista: vista.vista,
+    vistaEstado: vista.estado,
+    vistaError: vista.error,
+    reintentarVista: vista.reintentar,
     cargarPlantilla,
-    setAsunto,
-    setModo,
-    setHtml,
-    editarCampo,
-    setMensaje,
+    cambiar,
+    descartar,
     guardar,
     restaurar,
+    setMensaje,
   };
 }

@@ -1,145 +1,142 @@
+import { FileDown } from 'lucide-react';
+import type { Inferencia, NoduloInferencia } from '../../api/resultados';
+import { Badge, Button, Callout, Label, Select } from '../../design-system';
+import { DetalleTecnico } from './resultados/DetalleTecnico';
 import {
-  AiResultCard,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  type ClinicalClass,
-} from '../../design-system';
-import type { NoduloInferencia } from '../../api/resultados';
-
-const CLASES: Record<string, ClinicalClass> = {
-  benigno: 'benigno',
-  maligno: 'maligno',
-  normal: 'normal',
-  sin_nodulo: 'normal',
-};
-
-const ETIQUETAS: Record<string, string> = {
-  benigno: 'Benigno',
-  maligno: 'Maligno',
-  normal: 'Normal (sin nódulo)',
-  sin_nodulo: 'Normal (sin nódulo)',
-};
+  clasificarResultado,
+  formatearProbabilidad,
+  idCorto,
+  partesFechaHora,
+} from './resultadosFormato';
+import { ResultadoProbabilidades } from './resultados/ResultadoProbabilidades';
 
 interface ResultadoNoduloProps {
-  nodulo: NoduloInferencia;
-  modelo: { nombre: string; version: string };
-  creadoEn: string;
+  inferencia: Inferencia;
+  nodulo: NoduloInferencia | null;
+  indiceSeleccionado: number | null;
+  onSeleccionarIndice: (indice: number) => void;
 }
 
-const FORMATO_PORCENTAJE = new Intl.NumberFormat('es', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-});
+function texto(valor: unknown): string {
+  return valor === null || valor === undefined || valor === '' ? 'No disponible' : String(valor);
+}
 
-/** Nódulo inferido: clase, probabilidad y artefactos, siempre como apoyo. */
-export function ResultadoNodulo({ nodulo, modelo, creadoEn }: ResultadoNoduloProps) {
-  const clase = CLASES[nodulo.clase ?? ''] ?? 'normal';
-  const probabilidad =
-    clase === 'maligno' ? nodulo.probabilidad_maligno : nodulo.probabilidad_benigno;
-  const fecha = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(creadoEn),
-  );
-  const artefactos = nodulo.artefactos;
-  const derivadas: Array<[string, string | null]> = [
-    ['Máscara', artefactos.mascara_url],
-    ['MGAC', artefactos.mgac_url],
-    ['Superposición', artefactos.superposicion_url],
-  ];
+/**
+ * Inspector clínico del resultado de la inferencia.
+ *
+ * Presenta la predicción global del modelo y, cuando existe, la clasificación
+ * del nódulo seleccionado. Las probabilidades son las informadas y nunca se
+ * recalculan a partir de la clase.
+ */
+export function ResultadoNodulo({
+  inferencia,
+  nodulo,
+  indiceSeleccionado,
+  onSeleccionarIndice,
+}: ResultadoNoduloProps) {
+  const resultadoGlobal = clasificarResultado(inferencia.resultado);
+  const fecha = partesFechaHora(inferencia.creado_en).completa;
+  const nodulos = inferencia.nodulos;
+  const clasificacionNodulo = nodulo ? clasificarResultado(nodulo.clase) : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      <AiResultCard
-        classification={clase}
-        probability={probabilidad ?? 0}
-        modelVersion={`${modelo.nombre} ${modelo.version}`}
-        date={fecha}
-        dateTime={creadoEn}
-      />
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            Nódulo {nodulo.indice}: {ETIQUETAS[nodulo.clase ?? ''] ?? nodulo.clase}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground">Probabilidad benigno</dt>
-              <dd>
-                {nodulo.probabilidad_benigno === null
-                  ? '—'
-                  : FORMATO_PORCENTAJE.format(nodulo.probabilidad_benigno)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Probabilidad maligno</dt>
-              <dd>
-                {nodulo.probabilidad_maligno === null
-                  ? '—'
-                  : FORMATO_PORCENTAJE.format(nodulo.probabilidad_maligno)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Confianza del detector</dt>
-              <dd>
-                {nodulo.confianza === null ? '—' : FORMATO_PORCENTAJE.format(nodulo.confianza)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Caja</dt>
-              <dd>
-                x {nodulo.caja.x ?? '—'}, y {nodulo.caja.y ?? '—'}, w {nodulo.caja.w ?? '—'}, h{' '}
-                {nodulo.caja.h ?? '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Píxeles de máscara</dt>
-              <dd>{nodulo.pixeles_mascara ?? '—'}</dd>
-            </div>
-            {nodulo.region_analizada ? (
-              <div className="sm:col-span-2">
-                <dt className="text-muted-foreground">Región analizada</dt>
-                <dd>
-                  x {nodulo.region_analizada.xmin ?? '—'}, y {nodulo.region_analizada.ymin ?? '—'},
-                  x2 {nodulo.region_analizada.xmax ?? '—'}, y2 {nodulo.region_analizada.ymax ?? '—'}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-          {derivadas.some(([, url]) => url !== null) || artefactos.xml_url !== null ? (
+    <aside className="resultado-inspector" aria-labelledby="resultado-clinico">
+      <div className="flex flex-col gap-2">
+        <h3 id="resultado-clinico" className="text-lg font-semibold text-foreground">
+          Resultado de la inferencia
+        </h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={resultadoGlobal.tono}>{resultadoGlobal.texto}</Badge>
+          <span className="text-sm text-muted-foreground">
+            Confianza informada: {formatearProbabilidad(inferencia.confianza)}
+          </span>
+        </div>
+        <p className="text-small text-muted-foreground">
+          Código original: {texto(resultadoGlobal.codigo)} · Inferencia {idCorto(inferencia.id)} ·{' '}
+          {fecha}
+        </p>
+      </div>
+
+      {nodulos.length === 0 ? (
+        <Callout
+          tone="info"
+          title={
+            inferencia.resultado === 'sin_nodulo'
+              ? 'Normal: sin nódulo detectado'
+              : 'Sin detalles por nódulo'
+          }
+        >
+          {inferencia.resultado === 'sin_nodulo'
+            ? 'El modelo no detectó nódulos en esta imagen. No hay clasificación por nódulo.'
+            : 'El modelo no informó detalles por nódulo para esta inferencia.'}
+        </Callout>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="selector-nodulo">Nódulo</Label>
+            <Select
+              id="selector-nodulo"
+              value={indiceSeleccionado === null ? '' : String(indiceSeleccionado)}
+              onChange={(evento) => onSeleccionarIndice(Number(evento.currentTarget.value))}
+            >
+              {nodulos.map((item) => {
+                const clase = clasificarResultado(item.clase);
+                return (
+                  <option key={item.indice} value={item.indice}>
+                    Nódulo {item.indice} · {clase.texto}
+                  </option>
+                );
+              })}
+            </Select>
+          </div>
+
+          {nodulo ? (
             <>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {derivadas.map(([etiqueta, url]) =>
-                  url ? (
-                    <figure key={etiqueta} className="flex flex-col gap-2">
-                      <img
-                        src={url}
-                        alt={`${etiqueta} del nódulo ${nodulo.indice}`}
-                        className="w-full rounded-md border border-border"
-                      />
-                      <figcaption className="text-xs text-muted-foreground">{etiqueta}</figcaption>
-                    </figure>
-                  ) : null,
-                )}
-              </div>
-              {artefactos.xml_url ? (
-                <div>
-                  <Button asChild variant="outline" size="sm">
-                    <a href={artefactos.xml_url} target="_blank" rel="noreferrer">
-                      Descargar XML del nódulo {nodulo.indice}
-                    </a>
-                  </Button>
+              <div className="flex flex-col gap-2">
+                <span className="text-sm text-muted-foreground">Clasificación del nódulo</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={clasificacionNodulo?.tono ?? 'neutral'}>
+                    {clasificacionNodulo?.texto}
+                  </Badge>
+                  <span className="text-small text-muted-foreground">
+                    Código original: {texto(clasificacionNodulo?.codigo)}
+                  </span>
                 </div>
-              ) : null}
+              </div>
+              <ResultadoProbabilidades
+                benigno={nodulo.probabilidad_benigno}
+                maligno={nodulo.probabilidad_maligno}
+              />
+              <div className="flex flex-col gap-1 text-sm">
+                <span className="text-muted-foreground">Confianza del detector</span>
+                <span className="font-medium tabular-nums">
+                  {formatearProbabilidad(nodulo.confianza)}
+                </span>
+              </div>
+              <p className="text-small text-muted-foreground">
+                La clase, las probabilidades y la confianza se muestran tal como las informa el
+                modelo; no se recalculan.
+              </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Sin artefactos para este nódulo.</p>
+            <p className="text-sm text-muted-foreground">
+              Selecciona un nódulo para consultar su clasificación.
+            </p>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      )}
+
+      <DetalleTecnico inferencia={inferencia} nodulo={nodulo} />
+      {nodulo?.artefactos.xml_url ? (
+        <div>
+          <Button asChild variant="outline">
+            <a href={nodulo.artefactos.xml_url} target="_blank" rel="noreferrer" download>
+              <FileDown aria-hidden="true" />
+              Descargar XML del nódulo {nodulo.indice}
+            </a>
+          </Button>
+        </div>
+      ) : null}
+    </aside>
   );
 }

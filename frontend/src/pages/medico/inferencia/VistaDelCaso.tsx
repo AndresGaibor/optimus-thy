@@ -1,106 +1,118 @@
-import { Button, Callout } from '../../../design-system';
-import type { ImagenCaso } from '../../../api/imagenes';
+import { useState } from 'react';
+import { Callout, SupportNotice } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
-import type { Inferencia } from '../../../api/resultados';
 import { DialogoSubida } from './DialogoSubida';
-import { EncabezadoDelCaso } from './EncabezadoDelCaso';
-import { PanelConsentimiento } from './PanelConsentimiento';
-import { PanelImagenes } from './PanelImagenes';
+import { InferenciaContexto } from './InferenciaContexto';
+import { InferenciaPreparacion } from './InferenciaPreparacion';
+import { InferenciaSeleccionImagen } from './InferenciaSeleccionImagen';
 import { PanelResultados } from './PanelResultados';
-import type { SubidaEcografia } from './useSubidaEcografia';
+import { seguimientoActivo } from '../seguimientoTipos';
+import { useCasoClinico } from '../useCasoClinico';
 
 interface VistaDelCasoProps {
   paciente: PacienteDetalle;
   casoSeleccionado: CasoResumen;
   casos: CasoResumen[];
-  casoId: string;
-  aviso: string | null;
-  errorCaso: string | null;
-  cargandoCaso: boolean;
-  subida: SubidaEcografia;
-  imagenes: ImagenCaso[];
-  resultados: Inferencia[];
-  analizando: string | null;
-  errorAnalisis: string | null;
-  puedeReintentar: boolean;
-  tieneConsentimiento: boolean;
   onCambiarCaso: (id: string) => void;
-  onReintentarCaso: () => void;
-  onAnalizar: (imagen: ImagenCaso) => void;
-  onReintentarAnalisis: () => void;
 }
 
-/** Composición visual del caso: encabezado, avisos, paneles y diálogo de subida. */
+/** Espacio de inferencia del paciente: contexto, selección y preparación/estado. */
 export function VistaDelCaso({
   paciente,
   casoSeleccionado,
   casos,
-  casoId,
-  aviso,
-  errorCaso,
-  cargandoCaso,
-  subida,
-  imagenes,
-  resultados,
-  analizando,
-  errorAnalisis,
-  puedeReintentar,
-  tieneConsentimiento,
   onCambiarCaso,
-  onReintentarCaso,
-  onAnalizar,
-  onReintentarAnalisis,
 }: VistaDelCasoProps) {
+  const clinico = useCasoClinico(casoSeleccionado.id);
+  const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
+  const bloqueado =
+    seguimientoActivo(clinico.estadoTrabajo) || clinico.preparando || clinico.subida.guardando;
+  const seleccionada = clinico.imagenes.find((imagen) => imagen.id === seleccionadaId) ?? null;
+  const trabajoImagen =
+    clinico.imagenes.find((imagen) => imagen.id === clinico.trabajoImagenId) ?? null;
+
+  const cambiarCaso = (id: string) => {
+    if (bloqueado) return;
+    onCambiarCaso(id);
+  };
+
+  const iniciar = () => {
+    if (!seleccionada || !clinico.puedeAnalizar || bloqueado) return;
+    void clinico.analizar(seleccionada);
+  };
+
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
-      <EncabezadoDelCaso
-        paciente={paciente}
-        casoSeleccionado={casoSeleccionado}
+    <div className="space-y-6">
+      <InferenciaContexto
+        pacienteCodigo={paciente.codigo}
         casos={casos}
-        casoId={casoId}
-        aviso={aviso}
-        errorCaso={errorCaso}
-        cargandoCaso={cargandoCaso}
-        onCambiarCaso={onCambiarCaso}
-        onReintentarCaso={onReintentarCaso}
-        onAbrirSubida={subida.abrir}
-      >
-        <PanelConsentimiento
-          casoId={casoSeleccionado.id}
-          tieneConsentimiento={tieneConsentimiento}
-        />
-        {errorAnalisis ? (
-          <Callout tone="danger" title="La inferencia no se completó" role="alert">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <span>{errorAnalisis}</span>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={onReintentarAnalisis}
-                disabled={analizando !== null || !puedeReintentar}
-              >
-                Reintentar inferencia
-              </Button>
-            </div>
-          </Callout>
-        ) : null}
-        <PanelImagenes
-          imagenes={imagenes}
-          analizando={analizando}
-          puedeAnalizar={tieneConsentimiento}
-          onAbrirSubida={subida.abrir}
-          onAnalizar={onAnalizar}
-        />
-        <PanelResultados resultados={resultados} casoId={casoSeleccionado.id} imagenes={imagenes} />
-      </EncabezadoDelCaso>
-      <DialogoSubida
-        abierto={subida.abierta}
-        archivos={subida.archivos}
-        guardando={subida.guardando}
-        onCambiarApertura={subida.cambiarApertura}
-        onArchivo={subida.elegir}
-        onSubir={() => void subida.subir()}
+        casoId={casoSeleccionado.id}
+        onCambiarCaso={cambiarCaso}
+        cambiarBloqueado={bloqueado}
+        consentimiento={clinico.consentimientoEstado}
       />
-    </section>
+      <SupportNotice context="inferencia" compact />
+      {clinico.aviso && clinico.aviso !== 'Inferencia completada.' ? (
+        <Callout tone="success" role="status">
+          {clinico.aviso}
+        </Callout>
+      ) : null}
+      <div className="inferencia-workspace">
+        <InferenciaSeleccionImagen
+          imagenes={clinico.imagenes}
+          cargando={clinico.cargandoImagenes}
+          error={clinico.errorImagenes}
+          seleccionadaId={seleccionadaId}
+          onSeleccionar={setSeleccionadaId}
+          onAbrirSubida={clinico.subida.abrir}
+          onReintentar={() => void clinico.cargarImagenes()}
+          onRefrescar={async () => {
+            await clinico.cargarImagenes();
+          }}
+          subidaBloqueada={bloqueado}
+          seleccionBloqueada={bloqueado}
+          contexto={{ codigoCaso: casoSeleccionado.codigo, codigoPaciente: paciente.codigo }}
+        />
+        <InferenciaPreparacion
+          casoDisponible={clinico.caso !== null}
+          casoCodigo={casoSeleccionado.codigo}
+          cargandoCaso={clinico.cargandoCaso}
+          errorCaso={clinico.errorCaso}
+          consentimiento={clinico.consentimientoEstado}
+          imagen={seleccionada}
+          imagenes={clinico.imagenes}
+          estadoTrabajo={clinico.estadoTrabajo}
+          trabajoImagen={trabajoImagen}
+          errorTrabajo={clinico.errorTrabajo}
+          errorConsulta={clinico.errorConsulta}
+          errorOperacion={clinico.errorOperacion}
+          errorResultados={clinico.errorResultados}
+          puedeAnalizar={clinico.puedeAnalizar}
+          preparando={clinico.preparando}
+          motivoNoAnalizar={clinico.motivoNoAnalizar}
+          onIniciar={iniciar}
+          onReintentarConsulta={clinico.reintentarConsulta}
+          onReintentarResultados={() => void clinico.cargarResultados()}
+        />
+      </div>
+      <PanelResultados
+        resultados={clinico.resultados}
+        cargando={clinico.cargandoResultados}
+        error={clinico.errorResultados}
+        casoId={casoSeleccionado.id}
+        onReintentar={() => void clinico.cargarResultados()}
+      />
+      <DialogoSubida
+        abierto={clinico.subida.abierta}
+        archivos={clinico.subida.archivos}
+        guardando={clinico.subida.guardando}
+        errorReconciliacion={clinico.subida.errorReconciliacion}
+        onCambiarApertura={clinico.subida.cambiarApertura}
+        onArchivo={clinico.subida.elegir}
+        onRechazo={clinico.subida.rechazar}
+        onQuitar={clinico.subida.quitar}
+        onSubir={() => void clinico.subida.subir()}
+      />
+    </div>
   );
 }

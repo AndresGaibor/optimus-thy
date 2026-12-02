@@ -43,8 +43,14 @@ export interface DialogProps extends VariantProps<typeof dialogContentVariants> 
   footer?: ReactNode;
   /** Nombre accesible del control de cierre; por defecto, `Cerrar`. */
   closeLabel?: string;
+  /** Impide cerrar con el control de la cabecera mientras se completa una operación. */
+  closeDisabled?: boolean;
   /** Clases adicionales para el contenedor del diálogo. */
   className?: string;
+  /** Clases adicionales para el área de contenido desplazable. */
+  bodyClassName?: string;
+  /** Omite la cabecera estándar; el título y la descripción siguen disponibles para lectores. */
+  hideHeader?: boolean;
   /** Ancho del diálogo; por defecto, `default`. No se aplica con `side="right"`. */
   size?: 'sm' | 'default' | 'lg' | 'wide' | null;
   /**
@@ -76,15 +82,16 @@ export function Dialog({
   onOpenChange,
   trigger,
   title,
-
   description,
   size,
   side,
-
+  hideHeader = false,
   children,
   footer,
   closeLabel = 'Cerrar',
+  closeDisabled = false,
   className,
+  bodyClassName,
 }: DialogProps) {
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   return (
@@ -116,25 +123,38 @@ export function Dialog({
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
-            <div className="flex min-w-0 flex-col gap-1">
-              <DialogPrimitive.Title className="text-lg font-semibold leading-tight text-foreground">
-                {title}
-              </DialogPrimitive.Title>
+          {hideHeader ? (
+            <div className="sr-only">
+              <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
               {description ? (
-                <DialogPrimitive.Description className="text-sm text-muted-foreground">
-                  {description}
-                </DialogPrimitive.Description>
+                <DialogPrimitive.Description>{description}</DialogPrimitive.Description>
               ) : null}
             </div>
-            <DialogPrimitive.Close
-              aria-label={closeLabel}
-              className="-m-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-border-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </DialogPrimitive.Close>
-          </div>
-          <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          ) : (
+            <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+              <div className="flex min-w-0 flex-col gap-1">
+                <DialogPrimitive.Title className="text-lg font-semibold leading-tight text-foreground">
+                  {title}
+                </DialogPrimitive.Title>
+                {description ? (
+                  <DialogPrimitive.Description className="text-sm text-muted-foreground">
+                    {description}
+                  </DialogPrimitive.Description>
+                ) : null}
+              </div>
+              <DialogPrimitive.Close
+                aria-label={closeLabel}
+                disabled={closeDisabled}
+                className="-m-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-border-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </DialogPrimitive.Close>
+            </div>
+          )}
+          <div
+            tabIndex={0}
+            className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', bodyClassName)}
+          >
             {children}
           </div>
           {footer ? (

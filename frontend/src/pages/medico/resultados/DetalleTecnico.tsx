@@ -1,0 +1,107 @@
+import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
+import { Button } from '../../../design-system';
+import { HashCopiable } from '../../admin/HashCopiable';
+
+function texto(valor: unknown): string {
+  return valor === null || valor === undefined || valor === '' ? 'No disponible' : String(valor);
+}
+
+function cajaDe(nodulo: NoduloInferencia): string {
+  const { x, y, w, h } = nodulo.caja;
+  return `x ${texto(x)} px · y ${texto(y)} px · ancho ${texto(w)} px · alto ${texto(h)} px`;
+}
+
+function regionDe(nodulo: NoduloInferencia): string {
+  const region = nodulo.region_analizada;
+  if (!region) return 'No disponible';
+  return `x ${texto(region.xmin)} · y ${texto(region.ymin)} · x2 ${texto(region.xmax)} · y2 ${texto(region.ymax)} px`;
+}
+
+interface DetalleTecnicoProps {
+  inferencia: Inferencia;
+  nodulo: NoduloInferencia | null;
+}
+
+/** Detalles técnicos plegables; conserva valores y coordenadas reales. */
+export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
+  const [abierto, setAbierto] = useState(false);
+  const umbrales = Object.entries(inferencia.umbrales ?? {});
+
+  return (
+    <div className="resultado-detalles">
+      <Button
+        variant="ghost"
+        className="w-full justify-between"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((valor) => !valor)}
+      >
+        Detalles técnicos
+        <ChevronDown
+          aria-hidden="true"
+          className={`size-4 transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`}
+        />
+      </Button>
+      {abierto ? (
+        <div className="mt-3 flex flex-col gap-3">
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">Dimensiones</dt>
+              <dd>
+                {texto(inferencia.ancho)} × {texto(inferencia.alto)} px
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Tiempo de inferencia</dt>
+              <dd>
+                {inferencia.tiempo_ms === null ? 'No disponible' : `${inferencia.tiempo_ms} ms`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Versión del contrato</dt>
+              <dd>{texto(inferencia.version_contrato)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Huella de modelos</dt>
+              <dd>
+                {inferencia.huella_modelos ? (
+                  <HashCopiable
+                    hash={inferencia.huella_modelos}
+                    etiqueta="huella de modelos de la inferencia"
+                  />
+                ) : (
+                  'No disponible'
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Umbrales</dt>
+              <dd>
+                {umbrales.length === 0
+                  ? 'No registrados'
+                  : umbrales.map(([clave, valor]) => `${clave}: ${texto(valor)}`).join(' · ')}
+              </dd>
+            </div>
+            {nodulo ? (
+              <>
+                <div>
+                  <dt className="text-muted-foreground">Caja del nódulo</dt>
+                  <dd>{cajaDe(nodulo)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Región analizada</dt>
+                  <dd>{regionDe(nodulo)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Píxeles de máscara</dt>
+                  <dd>{texto(nodulo.pixeles_mascara)}</dd>
+                </div>
+              </>
+            ) : null}
+          </dl>
+        </div>
+      ) : null}
+    </div>
+  );
+}

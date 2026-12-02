@@ -1,6 +1,7 @@
 import type { DecisionRegistrada } from '../../../api/decisiones';
 import { Badge, Callout } from '../../../design-system';
-import { CATEGORIAS, FORMATO_FECHA, type ResultadoInferencia } from './compartidos';
+import { partesFechaHora } from '../resultadosFormato';
+import { CATEGORIAS, type ResultadoInferencia } from './compartidos';
 
 interface DecisionRegistradaVistaProps {
   decision: DecisionRegistrada;
@@ -13,7 +14,7 @@ export function DecisionRegistradaVista({ decision, resultado }: DecisionRegistr
 
   return (
     <div className="flex flex-col gap-4">
-      <Callout tone="success" title="Conclusión ya registrada">
+      <Callout tone="info" title="Conclusión ya registrada">
         Esta inferencia ya tiene una conclusión médica; no se puede registrar otra.
       </Callout>
 
@@ -30,10 +31,10 @@ export function DecisionRegistradaVista({ decision, resultado }: DecisionRegistr
         </div>
         <div>
           <dt className="text-muted-foreground">Fecha</dt>
-          <dd>{FORMATO_FECHA.format(new Date(decision.creado_en))}</dd>
+          <dd>{partesFechaHora(decision.creado_en).completa}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Autor</dt>
+          <dt className="text-muted-foreground">Identificador del autor</dt>
           <dd className="break-all">{decision.autor.id}</dd>
         </div>
         <div>

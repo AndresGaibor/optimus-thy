@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Button } from '../../design-system/components/atoms/Button';
-import { Spinner } from '../../design-system/components/atoms/Spinner';
-import { Callout } from '../../design-system/components/molecules/Callout';
-import { EmptyState } from '../../design-system/components/molecules/EmptyState';
-import { PageHeader } from '../../design-system/components/molecules/PageHeader';
-import { Pagination } from '../../design-system/components/molecules/Pagination';
-import { listarPacientes, type Paciente } from '../../api/pacientes';
+import {
+  Button,
+  Callout,
+  DataPanel,
+  EmptyState,
+  PageHeader,
+  Pagination,
+  Spinner,
+} from '../../design-system';
 import { FiltrosHistorial } from './historial/FiltrosHistorial';
 import { TablaHistorial } from './historial/TablaHistorial';
 import { LIMITE_POR_PAGINA } from './historial/compartidos';
 import { useHistorial } from './historial/useHistorial';
+
+const ERROR_RANGO = 'La fecha «Desde» no puede ser posterior a la fecha «Hasta».';
 
 interface HistorialInferenciasPageProps {
   /** Fuerza el historial de un caso; si se omite, se toma `casoId` de la ruta. */
@@ -18,50 +22,67 @@ interface HistorialInferenciasPageProps {
 }
 
 /**
- * Historial real de inferencias (HU-072).
+ * Historial de inferencias en una sola superficie de datos.
  *
- * Sin caso en la ruta consulta `GET /resultados` con filtros y paginación del
- * servidor; con `casoId` consulta `GET /casos/{id}/inferencias` y pagina en
- * memoria, porque ese endpoint no acepta paginación.
+ * ## Cuándo usarlo
+ * En `/medico/historial` y en `/medico/casos/:casoId/historial` para consultar inferencias.
+ * ## Cuándo no usarlo
+ * No sustituye a la comparación entre modelos ni al detalle o la conclusión de una inferencia.
+ * ## Anatomía
+ * Encabezado con título y descripción, panel con filtros institucionales, tabla, paginación y
+ * estados de carga, error y vacío; la variante por caso añade «Volver al caso» y oculta filtros.
+ * ## Accesibilidad
+ * El título `h1` nombra la página; el rango inválido se anuncia junto a las fechas y el error de
+ * consulta conserva «Reintentar». La carga usa un estado anunciado y el vacío no aparece si falló.
+ * ## Responsive
+ * El panel ocupa el ancho disponible; los filtros se apilan a 360 px y la tabla desplaza en
+ * horizontal sin desbordar la página a ningún ancho.
  */
 export function HistorialInferenciasPage({ casoId: casoIdProp }: HistorialInferenciasPageProps) {
   const { casoId: casoIdRuta } = useParams<{ casoId?: string }>();
   const casoId = casoIdProp ?? (casoIdRuta === '' ? undefined : casoIdRuta);
   const enCaso = Boolean(casoId);
 
-  const [pacientes, setPacientes] = useState<Paciente[]>([]);
-  const [paciente, setPaciente] = useState('');
+  const [pacienteId, setPacienteId] = useState('');
+  const [pacienteCodigo, setPacienteCodigo] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [clase, setClase] = useState('');
   const [desplazamiento, setDesplazamiento] = useState(0);
+  const [contexto, setContexto] = useState(casoId);
 
-  useEffect(() => {
-    if (enCaso) return;
-    let vigente = true;
-    void listarPacientes({ limite: 50 })
-      .then((resultado) => {
-        if (vigente && resultado.ok) setPacientes(resultado.data.items);
-      })
-      .catch(() => undefined);
-    return () => {
-      vigente = false;
-    };
-  }, [enCaso]);
+  if (contexto !== casoId) {
+    setContexto(casoId);
+    setDesplazamiento(0);
+  }
+
+  const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
 
   const { filas, total, cargando, error, recargar } = useHistorial({
     ...(casoId ? { casoId } : {}),
-    paciente,
+    paciente: pacienteId,
     desde,
     hasta,
     clase,
     desplazamiento,
+    rangoValido: !rangoInvalido,
   });
 
-  function cambiarFiltro(actualizar: () => void) {
+  const cambiarFiltro = useCallback((actualizar: () => void) => {
     actualizar();
     setDesplazamiento(0);
-  }
+  }, []);
+
+  const limpiarFiltros = useCallback(() => {
+    setPacienteId('');
+    setPacienteCodigo('');
+    setDesde('');
+    setHasta('');
+    setClase('');
+    setDesplazamiento(0);
+  }, []);
+
+  const paginaVisible = !cargando && error === null && !rangoInvalido && total > 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,68 +90,96 @@ export function HistorialInferenciasPage({ casoId: casoIdProp }: HistorialInfere
         title="Historial de inferencias"
         description={
           enCaso
-            ? 'Inferencias del caso, de la más reciente a la más antigua.'
-            : 'Inferencias registradas en la institución; filtra por paciente, fecha o clase.'
+            ? 'Consulta las inferencias registradas para este caso clínico.'
+            : 'Consulta el registro de inferencias y las versiones de modelos utilizadas.'
         }
         actions={
           enCaso ? (
             <Button asChild variant="secondary">
-              <Link to={`/medico/casos/${casoId}`}>Volver al caso</Link>
+              <Link to={`/medico/casos/${encodeURIComponent(casoId ?? '')}`}>Volver al caso</Link>
             </Button>
           ) : undefined
         }
       />
 
-      {enCaso ? null : (
-        <FiltrosHistorial
-          pacientes={pacientes}
-          paciente={paciente}
-          desde={desde}
-          hasta={hasta}
-          clase={clase}
-          onPaciente={(valor) => cambiarFiltro(() => setPaciente(valor))}
-          onDesde={(valor) => cambiarFiltro(() => setDesde(valor))}
-          onHasta={(valor) => cambiarFiltro(() => setHasta(valor))}
-          onClase={(valor) => cambiarFiltro(() => setClase(valor))}
-        />
-      )}
-
-      {error ? (
-        <Callout tone="danger" title="No se pudieron cargar las inferencias">
-          <div className="flex flex-col items-start gap-3">
-            <p>{error}</p>
-            <Button variant="secondary" size="sm" onClick={() => void recargar()}>
-              Reintentar
-            </Button>
+      <DataPanel
+        {...(enCaso
+          ? {}
+          : {
+              filters: (
+                <FiltrosHistorial
+                  pacienteId={pacienteId}
+                  pacienteCodigo={pacienteCodigo}
+                  desde={desde}
+                  hasta={hasta}
+                  clase={clase}
+                  errorRango={rangoInvalido ? ERROR_RANGO : null}
+                  onPaciente={(id, codigo) =>
+                    cambiarFiltro(() => {
+                      setPacienteId(id);
+                      setPacienteCodigo(codigo);
+                    })
+                  }
+                  onQuitarPaciente={() =>
+                    cambiarFiltro(() => {
+                      setPacienteId('');
+                      setPacienteCodigo('');
+                    })
+                  }
+                  onDesde={(valor) => cambiarFiltro(() => setDesde(valor))}
+                  onHasta={(valor) => cambiarFiltro(() => setHasta(valor))}
+                  onClase={(valor) => cambiarFiltro(() => setClase(valor))}
+                  onLimpiar={limpiarFiltros}
+                />
+              ),
+            })}
+        footer={
+          paginaVisible ? (
+            <Pagination
+              total={total}
+              limit={LIMITE_POR_PAGINA}
+              offset={desplazamiento}
+              onOffsetChange={setDesplazamiento}
+              itemLabel="inferencia"
+            />
+          ) : undefined
+        }
+      >
+        {cargando ? (
+          <div className="flex justify-center p-10">
+            <Spinner size="lg" label="Cargando historial de inferencias" />
           </div>
-        </Callout>
-      ) : null}
-
-      {cargando ? (
-        <Spinner size="lg" label="Cargando historial de inferencias" />
-      ) : filas.length === 0 ? (
-        <EmptyState
-          as="h2"
-          title="Sin inferencias"
-          description={
-            enCaso
-              ? 'Este caso aún no tiene inferencias. Analiza una ecografía para generar la primera.'
-              : 'Ajusta los filtros o analiza una ecografía para generar inferencias.'
-          }
-        />
-      ) : (
-        <TablaHistorial filas={filas} modo={enCaso ? 'caso' : 'institucional'} />
-      )}
-
-      {!cargando && error === null && total > 0 ? (
-        <Pagination
-          total={total}
-          limit={LIMITE_POR_PAGINA}
-          offset={desplazamiento}
-          onOffsetChange={setDesplazamiento}
-          itemLabel="inferencia"
-        />
-      ) : null}
+        ) : error ? (
+          <div className="p-4">
+            <Callout tone="danger" title="No se pudieron cargar las inferencias" role="alert">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <span>{error}</span>
+                <Button variant="secondary" size="sm" onClick={recargar}>
+                  Reintentar
+                </Button>
+              </div>
+            </Callout>
+          </div>
+        ) : rangoInvalido ? (
+          <p className="p-6 text-sm text-muted-foreground">
+            Corrige el rango de fechas para consultar el historial.
+          </p>
+        ) : filas.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              as="h2"
+              title="Sin inferencias"
+              description={
+                enCaso
+                  ? 'Este caso aún no tiene inferencias. Analiza una ecografía para generar la primera.'
+                  : 'Ajusta los filtros o analiza una ecografía para generar inferencias.'
+              }
+            />
+          </div>
+        ) : (
+          <TablaHistorial filas={filas} modo={enCaso ? 'caso' : 'institucional'} />
+        )}
+      </DataPanel>
     </div>
   );
 }

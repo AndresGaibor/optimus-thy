@@ -1,157 +1,167 @@
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useState, type KeyboardEvent } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
-import { Button, Callout, Dialog, ImageViewer } from '../../../design-system';
+import { Dialog } from '../../../design-system';
+import { formatearDimensiones } from './formato';
 import { ControlesVista } from './ControlesVista';
 import { MetadatosImagen } from './MetadatosImagen';
-import { formatearDimensiones, nombreDescarga } from './formato';
-
-interface VistaImagenProps {
-  /** Ecografía que se está examinando. */
-  imagen: ImagenCaso;
-}
-
-/** Imagen, ajustes de vista y detección del fallo de carga de una ecografía. */
-function VistaImagen({ imagen }: VistaImagenProps) {
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [brillo, setBrillo] = useState(100);
-  const [contraste, setContraste] = useState(100);
-  const [intento, setIntento] = useState(0);
-  const [fallo, setFallo] = useState(false);
-  const ajustadoAVentana = zoom === 1 && pan.x === 0 && pan.y === 0;
-  const formato = imagen.formato.toUpperCase();
-  const dimensiones = formatearDimensiones(imagen.ancho, imagen.alto);
-  const alt =
-    dimensiones === 'No disponible'
-      ? `Ecografía ${formato}`
-      : `Ecografía ${formato} de ${dimensiones}`;
-
-  const reintentar = () => {
-    setFallo(false);
-    setIntento((actual) => actual + 1);
-  };
-
-  return (
-    <div className="flex flex-col gap-4">
-      {fallo ? (
-        <div className="flex flex-col gap-3">
-          <Callout tone="danger" role="alert" title="No se pudo cargar la imagen">
-            Comprueba la conexión y vuelve a intentarlo; el archivo original no se modifica.
-          </Callout>
-          <Button variant="outline" className="self-start" onClick={reintentar}>
-            Reintentar
-          </Button>
-        </div>
-      ) : (
-        <>
-          <ImageViewer
-            src={imagen.url}
-            alt={alt}
-            caption="Vista de solo lectura: los ajustes no modifican el archivo original."
-            analyzedRegion=""
-            zoom={zoom}
-            onZoomChange={setZoom}
-            pan={pan}
-            onPanChange={setPan}
-            brightness={brillo / 100}
-            contrast={contraste / 100}
-          />
-          <ControlesVista
-            brillo={brillo}
-            contraste={contraste}
-            onBrilloChange={setBrillo}
-            onContrasteChange={setContraste}
-            onAjustarAVentana={() => {
-              setZoom(1);
-              setPan({ x: 0, y: 0 });
-            }}
-            ajustadoAVentana={ajustadoAVentana}
-          />
-        </>
-      )}
-      <img
-        key={`${imagen.id}-${intento}`}
-        src={imagen.url}
-        alt=""
-        aria-hidden="true"
-        data-testid="visor-carga"
-        className="sr-only"
-        onError={() => setFallo(true)}
-      />
-    </div>
-  );
-}
+import { VisorEncabezado } from './VisorEncabezado';
+import { VisorHerramientas } from './VisorHerramientas';
+import { VisorLienzo } from './VisorLienzo';
+import { VisorMiniaturas } from './VisorMiniaturas';
+import { useVistaEcografia } from './useVistaEcografia';
 
 export interface DialogoVisorProps {
   /** Ecografías del caso, en el orden de navegación. */
   imagenes: ImagenCaso[];
-  /** Posición actual dentro de la lista. */
-  indice: number;
+  /** Imagen seleccionada por id; `null` si no hay selección. */
+  imagenId: string | null;
   /** Controla la apertura del diálogo. */
   abierto: boolean;
   /** Notifica el cierre o la apertura. */
   onOpenChange: (abierto: boolean) => void;
-  /** Notifica la nueva posición al navegar. */
-  onIndiceChange: (indice: number) => void;
+  /** Notifica la nueva imagen seleccionada por id. */
+  onImagenChange: (imagenId: string) => void;
+  /** Se abrió desde la página del caso. */
+  desdeCaso?: boolean;
+  /** Códigos disponibles para el encabezado. */
+  contexto?: { codigoCaso?: string; codigoPaciente?: string };
+  /** Refresca el listado para obtener una URL firmada vigente. */
+  onRefrescarImagenes?: () => Promise<void>;
 }
 
-/** Diálogo del visor con navegación, ajustes de vista, metadatos y descarga (HU-061). */
+/**
+ * Estación de visualización de ecografías: pantalla completa, miniaturas, lienzo,
+ * inspector de ajustes y metadatos, navegación y estado.
+ */
 export function DialogoVisor({
   imagenes,
-  indice,
+  imagenId,
   abierto,
   onOpenChange,
-  onIndiceChange,
+  onImagenChange,
+  desdeCaso = false,
+  contexto,
+  onRefrescarImagenes,
 }: DialogoVisorProps) {
-  if (imagenes.length === 0) return null;
+  const posicion = imagenes.findIndex((item) => item.id === imagenId);
+  const imagen = posicion >= 0 ? imagenes[posicion] : undefined;
+  const vista = useVistaEcografia(imagen?.id ?? '');
+  const [dimensiones, setDimensiones] = useState({ ancho: 0, alto: 0 });
+  const [actualizando, setActualizando] = useState(false);
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
 
-  const posicion = Math.min(Math.max(indice, 0), imagenes.length - 1);
-  const imagen = imagenes[posicion]!;
+  const refrescar = useCallback(async () => {
+    if (!onRefrescarImagenes) return;
+    setActualizando(true);
+    try {
+      await onRefrescarImagenes();
+    } catch {
+      // El error de carga sigue visible; no se añaden parámetros ni reintentos automáticos.
+    } finally {
+      setActualizando(false);
+    }
+  }, [onRefrescarImagenes]);
+
+  const { reajustarPan } = vista;
+  const limiteX = (dimensiones.ancho * (vista.zoom - 1)) / 2;
+  const limiteY = (dimensiones.alto * (vista.zoom - 1)) / 2;
+  const limites = { x: limiteX, y: limiteY };
+
+  useEffect(() => {
+    reajustarPan({ x: limiteX, y: limiteY });
+  }, [limiteX, limiteY, reajustarPan]);
+
+  if (!imagen) return null;
+
   const total = imagenes.length;
+  const formato = imagen.formato.toUpperCase();
+  const dimensionesTexto = formatearDimensiones(imagen.ancho, imagen.alto);
+
+  const navegar = (delta: number) => {
+    const siguiente = imagenes[posicion + delta];
+    if (siguiente) onImagenChange(siguiente.id);
+  };
+
+  const alTeclear = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const objetivo = event.target as HTMLElement;
+    if (objetivo.closest('input, textarea, select, [contenteditable="true"]')) return;
+    event.preventDefault();
+    navegar(event.key === 'ArrowLeft' ? -1 : 1);
+  };
 
   return (
     <Dialog
       open={abierto}
       onOpenChange={onOpenChange}
-      size="wide"
-      title={`Imagen ${posicion + 1} de ${total}`}
-      description="Ecografía del caso. Los ajustes de vista no modifican el archivo."
+      title="Visor de ecografías"
+      description="Ecografía del caso en modo de solo lectura. Los ajustes no modifican la imagen almacenada."
+      hideHeader
+      className="visor-shell visor-clinical"
+      bodyClassName="visor-body"
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p aria-live="polite" className="text-sm text-muted-foreground">
-            Imagen {posicion + 1} de {total}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onIndiceChange(posicion - 1)}
-              disabled={posicion === 0}
-            >
-              <ChevronLeft aria-hidden="true" />
-              Anterior
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onIndiceChange(posicion + 1)}
-              disabled={posicion === total - 1}
-            >
-              Siguiente
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
+      <div className="visor-root">
+        <VisorEncabezado
+          imagen={imagen}
+          desdeCaso={desdeCaso}
+          {...(contexto ? { contexto } : {})}
+        />
+        <VisorHerramientas
+          zoom={vista.zoom}
+          ajustadoAVentana={vista.ajustadoAVentana}
+          restablecido={vista.restablecido}
+          posicion={posicion + 1}
+          total={total}
+          ajustesAbiertos={ajustesAbiertos}
+          onAcercar={() => vista.acercar(limites)}
+          onAlejar={() => vista.alejar(limites)}
+          onAjustarAVentana={vista.ajustarAVentana}
+          onRestablecer={vista.restablecer}
+          onAnterior={() => navegar(-1)}
+          onSiguiente={() => navegar(1)}
+          onAjustes={() => setAjustesAbiertos((valor) => !valor)}
+        />
+        <div className="visor-workbench" onKeyDown={alTeclear}>
+          <VisorMiniaturas
+            imagenes={imagenes}
+            seleccionadaId={imagen.id}
+            onSeleccionar={onImagenChange}
+          />
+          <VisorLienzo
+            imagen={imagen}
+            zoom={vista.zoom}
+            pan={vista.pan}
+            brillo={vista.brillo}
+            contraste={vista.contraste}
+            onPan={(pan) => vista.moverPan(pan, limites)}
+            onDimensiones={setDimensiones}
+            onRefrescar={refrescar}
+            actualizando={actualizando}
+          />
+          <aside className="visor-inspector" data-abierto={ajustesAbiertos ? 'true' : 'false'}>
+            <ControlesVista
+              brillo={vista.brillo}
+              contraste={vista.contraste}
+              onBrilloChange={vista.cambiarBrillo}
+              onContrasteChange={vista.cambiarContraste}
+            />
+            <MetadatosImagen imagen={imagen} />
+          </aside>
         </div>
-        <VistaImagen key={imagen.id} imagen={imagen} />
-        <MetadatosImagen imagen={imagen} />
-        <Button variant="outline" asChild className="self-start">
-          <a href={imagen.url} download={nombreDescarga(imagen)}>
-            <Download aria-hidden="true" />
-            Descargar imagen
-          </a>
-        </Button>
+        <div className="visor-status">
+          <span aria-live="polite">
+            Imagen {posicion + 1} de {total}
+          </span>
+          <span>
+            {formato} · {dimensionesTexto}
+          </span>
+          <span>
+            {vista.ajustadoAVentana
+              ? 'Ajustada a ventana'
+              : `Ampliación ${Math.round(vista.zoom * 100)} %`}{' '}
+            · Solo lectura
+          </span>
+        </div>
       </div>
     </Dialog>
   );

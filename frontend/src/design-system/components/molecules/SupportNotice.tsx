@@ -1,3 +1,4 @@
+import { cn } from '../../lib/cn';
 import { Callout } from './Callout';
 
 /** Contexto textual del aviso de apoyo. */
@@ -6,6 +7,8 @@ export type SupportNoticeContext = 'inferencia' | 'informe';
 export interface SupportNoticeProps {
   /** Superficie de uso para elegir el texto del aviso. */
   context: SupportNoticeContext;
+  /** Reduce el padding y la separación sin alterar el mensaje. */
+  compact?: boolean;
   /** Clases adicionales para el aviso. */
   className?: string;
 }
@@ -36,11 +39,16 @@ const NOTICE_COPY: Record<SupportNoticeContext, { title: string; description: st
  * ## Responsive
  * Hereda el layout fluido de `Callout`, sin cambios definidos por viewport.
  */
-export function SupportNotice({ context, className }: SupportNoticeProps) {
+export function SupportNotice({ context, compact = false, className }: SupportNoticeProps) {
   const copy = NOTICE_COPY[context];
 
   return (
-    <Callout role="note" tone="warning" title={copy.title} className={className}>
+    <Callout
+      role="note"
+      tone="warning"
+      title={copy.title}
+      className={cn(compact ? 'gap-2 p-3 [&_svg]:size-4' : undefined, className)}
+    >
       {copy.description}
     </Callout>
   );

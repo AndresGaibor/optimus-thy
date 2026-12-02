@@ -1,23 +1,23 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InferenciaPacientePage } from '../pages/medico/InferenciaPacientePage';
-
-const CASO = {
-  id: 'caso-demo',
-  codigo: 'CASO-0001',
-  paciente_id: 'pac-demo',
-  paciente_codigo: 'PAC-0001',
-  creado_en: '2026-05-10T09:00:00Z',
-};
 
 const PACIENTE = {
   id: 'pac-demo',
   codigo: 'PAC-0001',
   creado_en: '2026-03-10T10:15:00Z',
   total_casos: 1,
-  casos: [CASO],
+  casos: [
+    {
+      id: 'caso-demo',
+      codigo: 'CASO-0001',
+      paciente_id: 'pac-demo',
+      paciente_codigo: 'PAC-0001',
+      creado_en: '2026-05-10T09:00:00Z',
+    },
+  ],
 };
 
 const IMAGEN = {
@@ -32,39 +32,6 @@ const IMAGEN = {
   creado_en: '2026-05-10T09:00:00Z',
   url: 'https://storage.local/caso-demo/eco.png',
   url_expira_en: 600,
-};
-
-const NODULO = {
-  indice: 1,
-  clase: 'benigno',
-  confianza: 0.87,
-  probabilidad_benigno: 0.91,
-  probabilidad_maligno: 0.09,
-  caja: { x: 78, y: 96, w: 140, h: 143 },
-  region_analizada: { xmin: 64, ymin: 82, xmax: 232, ymax: 253 },
-  pixeles_mascara: 8178,
-  artefactos: {
-    mascara_url: 'https://storage.local/mascara.png',
-    mgac_url: 'https://storage.local/mgac.png',
-    xml_url: 'https://storage.local/resultado.xml',
-    superposicion_url: 'https://storage.local/superposicion.png',
-  },
-};
-
-const INFERENCIA = {
-  id: 'inferencia-demo',
-  imagen_id: 'imagen-demo',
-  modelo: { id: 'modelo-demo', nombre: 'Nodo', version: '1.0' },
-  resultado: 'benigno',
-  confianza: 0.93,
-  tiempo_ms: 11800,
-  ancho: 314,
-  alto: 402,
-  version_contrato: '1.1',
-  huella_modelos: 'a74d',
-  umbrales: { max_nodulos: 3 },
-  creado_en: '2026-05-10T09:05:00Z',
-  nodulos: [NODULO],
 };
 
 const CONSENTIMIENTO = {
@@ -94,58 +61,62 @@ function montarApp() {
   );
 }
 
-describe('inferencia del paciente', () => {
+describe('espacio de inferencia del paciente', () => {
   let respuestaPaciente: { status: number; body: unknown };
   let imagenes: unknown[];
   let resultados: unknown[];
   let consentimientos: unknown[];
-  let estadoTrabajo = 'completado';
-  let errorTrabajo: string | null = null;
+  let estadoEncolado: string;
+  let estadoConsulta: string;
+  let errorConsulta: string | null;
+  let fallarConsentimientos: boolean;
+  let provocarFalloResultados: boolean;
+  let fallarResultados: boolean;
 
   beforeEach(() => {
     vi.restoreAllMocks();
     respuestaPaciente = { status: 200, body: PACIENTE };
     imagenes = [IMAGEN];
-    resultados = [INFERENCIA];
+    resultados = [{ id: 'inferencia-demo', imagen_id: 'imagen-demo' }];
     consentimientos = [CONSENTIMIENTO];
-    estadoTrabajo = 'completado';
-    errorTrabajo = null;
+    estadoEncolado = 'pendiente';
+    estadoConsulta = 'completado';
+    errorConsulta = null;
+    fallarConsentimientos = false;
+    provocarFalloResultados = false;
+    fallarResultados = false;
 
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = input instanceof Request ? input.url : String(input);
       const metodo = input instanceof Request ? input.method : 'GET';
       if (url.includes('/casos/') && url.includes('/imagenes')) {
-        if (metodo === 'POST') {
-          return responderJson(IMAGEN, 201);
-        }
+        if (metodo === 'POST') return responderJson(IMAGEN, 201);
         return responderJson({ total: imagenes.length, items: imagenes });
       }
-      if (url.includes('/inferencias')) {
+      if (url.includes('/casos/') && url.includes('/inferencias')) {
+        if (fallarResultados) return responderJson({ error: {} }, 500);
         return responderJson({ total: resultados.length, items: resultados });
       }
-      if (url.includes('/consentimientos')) {
+      if (url.includes('/casos/') && url.includes('/consentimientos')) {
+        if (fallarConsentimientos) return responderJson({ error: {} }, 500);
         return responderJson({ total: consentimientos.length, items: consentimientos });
       }
+      if (url.endsWith('/casos/caso-demo')) return responderJson({ id: 'caso-demo' });
       if (url.endsWith('/trabajos') && metodo === 'POST') {
         return responderJson(
-          {
-            id: 'trabajo-demo',
-            tipo: 'inferencia',
-            estado: 'pendiente',
-            intentos: 0,
-            max_intentos: 3,
-          },
+          { id: 'trabajo-demo', tipo: 'inferencia', estado: estadoEncolado, intentos: 0 },
           201,
         );
       }
       if (url.includes('/trabajos/')) {
+        if (provocarFalloResultados && estadoConsulta === 'completado') fallarResultados = true;
         return responderJson({
           id: 'trabajo-demo',
           tipo: 'inferencia',
-          estado: estadoTrabajo,
+          estado: estadoConsulta,
           intentos: 1,
           max_intentos: 3,
-          error_detalle: errorTrabajo,
+          error_detalle: errorConsulta,
         });
       }
       if (/\/pacientes\/[^/?]+$/.test(url)) {
@@ -157,40 +128,51 @@ describe('inferencia del paciente', () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch;
   });
 
-  it('muestra la ecografía, el apoyo y la evidencia por nódulo', async () => {
-    montarApp();
+  async function seleccionarPrimera() {
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Inferencia de IA' });
+    await user.click(await screen.findByRole('button', { name: 'Seleccionar ecografía 1' }));
+    await screen.findByText('Vigente');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeEnabled(),
+    );
+    return user;
+  }
 
-    expect(
-      await screen.findByRole('heading', { name: 'Inferencia del paciente' }),
-    ).toBeInTheDocument();
+  it('exige una selección explícita antes de habilitar el análisis', async () => {
+    montarApp();
+    const user = await seleccionarPrimera();
+
+    expect(screen.getByText('Preparar análisis')).toBeInTheDocument();
     expect(screen.getByText('Resultado de IA: apoyo, no diagnóstico')).toBeInTheDocument();
-    expect(
-      await screen.findByRole('img', { name: 'Ecografía de 314 por 402 píxeles' }),
-    ).toBeInTheDocument();
-    expect(await screen.findByText('Nódulo 1: Benigno')).toBeInTheDocument();
-    expect(screen.getByText(/Confianza del resultado/)).toBeInTheDocument();
-    expect(screen.getByText('Confianza del detector')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Máscara del nódulo 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Analizar' })).toBeEnabled();
+    expect(await screen.findByText('1 inferencia cargada.')).toBeInTheDocument();
+    const iniciar = screen.getByRole('button', { name: 'Iniciar análisis' });
+    expect(iniciar).toBeEnabled();
+    expect(screen.getByRole('img', { name: 'Ecografía seleccionada PNG' })).toBeInTheDocument();
+
+    expect(screen.queryByText(/Nódulo 1/)).not.toBeInTheDocument();
+    expect(user).toBeDefined();
   });
 
-  it('invita a subir una ecografía cuando el caso está vacío', async () => {
+  it('mantiene el botón deshabilitado sin una miniatura elegida', async () => {
+    montarApp();
+    await screen.findByRole('heading', { name: 'Inferencia de IA' });
+    await screen.findByRole('button', { name: 'Seleccionar ecografía 1' });
+
+    expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Abrir visor' })).toBeDisabled();
+  });
+
+  it('distingue el caso sin ecografías y sin inferencias', async () => {
     imagenes = [];
     resultados = [];
     montarApp();
 
     expect(await screen.findByText('Sin ecografías')).toBeInTheDocument();
-    expect(screen.getByText('Sin inferencias')).toBeInTheDocument();
+    expect(await screen.findByText('Sin inferencias cargadas.')).toBeInTheDocument();
   });
 
-  it('muestra el estado sin casos del paciente', async () => {
-    respuestaPaciente = { status: 200, body: { ...PACIENTE, total_casos: 0, casos: [] } };
-    montarApp();
-
-    expect(await screen.findByText('Sin casos registrados')).toBeInTheDocument();
-  });
-
-  it('reintenta la carga del paciente', async () => {
+  it('reintenta la carga del paciente y conserva el espacio', async () => {
     respuestaPaciente = {
       status: 500,
       body: { error: { code: 'internal_error', message: 'Error de prueba' } },
@@ -202,88 +184,115 @@ describe('inferencia del paciente', () => {
     respuestaPaciente = { status: 200, body: PACIENTE };
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByText('Nódulo 1: Benigno')).toBeInTheDocument();
+    expect(await screen.findByText('Preparar análisis')).toBeInTheDocument();
+    expect(screen.getByText('PAC-0001')).toBeInTheDocument();
   });
 
-  it('bloquea el análisis sin consentimiento vigente', async () => {
+  it('bloquea el análisis con consentimiento no vigente sin culpar a una ausencia', async () => {
     consentimientos = [];
-    resultados = [];
     montarApp();
+    await screen.findByRole('heading', { name: 'Inferencia de IA' });
 
-    expect(await screen.findByText('Falta el consentimiento para inferir')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Analizar' })).toBeDisabled();
+    expect(await screen.findByText('No vigente')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Seleccionar ecografía 1' });
+    expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
+    expect(screen.getByText(/No hay consentimiento vigente/)).toBeInTheDocument();
+    expect(screen.queryByText(/Falta el consentimiento/)).not.toBeInTheDocument();
+  });
+
+  it('encola una imagen y muestra el estado real hasta completar', async () => {
+    montarApp();
+    const user = await seleccionarPrimera();
+    await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
+
+    expect(await screen.findByText('Inferencia en cola')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Iniciar análisis' })).not.toBeInTheDocument();
     expect(
-      screen.getByText('Falta un consentimiento vigente de atención de salud.'),
+      await screen.findByText('Inferencia completada', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
-  });
-
-  it('encola la inferencia y muestra el estado completado', async () => {
-    const user = userEvent.setup();
-    montarApp();
-
-    await screen.findByText('Nódulo 1: Benigno');
-    await user.click(screen.getByRole('button', { name: 'Analizar' }));
-
-    expect(await screen.findByText('Inferencia en cola…')).toBeInTheDocument();
-    expect(
-      await screen.findByText('Inferencia completada.', undefined, { timeout: 5000 }),
-    ).toBeInTheDocument();
-  });
-
-  it('avisa cuando el nódulo no trae artefactos', async () => {
-    resultados = [
-      {
-        ...INFERENCIA,
-        nodulos: [
-          {
-            ...NODULO,
-            artefactos: {
-              mascara_url: null,
-              mgac_url: null,
-              xml_url: null,
-              superposicion_url: null,
-            },
-          },
-        ],
-      },
-    ];
-    montarApp();
-
-    expect(await screen.findByText('Sin artefactos para este nódulo.')).toBeInTheDocument();
-  });
-
-  it('sube una ecografía y confirma la copia saneada', async () => {
-    const user = userEvent.setup();
-    montarApp();
-
-    await screen.findByRole('heading', { name: 'Inferencia del paciente' });
-    await screen.findByText('Nódulo 1: Benigno');
-    await user.click(screen.getByRole('button', { name: 'Subir ecografía' }));
-
-    const dialogo = await screen.findByRole('dialog');
-    const archivo = new File(['contenido sintético'], 'eco.png', { type: 'image/png' });
-    await user.upload(
-      within(dialogo).getByLabelText(/Selecciona una o varias ecografías PNG o JPEG/),
-      archivo,
+    expect(screen.getByRole('link', { name: 'Ver resultados' })).toHaveAttribute(
+      'href',
+      '/medico/casos/caso-demo?tab=resultados',
     );
-    expect(within(dialogo).getByText('Archivo seleccionado: eco.png')).toBeInTheDocument();
+    expect(await screen.findByText('1 inferencia cargada.')).toBeInTheDocument();
+  }, 10000);
 
-    await user.click(within(dialogo).getByRole('button', { name: 'Subir ecografía' }));
-    expect(await screen.findByText('Ecografía cargada y saneada.')).toBeInTheDocument();
-  });
-  it('explica cuando la imagen no parece una ecografía tiroidea', async () => {
-    estadoTrabajo = 'error';
-    errorTrabajo = 'imagen_no_parece_ecografia';
-    const user = userEvent.setup();
+  it('bloquea el cambio de caso mientras la inferencia sigue activa', async () => {
     montarApp();
+    const user = await seleccionarPrimera();
+    await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
 
-    await user.click(await screen.findByRole('button', { name: 'Analizar' }));
+    expect(await screen.findByText('Inferencia en cola')).toBeInTheDocument();
+    expect(screen.getByLabelText('Caso clínico')).toBeDisabled();
+  });
+
+  it('distingue un consentimiento no verificable de uno ausente', async () => {
+    fallarConsentimientos = true;
+    montarApp();
+    await screen.findByRole('heading', { name: 'Inferencia de IA' });
+
+    expect((await screen.findAllByText('Sin verificar')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/No verificable/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
+  });
+
+  it('informa si falla la carga de resultados después de completar', async () => {
+    montarApp();
+    provocarFalloResultados = true;
+    const user = await seleccionarPrimera();
+    await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
+
     expect(
       await screen.findByText(
-        'La imagen no parece una ecografía tiroidea. Selecciona una ecografía.',
+        'La inferencia terminó, pero no se pudieron cargar sus resultados.',
         undefined,
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reintentar carga de resultados' }),
+    ).toBeInTheDocument();
   }, 10000);
+
+  it('usa en_proceso de la respuesta inicial sin mantener En cola', async () => {
+    montarApp();
+    estadoEncolado = 'en_proceso';
+    const user = await seleccionarPrimera();
+    await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
+
+    expect(await screen.findByText('Analizando ecografía')).toBeInTheDocument();
+    expect(screen.queryByText('Inferencia en cola')).not.toBeInTheDocument();
+  });
+
+  it('muestra el error confirmado de la imagen', async () => {
+    montarApp();
+    estadoConsulta = 'error';
+    errorConsulta = 'imagen_no_parece_ecografia';
+    const user = await seleccionarPrimera();
+    await user.click(screen.getByRole('button', { name: 'Iniciar análisis' }));
+
+    expect(
+      await screen.findByText('Error confirmado', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('La imagen no parece una ecografía tiroidea. Selecciona una ecografía.'),
+    ).toBeInTheDocument();
+  }, 10000);
+
+  it('sube una ecografía desde la franja y confirma la copia saneada', async () => {
+    const user = userEvent.setup();
+    montarApp();
+    await screen.findByRole('heading', { name: 'Inferencia de IA' });
+    await user.click(await screen.findByRole('button', { name: 'Subir ecografía' }));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Subir ecografías' });
+    await user.upload(
+      within(dialogo).getByLabelText(/una o varias ecografías/),
+      new File(['contenido sintético'], 'eco.png', { type: 'image/png' }),
+    );
+    expect(within(dialogo).getByText('eco.png')).toBeInTheDocument();
+    await user.click(within(dialogo).getByRole('button', { name: 'Subir ecografía' }));
+
+    expect(await screen.findByText('Ecografía cargada y saneada.')).toBeInTheDocument();
+  });
 });

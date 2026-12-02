@@ -30,11 +30,11 @@ export const ConInstituciones: Story = {
     await canvas.findByText('Hospital Demo');
     const usuario = userEvent.setup();
     await expect(canvas.getByRole('button', { name: 'Nueva institución' })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole('button', { name: /editar institución hosp-demo/i }),
+    ).toBeVisible();
     await usuario.click(canvas.getByRole('button', { name: /acciones de hospital demo/i }));
     const menu = within(canvasElement.ownerDocument.body);
-    await expect(
-      menu.getByRole('menuitem', { name: /editar institución hosp-demo/i }),
-    ).toBeVisible();
     await expect(
       menu.getByRole('menuitem', { name: /desactivar institución hosp-demo/i }),
     ).toBeVisible();

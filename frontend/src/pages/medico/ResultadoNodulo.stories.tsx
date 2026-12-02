@@ -1,17 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import type { Inferencia } from '../../api/resultados';
 import { ResultadoNodulo } from './ResultadoNodulo';
 
-const meta = {
-  title: 'Aplicación/Médico/Resultado por nódulo',
-  component: ResultadoNodulo,
-  tags: ['ai-generated'],
-} satisfies Meta<typeof ResultadoNodulo>;
-
-export default meta;
-type Story = StoryObj<typeof meta>;
-
-const nodulo = {
+const NODULO = {
   indice: 1,
   clase: 'maligno',
   confianza: 0.91,
@@ -28,12 +20,42 @@ const nodulo = {
   },
 };
 
+const INFERENCIA: Inferencia = {
+  id: 'inferencia-demo',
+  imagen_id: 'imagen-demo',
+  modelo: { id: 'modelo-demo', nombre: 'Nodo', version: '1.0' },
+  resultado: 'maligno',
+  confianza: 0.93,
+  tiempo_ms: 11800,
+  ancho: 314,
+  alto: 402,
+  version_contrato: '1.1',
+  huella_modelos: 'a74d',
+  umbrales: { max_nodulos: 3 },
+  creado_en: '2026-05-10T09:05:00Z',
+  nodulos: [NODULO],
+};
+
+const meta = {
+  title: 'Aplicación/Médico/Resultado por nódulo',
+  component: ResultadoNodulo,
+  args: {
+    inferencia: INFERENCIA,
+    nodulo: NODULO,
+    indiceSeleccionado: 1,
+    onSeleccionarIndice: () => undefined,
+  },
+  tags: ['ai-generated'],
+} satisfies Meta<typeof ResultadoNodulo>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
 export const Maligno: Story = {
-  args: { nodulo, modelo: { nombre: 'Nodo', version: '1.0' }, creadoEn: '2026-05-10T09:05:00Z' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Nódulo 1: Maligno/)).toBeInTheDocument();
-    await expect(canvas.getAllByText('92 %').length).toBeGreaterThan(0);
+    await expect(canvas.getAllByText('Maligno').length).toBeGreaterThan(0);
+    await expect(canvas.getByText(/92/)).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: /Descargar XML/ })).toBeInTheDocument();
   },
 };

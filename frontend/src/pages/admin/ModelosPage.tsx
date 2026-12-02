@@ -1,194 +1,124 @@
-import { useCallback, useEffect, useState } from 'react';
-import { activarModelo, listarModelos, subirModelo, type ModeloIA } from '../../api/modelos';
-import {
-  Button,
-  Callout,
-  Dialog,
-  DialogClose,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-  Spinner,
-} from '../../design-system';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import type { ModeloIA } from '../../api/modelos';
+import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
+import { ModeloActivacionDialog } from './ModeloActivacionDialog';
+import { ModeloActivo } from './ModeloActivo';
+import { ModeloSubidaDialog } from './ModeloSubidaDialog';
 import { ModelosTabla } from './ModelosTabla';
+import { useModelosIA } from './useModelosIA';
 
+function textoDeVersiones(cantidad: number): string {
+  return cantidad === 1 ? '1 versión registrada' : `${cantidad} versiones registradas`;
+}
+
+/**
+ * Administración de los paquetes de pesos y de la versión activa.
+ *
+ * ## Cuándo usarlo
+ * Es la pantalla `/administrador/modelos`; requiere `ajustes.gestionar`.
+ * ## Cuándo no usarlo
+ * No muestra métricas de entrenamiento ni estado del servicio de IA.
+ * ## Anatomía
+ * Encabezado, mensajes operativos, superficie del modelo activo y panel de versiones con su pie.
+ * ## Accesibilidad
+ * Un solo `h1`; la sección de versiones se nombra con `aria-labelledby`; los avisos usan
+ * `role="status"` o `role="alert"` y los diálogos gestionan su foco.
+ * ## Responsive
+ * Todo ocupa el ancho disponible; en móvil los metadatos se apilan y la tabla desplaza en
+ * horizontal sin cortar acciones.
+ */
 export function ModelosPage() {
-  const [modelos, setModelos] = useState<ModeloIA[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const modelos = useModelosIA();
   const [subidaAbierta, setSubidaAbierta] = useState(false);
-  const [modeloAActivar, setModeloAActivar] = useState<ModeloIA | null>(null);
-  const [archivo, setArchivo] = useState<File | null>(null);
-  const [nombre, setNombre] = useState('');
-  const [version, setVersion] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const [progreso, setProgreso] = useState<number | null>(null);
+  const [porActivar, setPorActivar] = useState<ModeloIA | null>(null);
 
-  const cargarModelos = useCallback(async () => {
-    setCargando(true);
-    setError(null);
-    try {
-      setModelos(await listarModelos());
-    } catch {
-      setError('No se pudieron cargar los modelos. Inténtalo de nuevo.');
-    } finally {
-      setCargando(false);
-    }
-  }, []);
+  const activos = modelos.modelos.filter((modelo) => modelo.activo);
+  const ocupada = modelos.operacion !== null;
 
-  useEffect(() => {
-    void cargarModelos();
-  }, [cargarModelos]);
-
-  const subir = async () => {
-    if (!archivo || !nombre.trim() || !version.trim()) return;
-    setGuardando(true);
-    setError(null);
-    setProgreso(0);
-    try {
-      const modelo = await subirModelo(archivo, nombre.trim(), version.trim(), setProgreso);
-      setModelos((actuales) => [modelo, ...actuales]);
-      setAviso(`Se subió ${modelo.nombre} ${modelo.version}.`);
-      setSubidaAbierta(false);
-      setArchivo(null);
-      setNombre('');
-      setVersion('');
-    } catch (fallo) {
-      setError(
-        fallo instanceof Error
-          ? fallo.message
-          : 'No se pudo subir el archivo ZIP. Comprueba los datos y vuelve a intentarlo.',
-      );
-    } finally {
-      setGuardando(false);
-      setProgreso(null);
-    }
-  };
-
-  const activar = async () => {
-    if (!modeloAActivar) return;
-    setGuardando(true);
-    setError(null);
-    try {
-      const activado = await activarModelo(modeloAActivar.id);
-      setModelos((actuales) =>
-        actuales.map((modelo) => ({ ...modelo, activo: modelo.id === activado.id })),
-      );
-      setAviso(`Se activó ${activado.nombre} ${activado.version}.`);
-      setModeloAActivar(null);
-    } catch {
-      setError('No se pudo activar el modelo. Inténtalo de nuevo.');
-    } finally {
-      setGuardando(false);
-    }
+  const abrirSubida = () => {
+    if (ocupada) return;
+    setSubidaAbierta(true);
   };
 
   return (
-    <main className="flex flex-col gap-6">
+    <section className="flex flex-col gap-6">
       <PageHeader
         title="Modelos de IA"
-        description="Administra las versiones disponibles y elige cuál está activa."
+        description="Gestiona los paquetes de pesos y la versión activa del sistema."
         actions={
-          <Button
-            onClick={() => {
-              setAviso(null);
-              setSubidaAbierta(true);
-            }}
-          >
-            Subir modelos
+          <Button onClick={abrirSubida} disabled={ocupada}>
+            <Plus aria-hidden="true" className="size-4" />
+            Subir modelo
           </Button>
         }
       />
-      {error ? (
-        <Callout tone="danger" title="Error" role="alert">
-          {error}
-          <Button variant="outline" size="sm" onClick={() => void cargarModelos()}>
+
+      {modelos.aviso ? (
+        <Callout tone="success" role="status">
+          {modelos.aviso}
+        </Callout>
+      ) : null}
+
+      {modelos.cargando ? <Spinner size="lg" label="Cargando modelos de IA" /> : null}
+
+      {!modelos.cargando && modelos.errorCarga ? (
+        <div className="flex flex-col items-start gap-4">
+          <Callout tone="danger" title="No se pudieron cargar los modelos" role="alert">
+            Revisa la conexión y vuelve a intentarlo.
+          </Callout>
+          <Button variant="outline" onClick={() => void modelos.cargar()}>
             Reintentar
           </Button>
-        </Callout>
-      ) : null}
-      {aviso ? (
-        <Callout tone="success" title="Listo" role="status">
-          {aviso}
-        </Callout>
-      ) : null}
-      {cargando ? (
-        <Spinner size="lg" label="Cargando modelos de IA" />
-      ) : modelos.length === 0 ? (
-        <EmptyState
-          as="h2"
-          title="Sin modelos"
-          description="Sube un archivo ZIP con los pesos para empezar."
-          action={<Button onClick={() => setSubidaAbierta(true)}>Subir modelos</Button>}
-        />
-      ) : (
-        <ModelosTabla modelos={modelos} onActivar={setModeloAActivar} />
-      )}
-      <Dialog
-        open={subidaAbierta}
-        onOpenChange={setSubidaAbierta}
-        title="Subir modelos"
-        description="Selecciona el ZIP que contiene los tres pesos del modelo."
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="outline">Cancelar</Button>
-            </DialogClose>
-            <Button
-              onClick={() => void subir()}
-              disabled={!archivo || !nombre.trim() || !version.trim()}
-              loading={guardando}
-            >
-              Subir modelos
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {progreso !== null ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Subiendo… {Math.round(progreso * 100)} % de {archivo ? archivo.name : 'archivo'}
-            </p>
-          ) : null}
-          <Field label="Archivo ZIP" required>
-            <Input
-              type="file"
-              accept=".zip,application/zip"
-              onChange={(event) => setArchivo(event.currentTarget.files?.[0] ?? null)}
-            />
-          </Field>
-          <Field label="Nombre" required>
-            <Input value={nombre} onChange={(event) => setNombre(event.currentTarget.value)} />
-          </Field>
-          <Field label="Versión" required>
-            <Input value={version} onChange={(event) => setVersion(event.currentTarget.value)} />
-          </Field>
         </div>
-      </Dialog>
-      <Dialog
-        open={Boolean(modeloAActivar)}
-        onOpenChange={(open) => {
-          if (!open) setModeloAActivar(null);
-        }}
-        title="Activar modelo"
-        description={
-          modeloAActivar
-            ? `¿Quieres activar ${modeloAActivar.nombre} ${modeloAActivar.version}?`
-            : undefined
-        }
-        footer={
-          <>
-            <DialogClose asChild>
-              <Button variant="outline">Cancelar</Button>
-            </DialogClose>
-            <Button onClick={() => void activar()} loading={guardando}>
-              Confirmar activación
-            </Button>
-          </>
-        }
+      ) : null}
+
+      {!modelos.cargando && !modelos.errorCarga ? (
+        <>
+          <ModeloActivo activos={activos} hayVersiones={modelos.modelos.length > 0} />
+
+          <section aria-labelledby="versiones-registradas" className="flex flex-col gap-3">
+            <h2 id="versiones-registradas" className="text-lg font-semibold text-foreground">
+              Versiones registradas
+            </h2>
+            <DataPanel
+              footer={
+                <p className="text-sm text-muted-foreground">
+                  {textoDeVersiones(modelos.modelos.length)}
+                </p>
+              }
+            >
+              {modelos.modelos.length === 0 ? (
+                <EmptyState
+                  as="h3"
+                  title="Aún no hay versiones registradas"
+                  description="Sube un paquete ZIP con los pesos del modelo para registrarlo."
+                  action={<Button onClick={abrirSubida}>Subir modelo</Button>}
+                />
+              ) : (
+                <ModelosTabla
+                  modelos={modelos.modelos}
+                  ocupada={ocupada}
+                  onActivar={setPorActivar}
+                />
+              )}
+            </DataPanel>
+          </section>
+        </>
+      ) : null}
+
+      <ModeloSubidaDialog
+        abierto={subidaAbierta}
+        onCerrar={() => setSubidaAbierta(false)}
+        alSubir={(datos) => modelos.subir(datos)}
       />
-    </main>
+
+      <ModeloActivacionDialog
+        modelo={porActivar}
+        activos={activos}
+        onCerrar={() => setPorActivar(null)}
+        onConfirmar={(modelo) => modelos.activar(modelo)}
+      />
+    </section>
   );
 }

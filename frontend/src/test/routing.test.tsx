@@ -134,8 +134,8 @@ describe('guard de rol', () => {
     });
     montarApp('/login');
     await user.type(screen.getByLabelText(/correo/i), 'admin@test.com');
-    await user.type(screen.getByLabelText(/contraseña/i), 'pass');
-    await user.click(screen.getByRole('button', { name: /entrar/i }));
+    await user.type(screen.getByLabelText(/contraseña/i, { selector: 'input' }), 'pass');
+    await user.click(screen.getByRole('button', { name: /iniciar sesión/i }));
     expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
   });
 });

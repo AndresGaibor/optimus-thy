@@ -1,5 +1,5 @@
 import { Maximize2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import { Button } from '../../../design-system';
 import { DialogoVisor } from './DialogoVisor';
@@ -11,10 +11,18 @@ export interface AbrirVisorProps {
   etiqueta?: string;
 }
 
-/** Punto de montaje del visor de ecografías (HU-061). */
+/** Punto de montaje compatible del visor para consumidores que no usan la galería. */
 export function AbrirVisor({ imagenes, etiqueta = 'Abrir visor' }: AbrirVisorProps) {
   const [abierto, setAbierto] = useState(false);
-  const [indice, setIndice] = useState(0);
+  const [imagenId, setImagenId] = useState<string | null>(imagenes[0]?.id ?? null);
+
+  useEffect(() => {
+    setImagenId((actual) =>
+      actual !== null && imagenes.some((imagen) => imagen.id === actual)
+        ? actual
+        : (imagenes[0]?.id ?? null),
+    );
+  }, [imagenes]);
 
   if (imagenes.length === 0) return null;
 
@@ -23,7 +31,7 @@ export function AbrirVisor({ imagenes, etiqueta = 'Abrir visor' }: AbrirVisorPro
       <Button
         variant="outline"
         onClick={() => {
-          setIndice(0);
+          setImagenId(imagenes[0]?.id ?? null);
           setAbierto(true);
         }}
       >
@@ -32,10 +40,10 @@ export function AbrirVisor({ imagenes, etiqueta = 'Abrir visor' }: AbrirVisorPro
       </Button>
       <DialogoVisor
         imagenes={imagenes}
-        indice={indice}
+        imagenId={imagenId}
         abierto={abierto}
         onOpenChange={setAbierto}
-        onIndiceChange={setIndice}
+        onImagenChange={setImagenId}
       />
     </>
   );

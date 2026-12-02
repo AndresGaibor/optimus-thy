@@ -5,19 +5,23 @@ interface PieConclusionProps {
   paso: Paso;
   enviando: boolean;
   errorEnvio: boolean;
+  incierto: boolean;
   onVolver: () => void;
   onRevisar: () => void;
   onEnviar: () => void;
+  onCerrar: () => void;
 }
 
-/** Acciones al pie del diálogo según el paso; en lectura solo permite cerrar. */
+/** Acciones al pie del diálogo según el paso; durante el envío no permite cerrar ni volver. */
 export function PieConclusion({
   paso,
   enviando,
   errorEnvio,
+  incierto,
   onVolver,
   onRevisar,
   onEnviar,
+  onCerrar,
 }: PieConclusionProps) {
   if (paso === 'consulta') {
     return (
@@ -43,13 +47,16 @@ export function PieConclusion({
       </>
     );
   }
+  if (incierto) {
+    return <Button onClick={onCerrar}>Cerrar</Button>;
+  }
   return (
     <>
       <Button variant="outline" disabled={enviando} onClick={onVolver}>
-        Volver
+        Volver a editar
       </Button>
       <Button loading={enviando} onClick={onEnviar}>
-        {errorEnvio ? 'Reintentar envío' : 'Enviar conclusión'}
+        {errorEnvio ? 'Reintentar registro' : 'Registrar conclusión'}
       </Button>
     </>
   );

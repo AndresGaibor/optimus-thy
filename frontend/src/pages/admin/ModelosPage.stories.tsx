@@ -4,26 +4,36 @@ import { expect, within, userEvent } from 'storybook/test';
 import { crearHandlers } from '../../mocks/handlers';
 import { ModelosPage } from './ModelosPage';
 
-const modelosDemo = [
-  {
-    id: 'modelo-demo-activo',
-    nombre: 'Nódulo demo',
-    version: '1.2.0',
-    hash_pesos: 'a1b2c3d4e5f67890-demo',
-    ruta_pesos: null,
-    activo: true,
-    creado_en: '2026-05-10T09:00:00Z',
-  },
-  {
-    id: 'modelo-demo-inactivo',
-    nombre: 'Nódulo demo',
-    version: '1.1.0',
-    hash_pesos: '0987fedcba654321-demo',
-    ruta_pesos: null,
-    activo: false,
-    creado_en: '2026-04-10T09:00:00Z',
-  },
-];
+type ModeloStory = {
+  id: string;
+  nombre: string;
+  version: string;
+  hash_pesos: string;
+  ruta_pesos: string | null;
+  activo: boolean;
+  creado_en: string;
+};
+
+const activoDemo: ModeloStory = {
+  id: 'modelo-demo-activo',
+  nombre: 'idi-086',
+  version: 'v1.0',
+  hash_pesos: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
+  ruta_pesos: null,
+  activo: true,
+  creado_en: '2026-05-10T09:00:00Z',
+};
+
+const inactivoDemo: ModeloStory = {
+  id: 'modelo-demo-inactivo',
+  nombre: 'idi-086',
+  version: 'v0.9',
+  hash_pesos: '0987fedcba6543210987fedcba6543210987fedcba6543210987fedcba654321',
+  ruta_pesos: null,
+  activo: false,
+  creado_en: '2026-04-10T09:00:00Z',
+};
+
 const meta = {
   title: 'Aplicación/Administrador/Modelos de IA',
   component: ModelosPage,
@@ -34,53 +44,106 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const handlersModelos = (escenario: 'lista' | 'vacio' | 'error' | 'cargando') => [
-  ...crearHandlers('ok'),
-  http.get(/\/modelos-ia$/, async () => {
-    if (escenario === 'cargando') await delay('infinite');
-    if (escenario === 'error')
-      return HttpResponse.json(
-        { error: { code: 'error', message: 'Error de prueba' } },
-        { status: 500 },
-      );
-    return HttpResponse.json(escenario === 'vacio' ? [] : modelosDemo);
-  }),
-  http.post(/\/modelos-ia\/[^/]+\/activar$/, () =>
-    HttpResponse.json({ ...modelosDemo[1], activo: true }),
-  ),
-  http.post(/\/modelos-ia$/, () => HttpResponse.json(modelosDemo[0], { status: 201 })),
-];
+function handlersModelos(
+  escenario: 'lista' | 'vacio' | 'error' | 'cargando' | 'sin-activo' | 'varios-activos',
+  iniciales: ModeloStory[] = [activoDemo, inactivoDemo],
+) {
+  let estado = iniciales.map((modelo) => ({ ...modelo }));
+  return [
+    ...crearHandlers('ok'),
+    http.get(/\/modelos-ia$/, async () => {
+      if (escenario === 'cargando') await delay('infinite');
+      if (escenario === 'error')
+        return HttpResponse.json(
+          { error: { code: 'error', message: 'Error de prueba' } },
+          { status: 500 },
+        );
+      if (escenario === 'vacio') return HttpResponse.json([]);
+      if (escenario === 'sin-activo') {
+        estado = estado.map((modelo) => ({ ...modelo, activo: false }));
+      }
+      if (escenario === 'varios-activos') estado = estado.map((m) => ({ ...m, activo: true }));
+      return HttpResponse.json(estado);
+    }),
+    http.post(/\/modelos-ia\/[^/]+\/activar$/, async ({ request }) => {
+      const id = request.url.split('/').slice(-2)[0];
+      estado = estado.map((modelo) => ({ ...modelo, activo: modelo.id === id }));
+      const activado = estado.find((modelo) => modelo.id === id);
+      return HttpResponse.json(activado);
+    }),
+    http.post(/\/modelos-ia\/paquetes$/, () =>
+      HttpResponse.json({ id: 'paquete-demo' }, { status: 202 }),
+    ),
+    http.put(
+      /\/modelos-ia\/paquetes\/[^/]+\/trozos\/\d+$/,
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+    http.post(/\/modelos-ia\/paquetes\/[^/]+\/cerrar$/, () =>
+      HttpResponse.json(
+        { ...inactivoDemo, id: 'modelo-nuevo', version: 'v1.1', activo: false },
+        { status: 201 },
+      ),
+    ),
+  ];
+}
 
 export const Lista: Story = {
   parameters: { msw: { handlers: handlersModelos('lista') } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('table', { name: 'Modelos de IA' });
-    await expect(canvas.getByText('Activo')).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Subir modelos' }));
-    await expect(
-      await within(document.body).findByRole('dialog', { name: 'Subir modelos' }),
-    ).toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
+    await canvas.findByRole('table', { name: 'Versiones registradas de modelos de IA' });
+    await expect(canvas.getByRole('heading', { level: 2, name: 'idi-086' })).toBeInTheDocument();
+    await expect(canvas.getByText('2 versiones registradas')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Activar' }));
-    const dialog = await within(document.body).findByRole('dialog', { name: 'Activar modelo' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirmar activación' }));
-    await expect(await canvas.findByText('Se activó Nódulo demo 1.1.0.')).toBeInTheDocument();
+    const dialogo = await within(document.body).findByRole('dialog', { name: 'Activar modelo' });
+    await expect(within(dialogo).getByText('idi-086 v0.9')).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar activación' }));
+    await expect(await canvas.findByText('Se activó idi-086 v0.9.')).toBeInTheDocument();
   },
 };
 
 export const Vacio: Story = {
-  parameters: { msw: { handlers: handlersModelos('vacio') } },
+  parameters: { msw: { handlers: handlersModelos('vacio', []) } },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText('Sin modelos');
+    await within(canvasElement).findByText('Aún no hay versiones registradas');
+  },
+};
+
+export const SinModeloActivo: Story = {
+  parameters: { msw: { handlers: handlersModelos('sin-activo') } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('No hay ningún modelo activo');
+  },
+};
+
+export const VariosActivos: Story = {
+  parameters: { msw: { handlers: handlersModelos('varios-activos') } },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText('Inconsistencia de modelos activos');
   },
 };
 
 export const ErrorDeCarga: Story = {
   parameters: { msw: { handlers: handlersModelos('error') } },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(
-      'No se pudieron cargar los modelos. Inténtalo de nuevo.',
+    await within(canvasElement).findByText('No se pudieron cargar los modelos');
+  },
+};
+
+export const Subida: Story = {
+  parameters: { msw: { handlers: handlersModelos('lista') } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Subir modelo' }));
+    const dialogo = await within(document.body).findByRole('dialog', { name: 'Subir modelo' });
+    await expect(within(dialogo).getByText('best_bgaunet.keras')).toBeInTheDocument();
+    await expect(
+      within(dialogo).getByText('El servidor comprobará el contenido del paquete.'),
+    ).toBeInTheDocument();
+    await expect(within(dialogo).getByLabelText(/^versión/i)).toHaveAttribute(
+      'placeholder',
+      'v1.0',
     );
   },
 };

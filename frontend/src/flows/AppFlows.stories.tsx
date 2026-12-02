@@ -43,14 +43,16 @@ export const MedicoDelAccesoAPacientes: Story = {
     const canvas = within(canvasElement);
 
     await step('Redirige a la pantalla de acceso', async () => {
-      await expect(await canvas.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+      await expect(
+        await canvas.findByRole('button', { name: 'Iniciar sesión' }),
+      ).toBeInTheDocument();
       await expect(canvas.getByLabelText(/correo electrónico/i)).toBeInTheDocument();
     });
 
     await step('Inicia sesión como médica de demostración', async () => {
       await userEvent.type(canvas.getByLabelText(/correo electrónico/i), 'medico@demo.test');
-      await userEvent.type(canvas.getByLabelText(/contraseña/i), 'clave-demo');
-      await userEvent.click(canvas.getByRole('button', { name: 'Entrar' }));
+      await userEvent.type(canvas.getByLabelText(/^contraseña/i), 'clave-demo');
+      await userEvent.click(canvas.getByRole('button', { name: 'Iniciar sesión' }));
     });
 
     await step('Llega a pacientes con navegación lateral de médico', async () => {
@@ -63,7 +65,9 @@ export const MedicoDelAccesoAPacientes: Story = {
     await step('Cierra sesión y vuelve al acceso', async () => {
       await userEvent.click(canvas.getByRole('button', { name: /médica demo/i }));
       await userEvent.click(canvas.getByRole('button', { name: 'Cerrar sesión' }));
-      await expect(await canvas.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+      await expect(
+        await canvas.findByRole('button', { name: 'Iniciar sesión' }),
+      ).toBeInTheDocument();
     });
   },
 };
@@ -90,10 +94,12 @@ export const AdministradorUsuariosYRoles: Story = {
     const canvas = within(canvasElement);
 
     await step('Inicia sesión con la cuenta administrativa sintética', async () => {
-      await expect(await canvas.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+      await expect(
+        await canvas.findByRole('button', { name: 'Iniciar sesión' }),
+      ).toBeInTheDocument();
       await userEvent.type(canvas.getByLabelText(/correo electrónico/i), 'admin@demo.test');
-      await userEvent.type(canvas.getByLabelText(/contraseña/i), 'clave-demo');
-      await userEvent.click(canvas.getByRole('button', { name: 'Entrar' }));
+      await userEvent.type(canvas.getByLabelText(/^contraseña/i), 'clave-demo');
+      await userEvent.click(canvas.getByRole('button', { name: 'Iniciar sesión' }));
       await expect(
         await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
       ).toBeInTheDocument();
@@ -271,7 +277,9 @@ export const RecuperacionDeContrasena: Story = {
     const canvas = within(canvasElement);
 
     await step('Abre la recuperación desde el acceso', async () => {
-      await expect(await canvas.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+      await expect(
+        await canvas.findByRole('button', { name: 'Iniciar sesión' }),
+      ).toBeInTheDocument();
       await userEvent.click(canvas.getByRole('link', { name: '¿Olvidaste tu contraseña?' }));
       await expect(
         await canvas.findByRole('heading', { name: 'Recuperar contraseña' }),
@@ -284,7 +292,9 @@ export const RecuperacionDeContrasena: Story = {
         'persona.demo@example.test',
       );
       await userEvent.click(canvas.getByRole('button', { name: 'Enviar enlace' }));
-      await expect(await canvas.findByText(/solicitud recibida/i)).toBeInTheDocument();
+      await expect(
+        await canvas.findByRole('heading', { name: 'Revisa tu correo' }),
+      ).toBeInTheDocument();
       await expect(
         canvas.getByText(/si el correo pertenece a una cuenta activa/i),
       ).toBeInTheDocument();

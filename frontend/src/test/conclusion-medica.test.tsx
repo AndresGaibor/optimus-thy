@@ -2,8 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DecisionRegistrada } from '../api/decisiones';
+import type { Inferencia } from '../api/resultados';
 import { ConclusionMedica } from '../pages/medico/ConclusionMedica';
 import type { CategoriaConclusion } from '../pages/medico/conclusion/compartidos';
+import { ResultadoConclusion } from '../pages/medico/resultados/ResultadoConclusion';
+import { formatearProbabilidad } from '../pages/medico/resultadosFormato';
 
 const INFERENCIA = {
   id: 'inferencia-1',
@@ -16,6 +19,22 @@ const INFERENCIA = {
 
 const NOTA_VALIDA = 'Nódulo sólido de bordes regulares; correlacionar con ecografía de control.';
 const OBSERVACIONES = 'Aceptada tras revisar la ecografía de control.';
+
+const INFERENCIA_COMPLETA: Inferencia = {
+  id: INFERENCIA.id,
+  imagen_id: 'imagen-1',
+  modelo: { id: 'modelo-1', nombre: 'Swin', version: '1.0' },
+  resultado: INFERENCIA.resultado,
+  confianza: INFERENCIA.confianza,
+  tiempo_ms: 1200,
+  ancho: 300,
+  alto: 300,
+  version_contrato: '1.1',
+  huella_modelos: 'huella-modelos',
+  umbrales: { max_nodulos: 3 },
+  creado_en: INFERENCIA.creado_en,
+  nodulos: [],
+};
 
 const DECISION: DecisionRegistrada = {
   decision: 'acepta',
@@ -78,7 +97,7 @@ async function montarFormulario() {
 
 async function completarYRevisar(user: UserEvent, categoria: CategoriaConclusion = 'acepta') {
   await user.selectOptions(screen.getByLabelText(/^Categoría/), categoria);
-  await user.type(screen.getByLabelText(/^Nota/), NOTA_VALIDA);
+  await user.type(screen.getByLabelText(/^Observaciones/), NOTA_VALIDA);
   await user.click(screen.getByRole('button', { name: 'Revisar conclusión' }));
 }
 
@@ -88,7 +107,7 @@ describe('ConclusionMedica', () => {
     const dialogo = screen.getByRole('dialog');
 
     expect(within(dialogo).getByText('Maligno')).toBeInTheDocument();
-    expect(within(dialogo).getByText('87.0 %')).toBeInTheDocument();
+    expect(within(dialogo).getByText(formatearProbabilidad(0.87))).toBeInTheDocument();
     expect(within(dialogo).getByText('La predicción no se modifica')).toBeInTheDocument();
     expect(within(dialogo).queryByText(/no se guardará|no se enviará/i)).not.toBeInTheDocument();
   });
@@ -109,7 +128,7 @@ describe('ConclusionMedica', () => {
     await montarFormulario();
 
     await user.selectOptions(screen.getByLabelText(/^Categoría/), 'corrige');
-    await user.type(screen.getByLabelText(/^Nota/), 'Muy corta');
+    await user.type(screen.getByLabelText(/^Observaciones/), 'Muy corta');
     await user.click(screen.getByRole('button', { name: 'Revisar conclusión' }));
 
     expect(screen.getByText('La nota debe tener al menos 10 caracteres.')).toBeInTheDocument();
@@ -122,7 +141,7 @@ describe('ConclusionMedica', () => {
     const { onAbiertaChange, onRegistrada } = await montarFormulario();
 
     await completarYRevisar(user);
-    await user.click(screen.getByRole('button', { name: 'Enviar conclusión' }));
+    await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
 
     await waitFor(() => expect(onAbiertaChange).toHaveBeenCalledWith(false));
     expect(onRegistrada).toHaveBeenCalledWith(DECISION);
@@ -145,7 +164,7 @@ describe('ConclusionMedica', () => {
     const { onAbiertaChange } = await montarFormulario();
 
     await completarYRevisar(user);
-    await user.click(screen.getByRole('button', { name: 'Enviar conclusión' }));
+    await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
 
     expect(await screen.findByText('Conclusión ya registrada')).toBeInTheDocument();
     expect(screen.getByText('Acepto el resultado')).toBeInTheDocument();
@@ -177,12 +196,12 @@ describe('ConclusionMedica', () => {
     const { onAbiertaChange } = await montarFormulario();
 
     await completarYRevisar(user);
-    await user.click(screen.getByRole('button', { name: 'Enviar conclusión' }));
+    await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
 
     expect(await screen.findByText('No se pudo registrar la conclusión')).toBeInTheDocument();
     expect(screen.queryByText(/Traceback secreto/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Reintentar envío' }));
+    await user.click(screen.getByRole('button', { name: 'Reintentar registro' }));
     await waitFor(() => expect(onAbiertaChange).toHaveBeenCalledWith(false));
   });
 
@@ -205,10 +224,10 @@ describe('ConclusionMedica', () => {
     await montarFormulario();
 
     await completarYRevisar(user, 'descarta');
-    await user.click(screen.getByRole('button', { name: 'Volver' }));
+    await user.click(screen.getByRole('button', { name: 'Volver a editar' }));
 
     expect(screen.getByLabelText(/^Categoría/)).toHaveValue('descarta');
-    expect(screen.getByLabelText(/^Nota/)).toHaveValue(NOTA_VALIDA);
+    expect(screen.getByLabelText(/^Observaciones/)).toHaveValue(NOTA_VALIDA);
     expect(screen.getByRole('heading', { name: 'Conclusión del médico' })).toBeInTheDocument();
   });
 
@@ -219,5 +238,86 @@ describe('ConclusionMedica', () => {
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(onAbiertaChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('ResultadoConclusion con registro incierto', () => {
+  function montarContenedor() {
+    let decisionDisponible = false;
+    const fetchContenedor = vi.fn(async (entrada: Request) => {
+      const url = new URL(entrada.url, 'http://localhost');
+      if (entrada.method === 'POST' && url.pathname.endsWith('/decision')) {
+        throw new TypeError('Fallo de red simulado');
+      }
+      if (entrada.method === 'GET' && url.pathname.endsWith('/decision')) {
+        return decisionDisponible ? responder(DECISION) : responder(ERROR_SIN_DECISION, 404);
+      }
+      return responder({ error: { code: 'no_encontrado' } }, 404);
+    });
+    vi.stubGlobal('fetch', fetchContenedor);
+    render(<ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" />);
+    return {
+      fetchContenedor,
+      habilitarDecision: () => {
+        decisionDisponible = true;
+      },
+    };
+  }
+
+  async function provocarRegistroIncierto(user: UserEvent) {
+    await user.click(await screen.findByRole('button', { name: 'Registrar conclusión' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Conclusión del médico' });
+    await completarYRevisar(user);
+    await user.click(within(dialogo).getByRole('button', { name: 'Registrar conclusión' }));
+    expect(await screen.findByText('No se pudo confirmar el registro')).toBeInTheDocument();
+  }
+
+  async function cerrarYEsperarContenedor(user: UserEvent) {
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    return screen.findByRole('button', { name: 'Registrar conclusión' });
+  }
+
+  it('consulta la decisión real al reabrir y la muestra en lectura', async () => {
+    const user = userEvent.setup();
+    const { fetchContenedor, habilitarDecision } = montarContenedor();
+
+    await provocarRegistroIncierto(user);
+    const reabrir = await cerrarYEsperarContenedor(user);
+
+    habilitarDecision();
+    await user.click(reabrir);
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(await within(dialogo).findByText('Conclusión ya registrada')).toBeInTheDocument();
+    expect(within(dialogo).getByText(OBSERVACIONES)).toBeInTheDocument();
+    expect(within(dialogo).getByText('usuario-7')).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole('button', { name: 'Revisar conclusión' }),
+    ).not.toBeInTheDocument();
+
+    const envios = fetchContenedor.mock.calls.filter(([entrada]) => entrada.method === 'POST');
+    expect(envios).toHaveLength(1);
+  });
+
+  it('conserva la advertencia y no reenvía si la decisión sigue sin determinarse', async () => {
+    const user = userEvent.setup();
+    const { fetchContenedor } = montarContenedor();
+
+    await provocarRegistroIncierto(user);
+    const reabrir = await cerrarYEsperarContenedor(user);
+
+    await user.click(reabrir);
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(
+      await within(dialogo).findByText('No se pudo confirmar el registro'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole('button', { name: /registrar conclusión/i }),
+    ).not.toBeInTheDocument();
+
+    const envios = fetchContenedor.mock.calls.filter(([entrada]) => entrada.method === 'POST');
+    expect(envios).toHaveLength(1);
   });
 });

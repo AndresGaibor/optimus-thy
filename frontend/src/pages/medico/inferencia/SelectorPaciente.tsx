@@ -1,117 +1,148 @@
-import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Button,
   Callout,
+  DataPanel,
   EmptyState,
-  Field,
   PageHeader,
-  Select,
+  Pagination,
+  SearchInput,
   Spinner,
   SupportNotice,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '../../../design-system';
-import { listarPacientes, type Paciente } from '../../../api/pacientes';
+import { useListadoPacientes } from '../useListadoPacientes';
 
-/**
- * Entrada a la inferencia cuando la URL no trae paciente: elige uno y abre su caso.
- *
- * El selector va asociado a su etiqueta mediante `Field`; el error es `role="alert"`
- * y la carga se anuncia con `Spinner` etiquetado.
- */
+/** Entrada a la inferencia: elige explícitamente un paciente para abrir su caso. */
 export function SelectorPaciente() {
   const navigate = useNavigate();
-  const [pacientes, setPacientes] = useState<Paciente[]>([]);
-  const [seleccionado, setSeleccionado] = useState('');
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const listado = useListadoPacientes();
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setError(null);
-    const resultado = await listarPacientes({ limite: 100 });
-    if (!resultado.ok) {
-      setPacientes([]);
-      setError('No se pudieron cargar los pacientes. Reintenta la operación.');
-      setCargando(false);
-      return;
-    }
-    setPacientes(resultado.data.items);
-    const primero = resultado.data.items[0]?.id ?? '';
-    setSeleccionado((actual) =>
-      resultado.data.items.some((paciente) => paciente.id === actual) ? actual : primero,
-    );
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
-
-  if (cargando) {
-    return (
-      <section className="mx-auto w-full max-w-(--content-max-width) px-4 py-6">
-        <Spinner size="lg" label="Cargando pacientes" />
-      </section>
-    );
-  }
+  const seleccionar = (pacienteId: string) => {
+    navigate(`/medico/pacientes/${pacienteId}/inferencia`);
+  };
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Inferencia de IA"
-        description="Elige un paciente para revisar las ecografías de su caso más reciente."
+        description="Selecciona un paciente y un caso para analizar sus ecografías."
         actions={
           <Button asChild variant="outline">
             <Link to="/medico/pacientes">Ver pacientes</Link>
           </Button>
         }
       />
-      <SupportNotice context="inferencia" />
-      {error ? (
-        <Callout tone="danger" title="No se pudieron cargar los pacientes" role="alert">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span>{error}</span>
-            <Button variant="secondary" size="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Button>
+      <SupportNotice context="inferencia" compact />
+      <DataPanel
+        className="max-w-3xl"
+        filters={
+          <SearchInput
+            value={listado.busqueda}
+            onChange={(evento) => listado.setBusqueda(evento.target.value)}
+            onClear={listado.limpiarBusqueda}
+            placeholder="Buscar por código de paciente..."
+            label="Buscar pacientes para inferencia"
+            containerClassName="w-full"
+          />
+        }
+        footer={
+          listado.error === null && !listado.cargando && listado.total > 0 ? (
+            <Pagination
+              total={listado.total}
+              limit={listado.limite}
+              offset={listado.desplazamiento}
+              onOffsetChange={listado.setDesplazamiento}
+              itemLabel="paciente"
+            />
+          ) : undefined
+        }
+      >
+        {listado.cargando ? (
+          <div className="flex items-center justify-center p-10">
+            <Spinner size="lg" label="Cargando pacientes" />
           </div>
-        </Callout>
-      ) : pacientes.length === 0 ? (
-        <EmptyState
-          as="h2"
-          title="Todavía no hay pacientes"
-          description="Registra un paciente y su caso para poder analizar ecografías."
-          action={
-            <Button asChild>
-              <Link to="/medico/pacientes">Ir a pacientes</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <div className="flex max-w-xl flex-col gap-4">
-          <Field label="Paciente" hint="Se abre el caso más reciente del paciente.">
-            <Select
-              value={seleccionado}
-              onChange={(evento) => setSeleccionado(evento.currentTarget.value)}
-            >
-              {pacientes.map((paciente) => (
-                <option key={paciente.id} value={paciente.id}>
-                  {paciente.codigo} ·{' '}
-                  {paciente.total_casos === 1 ? '1 caso' : `${paciente.total_casos} casos`}
-                </option>
+        ) : listado.error ? (
+          <div className="p-4">
+            <Callout tone="danger" title="No se pudieron cargar los pacientes" role="alert">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <span>{listado.error}</span>
+                <Button variant="secondary" size="sm" onClick={listado.recargar}>
+                  Reintentar
+                </Button>
+              </div>
+            </Callout>
+          </div>
+        ) : listado.pacientes.length === 0 ? (
+          <div className="p-4">
+            {listado.q === '' ? (
+              <EmptyState
+                title="Todavía no hay pacientes"
+                description="Registra un paciente desde Pacientes para analizar sus ecografías."
+                action={
+                  <Button asChild variant="outline">
+                    <Link to="/medico/pacientes">Ir a pacientes</Link>
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                title="Sin resultados"
+                description={`No hay pacientes que coincidan con «${listado.q}».`}
+                action={
+                  <Button variant="outline" onClick={listado.limpiarBusqueda}>
+                    Limpiar búsqueda
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        ) : (
+          <Table caption="Pacientes disponibles para inferencia">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Código interno</TableHead>
+                <TableHead>Casos</TableHead>
+                <TableHead className="text-right">Acción</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {listado.pacientes.map((paciente) => (
+                <TableRow key={paciente.id}>
+                  <TableCell className="font-medium">{paciente.codigo}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {paciente.total_casos === 0
+                      ? 'Sin casos'
+                      : paciente.total_casos === 1
+                        ? '1 caso'
+                        : `${paciente.total_casos} casos`}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => seleccionar(paciente.id)}
+                      disabled={paciente.total_casos === 0}
+                      aria-label={
+                        paciente.total_casos === 0
+                          ? `Seleccionar ${paciente.codigo} (sin casos)`
+                          : `Seleccionar ${paciente.codigo}`
+                      }
+                    >
+                      Seleccionar
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </Select>
-          </Field>
-          <div>
-            <Button
-              onClick={() => navigate(`/medico/pacientes/${seleccionado}/inferencia`)}
-              disabled={seleccionado === ''}
-            >
-              Continuar
-            </Button>
-          </div>
-        </div>
-      )}
+            </TableBody>
+          </Table>
+        )}
+      </DataPanel>
     </section>
   );
 }

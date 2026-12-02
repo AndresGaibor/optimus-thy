@@ -139,12 +139,9 @@ describe('varias imágenes por caso', () => {
     montarApp();
 
     expect(await screen.findByRole('heading', { name: 'Caso CASO-0001' })).toBeInTheDocument();
-    await screen.findAllByRole('img', { name: /Ecografía de/ });
-    const titulos = screen
-      .getAllByRole('heading', { name: /^PNG \d+×\d+$/ })
-      .map((titulo) => titulo.textContent);
+    const datos = screen.getAllByText(/^PNG · \d+ × \d+ px$/).map((dato) => dato.textContent);
 
-    expect(titulos).toEqual(['PNG 300×300', 'PNG 200×200', 'PNG 100×100']);
+    expect(datos).toEqual(['PNG · 300 × 300 px', 'PNG · 200 × 200 px', 'PNG · 100 × 100 px']);
   });
 
   it('sube dos archivos y refresca la galería', async () => {
@@ -159,15 +156,17 @@ describe('varias imágenes por caso', () => {
       archivoDePrueba('segunda.png'),
     ]);
 
-    expect(within(dialogo).getByText('Archivo seleccionado: primera.png')).toBeInTheDocument();
-    expect(within(dialogo).getByText('Archivo seleccionado: segunda.png')).toBeInTheDocument();
+    expect(within(dialogo).getByText('primera.png')).toBeInTheDocument();
+    expect(within(dialogo).getByText('segunda.png')).toBeInTheDocument();
 
     await user.click(within(dialogo).getByRole('button', { name: 'Subir ecografía' }));
 
     expect(await screen.findByText('Ecografías cargadas y saneadas.')).toBeInTheDocument();
     expect(subidas).toBe(2);
     await waitFor(() =>
-      expect(screen.getAllByRole('img', { name: /Ecografía de/ })).toHaveLength(5),
+      expect(screen.getAllByRole('button', { name: /Abrir visor de la ecografía/ })).toHaveLength(
+        5,
+      ),
     );
   });
 
@@ -192,7 +191,9 @@ describe('varias imágenes por caso', () => {
     const abierto = await screen.findByRole('dialog');
     await user.click(within(abierto).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() =>
-      expect(screen.getAllByRole('img', { name: /Ecografía de/ })).toHaveLength(4),
+      expect(screen.getAllByRole('button', { name: /Abrir visor de la ecografía/ })).toHaveLength(
+        4,
+      ),
     );
   });
 
@@ -219,7 +220,9 @@ describe('varias imágenes por caso', () => {
     expect(await screen.findByText('Ecografía cargada y saneada.')).toBeInTheDocument();
     expect(subidas).toBe(2);
     await waitFor(() =>
-      expect(screen.getAllByRole('img', { name: /Ecografía de/ })).toHaveLength(4),
+      expect(screen.getAllByRole('button', { name: /Abrir visor de la ecografía/ })).toHaveLength(
+        4,
+      ),
     );
   });
 });

@@ -39,7 +39,24 @@ const INFERENCIA: Inferencia = {
 const meta = {
   title: 'Aplicación/Médico/Resultado de inferencia (HT-064)',
   component: ResultadoInferencia,
-  args: { inferencia: INFERENCIA, casoId: 'caso-demo' },
+  args: {
+    inferencia: INFERENCIA,
+    casoId: 'caso-demo',
+    onRefrescar: async () => undefined,
+    imagen: {
+      id: 'imagen-demo',
+      caso_id: 'caso-demo',
+      url: 'https://storage.local/ecografia.png',
+      formato: 'png',
+      ancho: 314,
+      alto: 402,
+      creado_en: '2026-05-10T09:00:00Z',
+      sha256: 'a'.repeat(64),
+      tamano_bytes: 1024,
+      sin_metadatos_exif_dicom: true,
+      url_expira_en: 1893456000,
+    },
+  },
   tags: ['ai-generated'],
 } satisfies Meta<typeof ResultadoInferencia>;
 
