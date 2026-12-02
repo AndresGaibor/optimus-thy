@@ -20,7 +20,6 @@ import { DatasetsPage } from './pages/investigador/DatasetsPage';
 import { MetricasPage } from './pages/investigador/MetricasPage';
 import { CohortesPage } from './pages/investigador/CohortesPage';
 import { ErroresPage } from './pages/investigador/ErroresPage';
-import { SolicitudesDerechosPage } from './pages/admin/SolicitudesDerechosPage';
 import { InferenciaPacientePage } from './pages/medico/InferenciaPacientePage';
 import { TableroPage } from './pages/admin/TableroPage';
 import { ExplicacionModeloPage } from './pages/medico/ExplicacionModeloPage';
@@ -88,7 +87,6 @@ export function AppRoutes() {
         <Route path="modelos" element={<ModelosPage />} />
         <Route path="correo" element={<CorreoPage />} />
         <Route path="auditoria" element={<AuditoriaPage />} />
-        <Route path="derechos" element={<SolicitudesDerechosPage />} />
       </Route>
       <Route
         path="/perfil"
