@@ -297,3 +297,14 @@ def test_la_vigencia_por_defecto_viene_del_entorno() -> None:
 
     with pytest.raises(ValidationError):
         Settings(s3_presigned_seconds=5)
+
+
+def test_los_enlaces_se_firman_con_el_endpoint_publico_si_existe() -> None:
+    """El navegador no resuelve el endpoint interno: firma el cliente público."""
+    interno, publico = ClienteFalso(), ClienteFalso()
+    storage = ObjectStorage(interno, bucket="optimus", firmador=publico)
+
+    storage.generate_presigned_link("patients/a/images/x.png")
+
+    assert len(publico.enlaces) == 1
+    assert interno.enlaces == []

@@ -109,12 +109,19 @@ def build_object_key(prefix: str, extension: str = "") -> str:
 class ObjectStorage:
     """Adaptador del almacenamiento S3; recibe el cliente ya construido."""
 
-    def __init__(self, client: S3Client, bucket: str, presigned_seconds: int = 3600) -> None:
+    def __init__(
+        self,
+        client: S3Client,
+        bucket: str,
+        presigned_seconds: int = 3600,
+        firmador: S3Client | None = None,
+    ) -> None:
         if not bucket:
             raise StorageError("Falta el bucket de almacenamiento")
         if not 60 <= presigned_seconds <= MAX_PRESIGNED_SECONDS:
             raise StorageError("Vigencia de enlace firmado fuera de rango")
         self._client = client
+        self._firmador = firmador
         self._bucket = bucket
         self._presigned_seconds = presigned_seconds
 
@@ -233,7 +240,7 @@ class ObjectStorage:
         if not 60 <= segundos <= MAX_PRESIGNED_SECONDS:
             raise StorageError("Vigencia de enlace firmado fuera de rango")
         try:
-            url = self._client.generate_presigned_url(
+            url = (self._firmador or self._client).generate_presigned_url(
                 ClientMethod="get_object",
                 Params={"Bucket": self._bucket, "Key": key},
                 ExpiresIn=segundos,
@@ -250,11 +257,11 @@ class ObjectStorage:
             raise StorageError("No se pudo borrar el archivo") from exc
 
 
-def _build_client() -> S3Client:
+def _build_client(endpoint: str | None = None) -> S3Client:
     settings = get_settings()
     client: S3Client = boto3.client(
         "s3",
-        endpoint_url=settings.s3_endpoint,
+        endpoint_url=endpoint or settings.s3_endpoint,
         aws_access_key_id=settings.s3_access_key,
         aws_secret_access_key=settings.s3_secret_key,
         region_name=settings.s3_region,
@@ -271,4 +278,8 @@ def get_storage() -> ObjectStorage:
         client=_build_client(),
         bucket=settings.s3_bucket,
         presigned_seconds=settings.s3_presigned_seconds,
+        # El navegador no resuelve el endpoint interno: los enlaces se firman para el público.
+        firmador=(
+            _build_client(settings.s3_public_endpoint) if settings.s3_public_endpoint else None
+        ),
     )

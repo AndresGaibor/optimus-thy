@@ -49,7 +49,6 @@ export function VistaDelCaso({
         casoId={casoSeleccionado.id}
         onCambiarCaso={cambiarCaso}
         cambiarBloqueado={bloqueado}
-        consentimiento={clinico.consentimientoEstado}
       />
       <SupportNotice context="inferencia" compact />
       {clinico.aviso && clinico.aviso !== 'Inferencia completada.' ? (
@@ -78,7 +77,6 @@ export function VistaDelCaso({
           casoCodigo={casoSeleccionado.codigo}
           cargandoCaso={clinico.cargandoCaso}
           errorCaso={clinico.errorCaso}
-          consentimiento={clinico.consentimientoEstado}
           imagen={seleccionada}
           imagenes={clinico.imagenes}
           estadoTrabajo={clinico.estadoTrabajo}

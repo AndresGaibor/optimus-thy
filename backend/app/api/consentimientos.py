@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.audit.actions import AuditAction, AuditModule, AuditObjectType
 from app.audit.http import registrar
 from app.auth.deps import SesionActual, requiere_permiso
+from app.config import get_settings
 from app.db import session_dep
 from app.models.consentimientos import Consentimiento
 from app.models.fichas import Caso
@@ -120,7 +121,12 @@ def _vista(consentimiento: Consentimiento) -> ConsentimientoOut:
 
 
 def hay_consentimiento_vigente(db: Session, caso_id: uuid.UUID) -> bool:
-    """True si el caso tiene un consentimiento vigente de atención de salud."""
+    """True si el caso tiene un consentimiento vigente de atención de salud.
+
+    Con `CONSENTIMIENTO_REQUERIDO=false` el requisito se omite y siempre es True.
+    """
+    if not get_settings().consentimiento_requerido:
+        return True
     return (
         db.query(Consentimiento)
         .filter(

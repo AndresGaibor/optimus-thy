@@ -132,7 +132,6 @@ describe('espacio de inferencia del paciente', () => {
     const user = userEvent.setup();
     await screen.findByRole('heading', { name: 'Inferencia de IA' });
     await user.click(await screen.findByRole('button', { name: 'Seleccionar ecografía 1' }));
-    await screen.findByText('Vigente');
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeEnabled(),
     );
@@ -188,16 +187,12 @@ describe('espacio de inferencia del paciente', () => {
     expect(screen.getByText('PAC-0001')).toBeInTheDocument();
   });
 
-  it('bloquea el análisis con consentimiento no vigente sin culpar a una ausencia', async () => {
+  it('no exige ni muestra el consentimiento para iniciar el análisis', async () => {
     consentimientos = [];
     montarApp();
-    await screen.findByRole('heading', { name: 'Inferencia de IA' });
+    await seleccionarPrimera();
 
-    expect(await screen.findByText('No vigente')).toBeInTheDocument();
-    await screen.findByRole('button', { name: 'Seleccionar ecografía 1' });
-    expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
-    expect(screen.getByText(/No hay consentimiento vigente/)).toBeInTheDocument();
-    expect(screen.queryByText(/Falta el consentimiento/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/consentimiento/i)).not.toBeInTheDocument();
   });
 
   it('encola una imagen y muestra el estado real hasta completar', async () => {
@@ -224,16 +219,6 @@ describe('espacio de inferencia del paciente', () => {
 
     expect(await screen.findByText('Inferencia en cola')).toBeInTheDocument();
     expect(screen.getByLabelText('Caso clínico')).toBeDisabled();
-  });
-
-  it('distingue un consentimiento no verificable de uno ausente', async () => {
-    fallarConsentimientos = true;
-    montarApp();
-    await screen.findByRole('heading', { name: 'Inferencia de IA' });
-
-    expect((await screen.findAllByText('Sin verificar')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/No verificable/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
   });
 
   it('informa si falla la carga de resultados después de completar', async () => {

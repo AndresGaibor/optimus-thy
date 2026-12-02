@@ -1,7 +1,6 @@
 import { AlertTriangle, CheckCircle2, Circle, ScanLine } from 'lucide-react';
 import { Button, Callout } from '../../../design-system';
 import type { ImagenCaso } from '../../../api/imagenes';
-import type { EstadoConsentimiento } from '../casoUtils';
 import { seguimientoActivo, type EstadoSeguimiento } from '../seguimientoTipos';
 import { InferenciaEstadoTrabajo } from './InferenciaEstadoTrabajo';
 
@@ -27,19 +26,11 @@ const ESTADO_TEXTO: Record<EstadoRequisito, string> = {
   no_verificable: 'No verificable',
 };
 
-const CONSENTIMIENTO: Record<EstadoConsentimiento, { estado: EstadoRequisito; detalle: string }> = {
-  cargando: { estado: 'pendiente', detalle: 'Verificando consentimiento' },
-  vigente: { estado: 'cumplido', detalle: 'Vigente para atención de salud' },
-  no_vigente: { estado: 'no_cumplido', detalle: 'No hay consentimiento vigente' },
-  sin_verificar: { estado: 'no_verificable', detalle: 'No se pudo verificar' },
-};
-
 interface InferenciaPreparacionProps {
   casoDisponible: boolean;
   casoCodigo: string;
   cargandoCaso: boolean;
   errorCaso: string | null;
-  consentimiento: EstadoConsentimiento;
   imagen: ImagenCaso | null;
   imagenes: ImagenCaso[];
   estadoTrabajo: EstadoSeguimiento;
@@ -78,7 +69,6 @@ export function InferenciaPreparacion({
   casoCodigo,
   cargandoCaso,
   errorCaso,
-  consentimiento,
   imagen,
   imagenes,
   estadoTrabajo,
@@ -96,7 +86,6 @@ export function InferenciaPreparacion({
 }: InferenciaPreparacionProps) {
   const activo = seguimientoActivo(estadoTrabajo);
   const imagenValida = imagen !== null && imagenes.some((item) => item.id === imagen.id);
-  const consentimientoInfo = CONSENTIMIENTO[consentimiento];
   const requisitos: Requisito[] = [
     {
       titulo: 'Caso disponible',
@@ -111,7 +100,6 @@ export function InferenciaPreparacion({
           ? 'El caso no está disponible'
           : `Caso ${casoCodigo}`,
     },
-    { titulo: 'Consentimiento de atención de salud', ...consentimientoInfo },
     {
       titulo: 'Ecografía seleccionada',
       estado: imagenValida ? 'cumplido' : 'pendiente',

@@ -43,12 +43,8 @@ export function useCasoClinico(casoId: string) {
   const puedeAnalizar =
     recursos.caso !== null &&
     recursos.errorCaso === null &&
-    recursos.verificados &&
-    !recursos.cargandoConsentimientos &&
-    recursos.errorConsentimientos === null &&
     !recursos.cargandoImagenes &&
     !recursos.imagenesDesactualizadas &&
-    recursos.tieneConsentimiento &&
     !encoladoIncierto;
 
   const motivoNoAnalizar =
@@ -64,13 +60,7 @@ export function useCasoClinico(casoId: string) {
               ? 'Actualizando las ecografías; espera a que termine antes de analizar.'
               : recursos.imagenesDesactualizadas
                 ? 'El listado de ecografías no está actualizado; actualízalo antes de analizar.'
-                : recursos.errorConsentimientos !== null
-                  ? 'No se pudo verificar el consentimiento de atención de salud.'
-                  : !recursos.verificados || recursos.cargandoConsentimientos
-                    ? 'Todavía no se pudo verificar el consentimiento de atención de salud.'
-                    : !recursos.tieneConsentimiento
-                      ? 'No hay un consentimiento vigente de atención de salud.'
-                      : null;
+                : null;
 
   const analizar = useCallback(
     async (imagen: ImagenCaso) => {

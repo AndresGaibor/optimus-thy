@@ -39,6 +39,9 @@ services:
       MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:-optimus:b3B0aW11cy1kZXYta21zLWtleS0zMi1ieXRlcyEhISE=}
     volumes:
       - ${MINIO_DATA_DIR:-miniodata}:/data
+    ports:
+      # Solo loopback: el borde publica los enlaces firmados del bucket (S3_PUBLIC_ENDPOINT).
+      - "127.0.0.1:${S3_PUBLIC_PORT:-9100}:9000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 10s
@@ -63,6 +66,8 @@ services:
       RETENCION_TRABAJOS_DIAS: ${RETENCION_TRABAJOS_DIAS:-90}
       RETENCION_ALERTAS_DIAS: ${RETENCION_ALERTAS_DIAS:-365}
       PURGA_HABILITADA: ${PURGA_HABILITADA:-false}
+      CONSENTIMIENTO_REQUERIDO: ${CONSENTIMIENTO_REQUERIDO:-true}
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
       IA_URL: ${IA_URL:-http://ia:8002}
       MODELOS_DIR: /modelos
     volumes:
@@ -104,6 +109,7 @@ services:
       RETENCION_TRABAJOS_DIAS: ${RETENCION_TRABAJOS_DIAS:-90}
       RETENCION_ALERTAS_DIAS: ${RETENCION_ALERTAS_DIAS:-365}
       PURGA_HABILITADA: ${PURGA_HABILITADA:-false}
+      CONSENTIMIENTO_REQUERIDO: ${CONSENTIMIENTO_REQUERIDO:-true}
       IA_URL: ${IA_URL:-http://ia:8002}
       OCR_URL: ${OCR_URL:-http://ocr:8001}
     depends_on:

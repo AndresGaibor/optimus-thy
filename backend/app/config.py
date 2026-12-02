@@ -109,6 +109,11 @@ class Settings(BaseSettings):
     s3_secret_key: str = Field(default="cambiar-en-local", alias="S3_SECRET_KEY")
     s3_bucket: str = Field(default="optimus", alias="S3_BUCKET")
     s3_region: str = Field(default="us-east-1", alias="S3_REGION")
+    s3_public_endpoint: str | None = Field(
+        default=None,
+        alias="S3_PUBLIC_ENDPOINT",
+        description="Endpoint con el que el navegador alcanza el almacenamiento.",
+    )
     s3_presigned_seconds: int = Field(
         default=3600,
         alias="S3_PRESIGNED_SECONDS",
@@ -125,6 +130,7 @@ class Settings(BaseSettings):
     retencion_trabajos_dias: int = Field(default=90, alias="RETENCION_TRABAJOS_DIAS", ge=1)
     retencion_alertas_dias: int = Field(default=365, alias="RETENCION_ALERTAS_DIAS", ge=1)
     purga_habilitada: bool = Field(default=False, alias="PURGA_HABILITADA")
+    consentimiento_requerido: bool = Field(default=True, alias="CONSENTIMIENTO_REQUERIDO")
     modelos_dir: str = Field(default="/modelos", alias="MODELOS_DIR")
     ia_url: str = Field(default="http://ia:8002", alias="IA_URL")
     ia_timeout_segundos: float = Field(

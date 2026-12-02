@@ -157,7 +157,7 @@ describe('espacio de trabajo del caso', () => {
     ).toHaveLength(antes);
   });
 
-  it('mantiene errores independientes y bloquea el análisis sin consentimiento válido', async () => {
+  it('mantiene errores independientes entre ecografías, resultados y consentimientos', async () => {
     fallarImagenes = true;
     montar();
 
@@ -172,18 +172,11 @@ describe('espacio de trabajo del caso', () => {
     ).toBeInTheDocument();
   });
 
-  it('no habilita el análisis con un consentimiento de otra finalidad', async () => {
-    const usuario = userEvent.setup();
+  it('no condiciona el análisis a un consentimiento de atención', async () => {
     montar();
 
     await screen.findByText('Ecografías del caso');
-    const analizar = await screen.findByRole('button', { name: 'Analizar' });
-    expect(analizar).toBeDisabled();
-
-    await usuario.click(screen.getByRole('tab', { name: 'Consentimientos' }));
-    expect(
-      await screen.findByText(/no analizarlas hasta registrar un consentimiento vigente/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Analizar' })).toBeEnabled();
   });
 
   it('registra un consentimiento con validación y refresca el requisito', async () => {
