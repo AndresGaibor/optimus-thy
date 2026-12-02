@@ -69,6 +69,7 @@ services:
       CONSENTIMIENTO_REQUERIDO: ${CONSENTIMIENTO_REQUERIDO:-true}
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
       IA_URL: ${IA_URL:-http://ia:8002}
+      IA_TIMEOUT_SEGUNDOS: ${IA_TIMEOUT_SEGUNDOS:-120}
       MODELOS_DIR: /modelos
     volumes:
       - ${IA_MODELOS_DIR:-./var/modelos}:/modelos
@@ -111,6 +112,7 @@ services:
       PURGA_HABILITADA: ${PURGA_HABILITADA:-false}
       CONSENTIMIENTO_REQUERIDO: ${CONSENTIMIENTO_REQUERIDO:-true}
       IA_URL: ${IA_URL:-http://ia:8002}
+      IA_TIMEOUT_SEGUNDOS: ${IA_TIMEOUT_SEGUNDOS:-120}
       OCR_URL: ${OCR_URL:-http://ocr:8001}
     depends_on:
       postgres:
