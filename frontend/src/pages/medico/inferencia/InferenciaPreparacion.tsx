@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Circle, ScanLine } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, LoaderCircle, ScanLine } from 'lucide-react';
 import { Button, Callout } from '../../../design-system';
 import type { ImagenCaso } from '../../../api/imagenes';
 import { seguimientoActivo, type EstadoSeguimiento } from '../seguimientoTipos';
@@ -29,6 +29,7 @@ const ESTADO_TEXTO: Record<EstadoRequisito, string> = {
 interface InferenciaPreparacionProps {
   casoDisponible: boolean;
   casoCodigo: string;
+  casoId: string;
   cargandoCaso: boolean;
   errorCaso: string | null;
   imagen: ImagenCaso | null;
@@ -67,6 +68,7 @@ function RequisitoFila({ requisito }: { requisito: Requisito }) {
 export function InferenciaPreparacion({
   casoDisponible,
   casoCodigo,
+  casoId,
   cargandoCaso,
   errorCaso,
   imagen,
@@ -129,7 +131,11 @@ export function InferenciaPreparacion({
 
       {preparando ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-          Preparando solicitud…
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />
+          Enviando la solicitud al servidor…
         </div>
       ) : activo ? (
         <InferenciaEstadoTrabajo
@@ -157,6 +163,7 @@ export function InferenciaPreparacion({
               casoCodigo={casoCodigo}
               imagen={trabajoImagen}
               detalle={errorTrabajo}
+              enlaceResultados={`/medico/casos/${casoId}?tab=resultados`}
               onReintentarConsulta={onReintentarConsulta}
             />
           ) : estadoTrabajo === 'error' ? (
@@ -178,18 +185,24 @@ export function InferenciaPreparacion({
               </div>
             </Callout>
           ) : null}
-          <Button className="h-10 w-full" onClick={onIniciar} disabled={!puedeIniciar}>
-            <ScanLine aria-hidden="true" />
-            Iniciar análisis
-          </Button>
-          <p className="text-small text-muted-foreground">
-            Se procesará una ecografía por solicitud.
-          </p>
-          {!puedeIniciar && motivoNoAnalizar ? (
-            <p className="text-small text-warning">{motivoNoAnalizar}</p>
-          ) : null}
         </>
       )}
+      <Button className="h-10 w-full" onClick={onIniciar} disabled={!puedeIniciar}>
+        {preparando || activo ? (
+          <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <ScanLine aria-hidden="true" />
+        )}
+        {preparando ? 'Enviando solicitud…' : activo ? 'Análisis en curso…' : 'Iniciar análisis'}
+      </Button>
+      {!preparando && !activo ? (
+        <p className="text-small text-muted-foreground">
+          Se procesará una ecografía por solicitud.
+        </p>
+      ) : null}
+      {!puedeIniciar && !preparando && !activo && motivoNoAnalizar ? (
+        <p className="text-small text-warning">{motivoNoAnalizar}</p>
+      ) : null}
     </section>
   );
 }

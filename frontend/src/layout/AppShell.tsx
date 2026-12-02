@@ -41,12 +41,6 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
       group: 'Gestión clínica',
     },
     { to: '/medico/inferencia', label: 'Inferencia', icon: Activity, group: 'Apoyo de IA' },
-    {
-      to: '/medico/comparacion',
-      label: 'Comparación',
-      icon: LayoutDashboard,
-      group: 'Apoyo de IA',
-    },
   ],
   investigador: [
     {

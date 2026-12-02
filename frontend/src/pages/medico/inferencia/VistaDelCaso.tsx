@@ -75,6 +75,7 @@ export function VistaDelCaso({
         <InferenciaPreparacion
           casoDisponible={clinico.caso !== null}
           casoCodigo={casoSeleccionado.codigo}
+          casoId={casoSeleccionado.id}
           cargandoCaso={clinico.cargandoCaso}
           errorCaso={clinico.errorCaso}
           imagen={seleccionada}

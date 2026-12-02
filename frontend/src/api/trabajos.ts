@@ -21,7 +21,7 @@ export interface Trabajo {
 
 /** La API nombra «en_cola» al trabajo que espera; la interfaz lo trata como «pendiente». */
 export function normalizarTrabajo(datos: unknown): Trabajo {
-  const trabajo = datos as Trabajo & { estado: EstadoTrabajo | 'en_cola' };
+  const trabajo = datos as Omit<Trabajo, 'estado'> & { estado: EstadoTrabajo | 'en_cola' };
   return { ...trabajo, estado: trabajo.estado === 'en_cola' ? 'pendiente' : trabajo.estado };
 }
 

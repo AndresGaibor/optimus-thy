@@ -202,6 +202,7 @@ describe('espacio de inferencia del paciente', () => {
 
     expect(await screen.findByText('Inferencia en cola')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Iniciar análisis' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Análisis en curso…' })).toBeDisabled();
     expect(
       await screen.findByText('Inferencia completada', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
