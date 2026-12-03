@@ -10,6 +10,11 @@ solicitud provenga de un par confiable: bucle local o red privada. Al recorrer
 `X-Forwarded-For`, SHALL descartar las direcciones de proxy y SHALL usar la dirección pública del
 cliente. Sin cabeceras válidas, SHALL conservar la dirección de la conexión.
 
+#### Scenario: Solicitud a través del proxy
+
+- **WHEN** el proxy reenvía una solicitud con `X-Forwarded-For`
+- **THEN** el evento registra la dirección del cliente, no la del proxy
+
 #### Scenario: Solicitud a través del túnel y del proxy
 
 - **WHEN** Cloudflare reenvía una solicitud con `CF-Connecting-IP` y nginx la entrega desde una
