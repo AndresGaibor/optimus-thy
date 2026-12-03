@@ -10,7 +10,8 @@ export const eventosOk = {
       accion: 'AUTH.SESSION_START',
       entidad: 'USER',
       entidad_id: 'u-ana',
-      direccion_ip: '127.0.0.1',
+      direccion_ip: '190.15.20.30',
+      user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
       detalles: { role_code: 'admin' },
     },
     {
@@ -19,9 +20,14 @@ export const eventosOk = {
       usuario_id: 'u-luis',
       accion: 'INFERENCE.INFERENCE_READ',
       entidad: 'INFERENCE',
-      entidad_id: 'inf-001',
-      direccion_ip: '127.0.0.1',
-      detalles: { resource_count: 2 },
+      entidad_id: '11111111-2222-3333-4444-555555555555',
+      direccion_ip: '190.15.20.30',
+      user_agent: 'Mozilla/5.0 (X11; Linux x86_64)',
+      detalles: {
+        model_name: 'optimus-thy',
+        model_version: '1.2.0',
+        resource_count: 2,
+      },
     },
   ],
 };

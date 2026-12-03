@@ -10,6 +10,7 @@ export const RECURSOS_AUDITORIA = [
   'CONSENT',
   'USER',
   'ROLE',
+  'INSTITUTION',
   'SYSTEM',
   'DATASET',
   'REPORT',
@@ -24,6 +25,7 @@ export interface EventoAuditoria {
   entidad: string;
   entidad_id: string | null;
   direccion_ip: string | null;
+  user_agent: string | null;
   detalles: Record<string, unknown> | null;
 }
 

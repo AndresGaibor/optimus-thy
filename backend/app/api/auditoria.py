@@ -55,6 +55,7 @@ _RECURSOS = (
     "CONSENT",
     "USER",
     "ROLE",
+    "INSTITUTION",
     "SYSTEM",
     "DATASET",
     "REPORT",
@@ -70,6 +71,7 @@ class EventoAuditoriaOut(BaseModel):
     entidad: str
     entidad_id: str | None
     direccion_ip: str | None
+    user_agent: str | None
     detalles: dict[str, Any] | None
 
 
@@ -216,6 +218,7 @@ def consultar_bitacora(
             entidad=fila.entidad,
             entidad_id=fila.entidad_id,
             direccion_ip=fila.direccion_ip,
+            user_agent=fila.user_agent,
             detalles=fila.detalles,
         )
         for fila in filas

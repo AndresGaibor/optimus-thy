@@ -13,10 +13,10 @@ import {
   type FiltrosBitacora,
 } from '../../api/auditoria';
 import { listarUsuarios, type Usuario } from '../../api/usuarios';
-import { fechaHora } from '../../lib/fecha';
+import { AuditoriaDetalle } from './AuditoriaDetalle';
 import { AuditoriaFiltros, FILTROS_VACIOS, type FiltrosAuditoria } from './AuditoriaFiltros';
 import { AuditoriaTabla } from './AuditoriaTabla';
-import { etiquetaEvento, etiquetaRecurso, nombreCampo } from './etiquetas-evento';
+import { etiquetaEvento } from './etiquetas-evento';
 
 const LIMITE_POR_PAGINA = 50;
 
@@ -149,10 +149,22 @@ export function AuditoriaPage() {
           as="h2"
           title="Sin eventos"
           description="Ajusta los filtros para consultar otro período o usuario."
+          action={
+            Object.values(filtros).some((valor) => valor !== '') ? (
+              <Button variant="secondary" size="sm" onClick={() => cambiarFiltros(FILTROS_VACIOS)}>
+                Limpiar filtros
+              </Button>
+            ) : undefined
+          }
         />
       ) : !rangoInvalido ? (
         <>
-          <p className="text-sm text-muted-foreground">Más reciente primero</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted-foreground">
+            <p>
+              Más reciente primero · {eventos.length} de {total} eventos
+            </p>
+            <p>La IP de origen es la del cliente, no la del proxy.</p>
+          </div>
           <AuditoriaTabla eventos={eventos} correos={correos} onVerDetalle={setDetalle} />
         </>
       ) : null}
@@ -180,47 +192,8 @@ export function AuditoriaPage() {
         title="Detalle del evento"
         {...(detalle ? { description: etiquetaEvento(detalle.accion).titulo } : {})}
       >
-        {detalle ? <DetalleEvento evento={detalle} correos={correos} /> : null}
+        {detalle ? <AuditoriaDetalle evento={detalle} correos={correos} /> : null}
       </Dialog>
     </section>
-  );
-}
-
-interface DetalleEventoProps {
-  evento: EventoAuditoria;
-  correos: Map<string, string>;
-}
-
-function DetalleEvento({ evento, correos }: DetalleEventoProps) {
-  const etiqueta = etiquetaEvento(evento.accion);
-  const usuario = evento.usuario_id ? (correos.get(evento.usuario_id) ?? evento.usuario_id) : '—';
-  const campos: [string, string][] = [
-    ['Fecha y hora', fechaHora(evento.ocurrido_en) ?? '—'],
-    ['Usuario', usuario],
-    ['Código', etiqueta.codigo],
-    ['Módulo', etiqueta.modulo ?? '—'],
-    [
-      'Recurso',
-      `${etiquetaRecurso(evento.entidad)}${evento.entidad_id ? ` · ${evento.entidad_id}` : ''}`,
-    ],
-    ['Origen registrado', evento.direccion_ip ?? '—'],
-    ...Object.entries(evento.detalles ?? {}).map(
-      ([clave, valor]) =>
-        [
-          nombreCampo(clave),
-          typeof valor === 'number' ? valor.toLocaleString('es-EC') : String(valor),
-        ] as [string, string],
-    ),
-  ];
-
-  return (
-    <dl className="divide-y divide-border text-sm">
-      {campos.map(([nombre, valor], indice) => (
-        <div key={indice} className="flex flex-col gap-1 py-2 sm:flex-row sm:gap-3">
-          <dt className="text-muted-foreground sm:w-40 sm:shrink-0">{nombre}</dt>
-          <dd className="break-all text-foreground">{valor}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

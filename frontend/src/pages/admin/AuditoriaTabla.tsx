@@ -30,7 +30,7 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
           <TableHead>Usuario</TableHead>
           <TableHead>Evento</TableHead>
           <TableHead>Recurso</TableHead>
-          <TableHead className="whitespace-nowrap">Origen</TableHead>
+          <TableHead className="whitespace-nowrap">IP de origen</TableHead>
           <TableHead className="w-px">
             <span className="sr-only">Acciones</span>
           </TableHead>
@@ -51,8 +51,10 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
                 {etiqueta.titulo}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {etiquetaRecurso(evento.entidad)}
-                {evento.entidad_id ? ` · ${evento.entidad_id.slice(0, 8)}` : ''}
+                <span title={evento.entidad_id ?? undefined}>
+                  {etiquetaRecurso(evento.entidad)}
+                  {evento.entidad_id ? ` · ${evento.entidad_id.slice(0, 8)}` : ''}
+                </span>
               </TableCell>
               <TableCell className="whitespace-nowrap tabular-nums">
                 {evento.direccion_ip ?? '—'}

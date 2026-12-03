@@ -93,6 +93,26 @@ describe('auditoría admin', () => {
     expect(screen.getByLabelText('Desde')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('identifica el recurso, la IP y el equipo en el detalle', async () => {
+    const usuario = userEvent.setup();
+    await montarConEventos();
+    expect(screen.getByRole('columnheader', { name: /ip de origen/i })).toBeInTheDocument();
+
+    const [boton] = screen.getAllByRole('button', {
+      name: /ver detalle de «consultó una inferencia»/i,
+    });
+    if (!boton) throw new Error('sin evento de inferencia');
+    await usuario.click(boton);
+
+    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
+    expect(panel).toHaveTextContent('11111111-2222-3333-4444-555555555555');
+    expect(panel).toHaveTextContent('190.15.20.30');
+    expect(panel).toHaveTextContent('Mozilla/5.0 (X11; Linux x86_64)');
+    expect(panel).toHaveTextContent('Modelo');
+    expect(panel).toHaveTextContent('optimus-thy');
+    expect(panel).toHaveTextContent('Consulta');
+  });
+
   it('permite limpiar los filtros aplicados', async () => {
     const usuario = userEvent.setup();
     await montarConEventos();

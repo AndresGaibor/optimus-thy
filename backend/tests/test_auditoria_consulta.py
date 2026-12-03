@@ -64,6 +64,8 @@ def _evento(
     usuario=None,
     institucion=None,
     ocurrido_en: datetime | None = None,
+    direccion_ip: str | None = None,
+    user_agent: str | None = None,
 ) -> Auditoria:
     fila = Auditoria(
         usuario_id=(usuario or mundo["admin"]).id,
@@ -72,6 +74,8 @@ def _evento(
         entidad=entidad,
         entidad_id="00000000-0000-0000-0000-000000000001",
         ocurrido_en=ocurrido_en or datetime.now(UTC),
+        direccion_ip=direccion_ip,
+        user_agent=user_agent,
     )
     db.add(fila)
     db.commit()
@@ -103,6 +107,24 @@ def test_admin_consulta_bitacora_de_su_institucion(client, mundo, db_session) ->
     assert cuerpo["total"] == 1
     assert cuerpo["items"][0]["accion"] == "PATIENTS.CASE_CREATE"
     assert cuerpo["items"][0]["usuario_id"] == str(mundo["admin"].id)
+
+
+def test_el_listado_expone_el_origen_completo(client, mundo, db_session) -> None:
+    _evento(
+        db_session,
+        mundo,
+        accion="PATIENTS.PATIENT_READ",
+        entidad="PATIENT",
+        direccion_ip="190.15.20.30",
+        user_agent="Mozilla/5.0 (X11; Linux x86_64)",
+    )
+    _entrar(client, mundo["admin"].email)
+
+    items = client.get("/auditoria").json()["items"]
+    item = next(fila for fila in items if fila["accion"] == "PATIENTS.PATIENT_READ")
+
+    assert item["direccion_ip"] == "190.15.20.30"
+    assert item["user_agent"] == "Mozilla/5.0 (X11; Linux x86_64)"
 
 
 def test_filtros_combinables(client, mundo, db_session) -> None:

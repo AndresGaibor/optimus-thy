@@ -10,11 +10,18 @@ const ACCIONES: Record<string, string> = {
   SESSION_END: 'Sesión cerrada',
   LOGIN_FAILED: 'Intento de inicio de sesión fallido',
   ROLE_SWITCH: 'Cambió de rol activo',
+  AUTH_2FA_ENABLED: 'Activó el segundo factor',
+  AUTH_2FA_DISABLED: 'Desactivó el segundo factor',
+  AUTH_2FA_FAILED: 'Falló la verificación del segundo factor',
   PATIENT_READ: 'Consultó pacientes',
   PATIENT_CREATE: 'Registró un paciente',
+  PATIENT_UPDATE: 'Modificó un paciente',
   PATIENT_ARCHIVE: 'Archivó un paciente',
   PATIENT_UNARCHIVE: 'Reactivó un paciente',
   RECORD_READ: 'Consultó una ficha clínica',
+  RECORD_UPDATE: 'Modificó una ficha clínica',
+  RECORD_CLOSE: 'Cerró una ficha clínica',
+  RECORD_REOPEN: 'Reabrió una ficha clínica',
   CASE_CREATE: 'Creó un caso',
   CONSENT_CREATE: 'Registró un consentimiento',
   CONSENT_REVOKE: 'Revocó un consentimiento',
@@ -24,8 +31,12 @@ const ACCIONES: Record<string, string> = {
   IMAGE_UPLOAD: 'Cargó una imagen',
   INFERENCE_REQUEST: 'Solicitó una inferencia',
   INFERENCE_READ: 'Consultó una inferencia',
+  INFERENCE_DECISION: 'Registró una decisión médica',
   REPORT_DOWNLOAD: 'Descargó un reporte',
   EXPORT: 'Exportó datos',
+  DATASET_CREATE: 'Creó un dataset',
+  DATASET_READ: 'Consultó un dataset',
+  DATASET_EXPORT: 'Exportó un dataset',
   USER_CREATE: 'Creó un usuario',
   USER_UPDATE: 'Modificó un usuario',
   USER_ROLE_CHANGE: 'Cambió los roles de un usuario',
@@ -36,6 +47,11 @@ const ACCIONES: Record<string, string> = {
   ACCESS_DENIED: 'Acceso denegado',
   PII_REVEAL: 'Mostró datos personales',
   AUDIT_READ: 'Consultó la bitácora',
+  RIGHTS_REQUEST_READ: 'Consultó una solicitud de derechos',
+  RIGHTS_REQUEST_CREATE: 'Registró una solicitud de derechos',
+  RIGHTS_REQUEST_UPDATE: 'Actualizó una solicitud de derechos',
+  PASSWORD_RESET: 'Restableció la contraseña',
+  PASSWORD_CHANGE: 'Cambió la contraseña',
 };
 
 const MODULOS: Record<string, string> = {
@@ -47,6 +63,7 @@ const MODULOS: Record<string, string> = {
   ADMIN: 'Administración',
   AUDIT: 'Auditoría',
   EXPORT: 'Exportación',
+  RESEARCH: 'Investigación',
 };
 
 export interface EtiquetaEvento {
@@ -78,16 +95,31 @@ export interface GrupoEvento {
 const CATEGORIAS: { titulo: string; acciones: string[] }[] = [
   {
     titulo: 'Sesión',
-    acciones: ['SESSION_START', 'SESSION_END', 'LOGIN_FAILED', 'ROLE_SWITCH', 'ACCESS_DENIED'],
+    acciones: [
+      'SESSION_START',
+      'SESSION_END',
+      'LOGIN_FAILED',
+      'ROLE_SWITCH',
+      'AUTH_2FA_ENABLED',
+      'AUTH_2FA_DISABLED',
+      'AUTH_2FA_FAILED',
+      'PASSWORD_RESET',
+      'PASSWORD_CHANGE',
+      'ACCESS_DENIED',
+    ],
   },
   {
     titulo: 'Pacientes y casos',
     acciones: [
       'PATIENT_READ',
       'PATIENT_CREATE',
+      'PATIENT_UPDATE',
       'PATIENT_ARCHIVE',
       'PATIENT_UNARCHIVE',
       'RECORD_READ',
+      'RECORD_UPDATE',
+      'RECORD_CLOSE',
+      'RECORD_REOPEN',
       'CASE_CREATE',
       'CONSENT_CREATE',
       'CONSENT_REVOKE',
@@ -104,7 +136,10 @@ const CATEGORIAS: { titulo: string; acciones: string[] }[] = [
       'EXPORT',
     ],
   },
-  { titulo: 'Inferencias', acciones: ['INFERENCE_REQUEST', 'INFERENCE_READ'] },
+  {
+    titulo: 'Inferencias',
+    acciones: ['INFERENCE_REQUEST', 'INFERENCE_READ', 'INFERENCE_DECISION'],
+  },
   {
     titulo: 'Usuarios y roles',
     acciones: [
@@ -117,6 +152,17 @@ const CATEGORIAS: { titulo: string; acciones: string[] }[] = [
       'PII_REVEAL',
     ],
   },
+  {
+    titulo: 'Investigación y derechos',
+    acciones: [
+      'DATASET_CREATE',
+      'DATASET_READ',
+      'DATASET_EXPORT',
+      'RIGHTS_REQUEST_READ',
+      'RIGHTS_REQUEST_CREATE',
+      'RIGHTS_REQUEST_UPDATE',
+    ],
+  },
   { titulo: 'Sistema', acciones: ['SETTINGS_CHANGE', 'AUDIT_READ'] },
 ];
 
@@ -127,18 +173,6 @@ export const GRUPOS_EVENTO: GrupoEvento[] = CATEGORIAS.map((categoria) => ({
     .map((accion) => ({ accion, titulo: ACCIONES[accion] ?? accion }))
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')),
 })).filter((grupo) => grupo.opciones.length > 0);
-
-const CAMPOS: Record<string, string> = {
-  role_code: 'Rol',
-  resource_count: 'Recursos',
-  motivo: 'Motivo',
-  destino: 'Destino',
-};
-
-/** Nombre legible de un metadato; si no está en el catálogo, la clave tal cual. */
-export function nombreCampo(clave: string): string {
-  return CAMPOS[clave] ?? clave;
-}
 
 const RECURSOS: Record<string, string> = {
   PATIENT: 'Paciente',
@@ -155,6 +189,7 @@ const RECURSOS: Record<string, string> = {
   REPORT: 'Reporte',
   AUDIT: 'Bitácora',
   AUTH: 'Sesión',
+  INSTITUTION: 'Institución',
   RIGHTS_REQUEST: 'Solicitud de derechos',
 };
 
