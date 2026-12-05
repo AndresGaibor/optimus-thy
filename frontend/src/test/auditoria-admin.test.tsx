@@ -106,6 +106,7 @@ describe('auditoría admin', () => {
 
     const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
     expect(panel).toHaveTextContent('11111111-2222-3333-4444-555555555555');
+    expect(panel).toHaveTextContent('PAC-000123 · CAS-2026-0042');
     expect(panel).toHaveTextContent('190.15.20.30');
     expect(panel).toHaveTextContent('Mozilla/5.0 (X11; Linux x86_64)');
     expect(panel).toHaveTextContent('Modelo');

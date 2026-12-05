@@ -50,10 +50,14 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
               <TableCell className="max-w-64 truncate font-medium text-foreground">
                 {etiqueta.titulo}
               </TableCell>
-              <TableCell className="whitespace-nowrap">
+              <TableCell className="max-w-64 truncate">
                 <span title={evento.entidad_id ?? undefined}>
                   {etiquetaRecurso(evento.entidad)}
-                  {evento.entidad_id ? ` · ${evento.entidad_id.slice(0, 8)}` : ''}
+                  {evento.entidad_etiqueta
+                    ? ` · ${evento.entidad_etiqueta}`
+                    : evento.entidad_id
+                      ? ` · ${evento.entidad_id.slice(0, 8)}`
+                      : ''}
                 </span>
               </TableCell>
               <TableCell className="whitespace-nowrap tabular-nums">

@@ -5,7 +5,7 @@ import { Badge, Button } from '../../design-system';
 import type { EventoAuditoria } from '../../api/auditoria';
 import { fechaHora } from '../../lib/fecha';
 import { actividadEvento } from './etiquetas-actividad';
-import { nombreCampo } from './etiquetas-detalle';
+import { nombreCampo, nombresCampos } from './etiquetas-detalle';
 import { etiquetaEvento, etiquetaRecurso } from './etiquetas-evento';
 
 export interface AuditoriaDetalleProps {
@@ -38,6 +38,7 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
 
       <Seccion titulo="Recurso afectado">
         <Campo nombre="Tipo" valor={etiquetaRecurso(evento.entidad)} />
+        <Campo nombre="Nombre" valor={evento.entidad_etiqueta ?? 'Sin nombre'} />
         <Campo
           nombre="Identificador"
           valor={
@@ -61,7 +62,15 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
       {detalles.length > 0 ? (
         <Seccion titulo="Contexto técnico">
           {detalles.map(([clave, valor]) => (
-            <Campo key={clave} nombre={nombreCampo(clave)} valor={textoDetalle(valor)} />
+            <Campo
+              key={clave}
+              nombre={nombreCampo(clave)}
+              valor={
+                clave === 'changed_fields' && typeof valor === 'string'
+                  ? nombresCampos(valor)
+                  : textoDetalle(valor)
+              }
+            />
           ))}
         </Seccion>
       ) : null}

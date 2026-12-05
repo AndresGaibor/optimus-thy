@@ -10,6 +10,7 @@ export const eventosOk = {
       accion: 'AUTH.SESSION_START',
       entidad: 'USER',
       entidad_id: 'u-ana',
+      entidad_etiqueta: 'ana@hospital.ec',
       direccion_ip: '190.15.20.30',
       user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
       detalles: { role_code: 'admin' },
@@ -21,6 +22,7 @@ export const eventosOk = {
       accion: 'INFERENCE.INFERENCE_READ',
       entidad: 'INFERENCE',
       entidad_id: '11111111-2222-3333-4444-555555555555',
+      entidad_etiqueta: 'PAC-000123 · CAS-2026-0042',
       direccion_ip: '190.15.20.30',
       user_agent: 'Mozilla/5.0 (X11; Linux x86_64)',
       detalles: {

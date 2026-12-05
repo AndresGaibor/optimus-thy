@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -201,3 +202,37 @@ def test_parametros_invalidos_dan_422(client, mundo) -> None:
 
     recurso = client.get("/auditoria", params={"recurso": "INVENTADO"})
     assert recurso.status_code == 422
+
+
+def test_el_listado_resuelve_el_nombre_del_recurso(client, mundo, db_session) -> None:
+    rol = db_session.query(Rol).filter(Rol.nombre == "doctor").one()
+    creado = _usuario(db_session, mundo["institucion"], "creado@t.com", rol)
+    db_session.add_all(
+        [
+            Auditoria(
+                usuario_id=mundo["admin"].id,
+                institucion_id=mundo["institucion"].id,
+                accion="ADMIN.USER_CREATE",
+                entidad="USER",
+                entidad_id=str(creado.id),
+                ocurrido_en=datetime.now(UTC),
+            ),
+            Auditoria(
+                usuario_id=mundo["admin"].id,
+                institucion_id=mundo["institucion"].id,
+                accion="PATIENTS.PATIENT_READ",
+                entidad="PATIENT",
+                entidad_id=str(uuid.uuid4()),
+                ocurrido_en=datetime.now(UTC),
+            ),
+        ]
+    )
+    db_session.commit()
+    _entrar(client, mundo["admin"].email)
+
+    items = client.get("/auditoria").json()["items"]
+    usuario = next(fila for fila in items if fila["entidad_id"] == str(creado.id))
+    inexistente = next(fila for fila in items if fila["accion"] == "PATIENTS.PATIENT_READ")
+
+    assert usuario["entidad_etiqueta"] == "creado@t.com"
+    assert inexistente["entidad_etiqueta"] is None
