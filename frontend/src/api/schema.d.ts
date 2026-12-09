@@ -1389,13 +1389,17 @@ export interface components {
         Body_cargar_imagen_casos__caso_id__imagenes_post: {
             /**
              * Archivo
+             * Format: binary
              * @description Ecografía en PNG o JPEG
              */
             archivo: string;
         };
         /** Body_cargar_modelo_modelos_ia_post */
         Body_cargar_modelo_modelos_ia_post: {
-            /** Archivo */
+            /**
+             * Archivo
+             * Format: binary
+             */
             archivo: string;
             /** Nombre */
             nombre: string;

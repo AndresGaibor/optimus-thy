@@ -4564,6 +4564,7 @@
         "properties": {
           "archivo": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Archivo",
             "description": "Ecografía en PNG o JPEG"
@@ -4579,6 +4580,7 @@
         "properties": {
           "archivo": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Archivo"
           },
