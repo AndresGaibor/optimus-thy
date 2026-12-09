@@ -342,7 +342,6 @@ export function UsuariosPage() {
     <section className="space-y-6">
       <PageHeader
         title="Usuarios"
-        description="Cuentas, roles y acceso por institución."
         actions={
           <Button onClick={abrirCrear}>
             <Plus aria-hidden="true" className="size-4" />

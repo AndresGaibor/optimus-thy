@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { type FiltrosErrores as Filtros } from '../../api/errores';
 import { Button } from '../../design-system/components/atoms/Button';
 import { Spinner } from '../../design-system/components/atoms/Spinner';
@@ -16,7 +16,6 @@ import { Pagination } from '../../design-system/components/molecules/Pagination'
 import { FiltrosErrores } from './ErroresFiltros';
 import { PanelAnalitico } from './errores/PanelAnalitico';
 import { TablaErrores } from './errores/TablaErrores';
-import { calcularAgregados } from './errores/agregados';
 import { useAgregadosErrores } from './errores/useAgregadosErrores';
 import { useErrores } from './errores/useErrores';
 import { useModelosInvestigacion } from './modelos/useModelosInvestigacion';
@@ -53,10 +52,7 @@ export function ErroresPage() {
     desplazamiento,
     rangoInvalido,
   );
-  const itemsCompletos =
-    datos && datos.total > 0 && datos.total <= datos.items.length ? datos.items : null;
-  const agregados = useAgregadosErrores(filtros, total, itemsCompletos, rangoInvalido);
-  const resumen = useMemo(() => calcularAgregados(agregados.items), [agregados.items]);
+  const agregados = useAgregadosErrores(filtros, (datos?.total ?? 0) > 0, rangoInvalido);
 
   const cambiarFiltros = useCallback((siguientes: Filtros) => {
     setFiltros(siguientes);
@@ -105,7 +101,7 @@ export function ErroresPage() {
           {datos.total > 0 ? (
             <PanelAnalitico
               datos={datos}
-              agregados={resumen}
+              agregados={agregados.agregados}
               cargando={agregados.cargando}
               error={agregados.error}
               onReintentar={agregados.recargar}

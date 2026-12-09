@@ -692,6 +692,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/investigacion/errores/agregados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agregar Errores
+         * @description Distribuciones completas por modelo y mes, sin el tope de la lista paginada.
+         *
+         *     Se calculan aquí y no en el cliente para que una página de 100 filas no se
+         *     presente como si contuviera todos los errores filtrados.
+         */
+        get: operations["agregar_errores_investigacion_errores_agregados_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/investigacion/modelos": {
         parameters: {
             query?: never;
@@ -1385,6 +1408,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AgregadosErroresOut
+         * @description Distribuciones calculadas sobre todos los errores filtrados, sin truncar.
+         */
+        AgregadosErroresOut: {
+            /** Total */
+            total: number;
+            /** Falsos Positivos */
+            falsos_positivos: number;
+            /** Falsos Negativos */
+            falsos_negativos: number;
+            /** Por Modelo */
+            por_modelo: components["schemas"]["GrupoModeloErroresOut"][];
+            /** Por Periodo */
+            por_periodo: components["schemas"]["PuntoPeriodoErroresOut"][];
+        };
         /** AlertaOut */
         AlertaOut: {
             /** Tipo */
@@ -1407,6 +1446,17 @@ export interface components {
             hasta: string;
             /** Detalle */
             detalle: string;
+        };
+        /** ArtefactosOut */
+        ArtefactosOut: {
+            /** Mascara Url */
+            mascara_url: string | null;
+            /** Mgac Url */
+            mgac_url: string | null;
+            /** Xml Url */
+            xml_url: string | null;
+            /** Superposicion Url */
+            superposicion_url: string | null;
         };
         /** Body_cargar_imagen_casos__caso_id__imagenes_post */
         Body_cargar_imagen_casos__caso_id__imagenes_post: {
@@ -1435,6 +1485,17 @@ export interface components {
             nombre: string;
             /** Version */
             version: string;
+        };
+        /** CajaOut */
+        CajaOut: {
+            /** X */
+            x: number | null;
+            /** Y */
+            y: number | null;
+            /** W */
+            w: number | null;
+            /** H */
+            h: number | null;
         };
         /** CambioPasswordRequest */
         CambioPasswordRequest: {
@@ -1836,8 +1897,11 @@ export interface components {
             resultado: string;
             /** Resultado Corregido */
             resultado_corregido: string;
-            /** Confianza */
-            confianza: number | null;
+            /**
+             * Confianza
+             * @description Probabilidad de la clase ganadora del modelo. No es una probabilidad calibrada ni la confianza del detector.
+             */
+            confianza?: number | null;
         };
         /** ErroresOut */
         ErroresOut: {
@@ -2008,6 +2072,24 @@ export interface components {
             /** Cie10 */
             cie10?: string | null;
         };
+        /**
+         * GrupoModeloErroresOut
+         * @description Errores de un modelo dentro del período y filtros pedidos.
+         */
+        GrupoModeloErroresOut: {
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Version */
+            version: string;
+            /** Total */
+            total: number;
+            /** Falsos Positivos */
+            falsos_positivos: number;
+            /** Falsos Negativos */
+            falsos_negativos: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2054,6 +2136,55 @@ export interface components {
             id: string;
             /** Hash Sha256 */
             hash_sha256: string;
+        };
+        /** InferenciaOut */
+        InferenciaOut: {
+            /** Id */
+            id: string;
+            /** Imagen Id */
+            imagen_id: string;
+            modelo: components["schemas"]["ModeloResumenOut"];
+            /** Resultado */
+            resultado: string;
+            /**
+             * Confianza
+             * @description Probabilidad de la clase ganadora del modelo. No es una probabilidad calibrada, no es la confianza del detector y no expresa riesgo clínico.
+             */
+            confianza?: number | null;
+            /**
+             * Revisada
+             * @description La inferencia ya tiene una decisión médica registrada.
+             * @default false
+             */
+            revisada: boolean;
+            /** Tiempo Ms */
+            tiempo_ms: number | null;
+            /** Ancho */
+            ancho: number | null;
+            /** Alto */
+            alto: number | null;
+            /** Version Contrato */
+            version_contrato: string | null;
+            /** Huella Modelos */
+            huella_modelos: string | null;
+            /** Umbrales */
+            umbrales: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Nodulos */
+            nodulos: components["schemas"]["NoduloInferenciaOut"][];
+        };
+        /** InferenciasListOut */
+        InferenciasListOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["InferenciaOut"][];
         };
         /** IntegridadOut */
         IntegridadOut: {
@@ -2178,6 +2309,15 @@ export interface components {
             /** Hash Pesos */
             hash_pesos: string;
         };
+        /** ModeloResumenOut */
+        ModeloResumenOut: {
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Version */
+            version: string;
+        };
         /**
          * MuestraOut
          * @description Unidad y composición de la muestra usada por las visualizaciones.
@@ -2201,6 +2341,30 @@ export interface components {
              * @constant
              */
             referencia: "decision_medica";
+        };
+        /** NoduloInferenciaOut */
+        NoduloInferenciaOut: {
+            /** Indice */
+            indice: number;
+            /** Clase */
+            clase: string | null;
+            /**
+             * Confianza
+             * @description Confianza del detector de nódulos para la clase asignada. No es una probabilidad calibrada ni el riesgo clínico.
+             */
+            confianza?: number | null;
+            /** Probabilidad Benigno */
+            probabilidad_benigno: number | null;
+            /** Probabilidad Maligno */
+            probabilidad_maligno: number | null;
+            caja: components["schemas"]["CajaOut"];
+            /** Region Analizada */
+            region_analizada: {
+                [key: string]: unknown;
+            } | null;
+            /** Pixeles Mascara */
+            pixeles_mascara: number | null;
+            artefactos: components["schemas"]["ArtefactosOut"];
         };
         /** PacienteOut */
         PacienteOut: {
@@ -2318,6 +2482,20 @@ export interface components {
             /** Destinatario */
             destinatario: string;
         };
+        /**
+         * PuntoPeriodoErroresOut
+         * @description Errores agrupados por mes de la predicción.
+         */
+        PuntoPeriodoErroresOut: {
+            /** Periodo */
+            periodo: string;
+            /** Total */
+            total: number;
+            /** Falsos Positivos */
+            falsos_positivos: number;
+            /** Falsos Negativos */
+            falsos_negativos: number;
+        };
         /** PuntoRocOut */
         PuntoRocOut: {
             /** Fpr */
@@ -2343,6 +2521,61 @@ export interface components {
             id: string;
             /** Rol */
             rol: string | null;
+        };
+        /** ResultadoGuardadoOut */
+        ResultadoGuardadoOut: {
+            /** Id */
+            id: string;
+            /** Imagen Id */
+            imagen_id: string;
+            modelo: components["schemas"]["ModeloResumenOut"];
+            /** Resultado */
+            resultado: string;
+            /**
+             * Confianza
+             * @description Probabilidad de la clase ganadora del modelo. No es una probabilidad calibrada, no es la confianza del detector y no expresa riesgo clínico.
+             */
+            confianza?: number | null;
+            /**
+             * Revisada
+             * @description La inferencia ya tiene una decisión médica registrada.
+             * @default false
+             */
+            revisada: boolean;
+            /** Tiempo Ms */
+            tiempo_ms: number | null;
+            /** Ancho */
+            ancho: number | null;
+            /** Alto */
+            alto: number | null;
+            /** Version Contrato */
+            version_contrato: string | null;
+            /** Huella Modelos */
+            huella_modelos: string | null;
+            /** Umbrales */
+            umbrales: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Nodulos */
+            nodulos: components["schemas"]["NoduloInferenciaOut"][];
+            /** Caso Id */
+            caso_id: string;
+            /** Caso Codigo */
+            caso_codigo: string;
+            /** Paciente Codigo */
+            paciente_codigo: string;
+        };
+        /** ResultadosGuardadosOut */
+        ResultadosGuardadosOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["ResultadoGuardadoOut"][];
         };
         /** RocOut */
         RocOut: {
@@ -3780,7 +4013,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InferenciasListOut"];
                 };
             };
             /** @description Validation Error */
@@ -3816,7 +4049,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ResultadosGuardadosOut"];
                 };
             };
             /** @description Validation Error */
@@ -3891,6 +4124,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErroresOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agregar_errores_investigacion_errores_agregados_get: {
+        parameters: {
+            query?: {
+                desde?: string | null;
+                hasta?: string | null;
+                tipo?: string | null;
+                modelo?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgregadosErroresOut"];
                 };
             };
             /** @description Validation Error */

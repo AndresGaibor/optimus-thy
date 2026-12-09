@@ -100,9 +100,22 @@ export function crearHandlersDatasets(escenario: EscenarioApi, demorar: () => Pr
         return HttpResponse.json({ error: 'No encontrado' }, { status: 404 });
       }
       const formato = new URL(request.url).searchParams.get('formato') === 'json' ? 'json' : 'csv';
+      const columnas = Object.keys(FILAS[0] ?? {});
+      const escapar = (valor: unknown): string => {
+        if (valor === null || valor === undefined) return '';
+        const texto = String(valor);
+        return /[",\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
+      };
       const contenido =
         formato === 'csv'
-          ? 'sujeto,edad_rango,mes_caso,tirads,bethesda\nS-001,45-54,2026-05,TR4,V\n'
+          ? [
+              columnas.join(','),
+              ...FILAS.map((fila) =>
+                columnas
+                  .map((columna) => escapar((fila as Record<string, unknown>)[columna]))
+                  .join(','),
+              ),
+            ].join('\n') + '\n'
           : JSON.stringify({ ...RESUMEN, items: FILAS });
       return new HttpResponse(contenido, {
         headers: {

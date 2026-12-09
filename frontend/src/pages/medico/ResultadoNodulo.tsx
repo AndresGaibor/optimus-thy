@@ -43,12 +43,12 @@ export function ResultadoNodulo({
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={resultadoGlobal.tono}>{resultadoGlobal.texto}</Badge>
           <span className="text-sm text-muted-foreground">
-            Confianza del detector: {formatearProbabilidad(inferencia.confianza)}
+            Puntuación de clasificación: {formatearProbabilidad(inferencia.confianza)}
           </span>
         </div>
         <p className="text-caption text-muted-foreground">
-          La confianza del detector no es una probabilidad de malignidad; las probabilidades por
-          nódulo se muestran por separado.
+          Es la probabilidad de la clase ganadora del modelo; no está calibrada y no es la confianza
+          del detector ni el riesgo clínico. Las probabilidades por nódulo se muestran por separado.
         </p>
         <p className="text-small text-muted-foreground">{fecha}</p>
       </div>

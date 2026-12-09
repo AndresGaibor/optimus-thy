@@ -13,6 +13,7 @@ function resultado(parciales: Partial<ResultadoGuardado> = {}): ResultadoGuardad
     modelo: { id: 'modelo-1', nombre: 'Swin Transformer', version: '2.1.0' },
     resultado: 'benigno',
     confianza: 0.87,
+    revisada: false,
     tiempo_ms: 950,
     ancho: 800,
     alto: 600,

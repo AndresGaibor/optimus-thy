@@ -26,6 +26,7 @@ const INFERENCIA: Inferencia = {
   modelo: { id: 'modelo-demo', nombre: 'Nodo', version: '1.0' },
   resultado: 'benigno',
   confianza: 0.93,
+  revisada: false,
   tiempo_ms: 11800,
   ancho: 314,
   alto: 402,

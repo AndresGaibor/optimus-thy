@@ -80,9 +80,9 @@ export function ResultadosPage() {
       />
       <h2 className="sr-only">Listado de resultados</h2>
       <p className="text-small text-muted-foreground">
-        La confianza del detector indica la certeza del modelo sobre su clase; no es una
-        probabilidad de malignidad. Las probabilidades por nódulo y el estado de revisión aparecen
-        en el detalle de cada resultado.
+        La puntuación del modelo es la probabilidad de su clase ganadora; no está calibrada y no es
+        la confianza del detector. Las probabilidades por nódulo y el estado de revisión aparecen en
+        el detalle de cada resultado.
       </p>
 
       {avisoConclusion ? (

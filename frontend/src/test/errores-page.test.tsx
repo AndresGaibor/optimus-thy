@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Errores } from '../api/errores';
@@ -48,6 +48,23 @@ const DATOS: Errores = {
   ],
 };
 
+const AGREGADOS = {
+  total: 2,
+  falsos_positivos: 1,
+  falsos_negativos: 1,
+  por_modelo: [
+    {
+      id: '33333333-3333-3333-3333-333333333333',
+      nombre: 'Swin',
+      version: '1.2.0',
+      total: 2,
+      falsos_positivos: 1,
+      falsos_negativos: 1,
+    },
+  ],
+  por_periodo: [{ periodo: '2025-06', total: 2, falsos_positivos: 1, falsos_negativos: 1 }],
+};
+
 let fetchMock: Mock<typeof fetch>;
 
 const MODELO = {
@@ -70,21 +87,27 @@ function esModelos(recurso: RequestInfo | URL): boolean {
   );
 }
 
+function esAgregados(recurso: RequestInfo | URL): boolean {
+  return String(recurso instanceof Request ? recurso.url : recurso).includes(
+    '/investigacion/errores/agregados',
+  );
+}
+
 function ultimaUrlErrores(): URL {
   const llamadas = fetchMock.mock.calls
     .map(([recurso]) => String(recurso instanceof Request ? recurso.url : recurso))
-    .filter((url) => url.includes('/investigacion/errores'));
+    .filter((url) => new URL(url, 'http://local').pathname.endsWith('/investigacion/errores'));
   const ultima = llamadas.at(-1);
   if (!ultima) throw new Error('No se hizo ninguna petición de errores');
   return new URL(ultima, 'http://local');
 }
 
 beforeEach(() => {
-  fetchMock = vi
-    .fn<typeof fetch>()
-    .mockImplementation((recurso) =>
-      Promise.resolve(responder(esModelos(recurso) ? [MODELO] : DATOS)),
-    );
+  fetchMock = vi.fn<typeof fetch>().mockImplementation((recurso) => {
+    if (esModelos(recurso)) return Promise.resolve(responder([MODELO]));
+    if (esAgregados(recurso)) return Promise.resolve(responder(AGREGADOS));
+    return Promise.resolve(responder(DATOS));
+  });
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -103,7 +126,7 @@ describe('análisis de errores del investigador', () => {
     expect(
       screen.getByText('Totales del periodo: 1 falso positivo · 1 falso negativo'),
     ).toBeInTheDocument();
-    const filas = screen.getAllByRole('row').slice(1);
+    const filas = within(tabla).getAllByRole('row').slice(1);
     expect(filas).toHaveLength(2);
     expect(filas[0]).toHaveTextContent('Falso positivo');
     expect(filas[0]).toHaveTextContent('Maligno');
@@ -136,11 +159,11 @@ describe('análisis de errores del investigador', () => {
 
   it('avanza de página con el desplazamiento del servidor', async () => {
     const usuario = userEvent.setup();
-    fetchMock.mockImplementation((recurso) =>
-      Promise.resolve(
-        esModelos(recurso) ? responder([MODELO]) : responder({ ...DATOS, total: 60 }),
-      ),
-    );
+    fetchMock.mockImplementation((recurso) => {
+      if (esModelos(recurso)) return Promise.resolve(responder([MODELO]));
+      if (esAgregados(recurso)) return Promise.resolve(responder({ ...AGREGADOS, total: 60 }));
+      return Promise.resolve(responder({ ...DATOS, total: 60 }));
+    });
     render(<ErroresPage />);
     await screen.findByRole('table', { name: /corregidas por el médico/i });
 
@@ -152,13 +175,23 @@ describe('análisis de errores del investigador', () => {
   });
 
   it('muestra el estado vacío cuando no hay correcciones', async () => {
-    fetchMock.mockImplementation((recurso) =>
-      Promise.resolve(
-        esModelos(recurso)
-          ? responder([MODELO])
-          : responder({ total: 0, falsos_positivos: 0, falsos_negativos: 0, items: [] }),
-      ),
-    );
+    fetchMock.mockImplementation((recurso) => {
+      if (esModelos(recurso)) return Promise.resolve(responder([MODELO]));
+      if (esAgregados(recurso)) {
+        return Promise.resolve(
+          responder({
+            total: 0,
+            falsos_positivos: 0,
+            falsos_negativos: 0,
+            por_modelo: [],
+            por_periodo: [],
+          }),
+        );
+      }
+      return Promise.resolve(
+        responder({ total: 0, falsos_positivos: 0, falsos_negativos: 0, items: [] }),
+      );
+    });
 
     render(<ErroresPage />);
 
@@ -171,6 +204,7 @@ describe('análisis de errores del investigador', () => {
     let fallarErrores = true;
     fetchMock.mockImplementation((recurso) => {
       if (esModelos(recurso)) return Promise.resolve(responder([MODELO]));
+      if (esAgregados(recurso)) return Promise.resolve(responder(AGREGADOS));
       if (fallarErrores) {
         fallarErrores = false;
         return Promise.resolve(responder({ error: { code: 'boom' } }, 500));

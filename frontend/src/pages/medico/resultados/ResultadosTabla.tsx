@@ -86,7 +86,7 @@ export function ResultadosTabla({
             </Button>
           </TableHead>
           <TableHead>Resultado</TableHead>
-          <TableHead>Confianza del detector</TableHead>
+          <TableHead>Puntuación del modelo</TableHead>
           <TableHead>Modelo y versión</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>

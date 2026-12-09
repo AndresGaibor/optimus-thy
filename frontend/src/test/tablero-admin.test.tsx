@@ -61,7 +61,7 @@ describe('tablero del administrador', () => {
     expect(screen.getByText('Sesión iniciada')).toBeInTheDocument();
   });
 
-  it('avisa del servicio caído y conserva el código desconocido', async () => {
+  it('muestra el estado del servicio caído y conserva el código desconocido', async () => {
     obtener.mockResolvedValue({
       ...datos,
       actividad: [{ accion: 'ACCION.DESCONOCIDA', total: 1, ultima: '2026-11-25T10:00:00Z' }],
@@ -69,8 +69,7 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Requiere atención')).toBeInTheDocument();
-    expect(screen.getByText('Base de datos:')).toBeInTheDocument();
+    expect(await screen.findByText('Base de datos')).toBeInTheDocument();
     expect(screen.getByText('Caído')).toBeInTheDocument();
     expect(screen.getByText('ACCION.DESCONOCIDA')).toBeInTheDocument();
   });
@@ -128,7 +127,7 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Sin actividad en el período')).toBeInTheDocument();
+    expect(await screen.findByText('Sin actividad registrada en el período')).toBeInTheDocument();
   });
 
   it('mapea las solicitudes de derechos sin traducir códigos desconocidos', async () => {

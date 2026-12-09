@@ -4,7 +4,7 @@ import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
 import type { EstadoSeguimiento } from './seguimientoTipos';
 import { GaleriaImagenes } from './GaleriaImagenes';
-import type { EstadoRevision } from './useRevisionResultados';
+import type { EstadoRevision } from './revision';
 
 interface CasoEcografiasProps {
   imagenes: ImagenCaso[];

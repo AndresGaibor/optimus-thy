@@ -78,7 +78,7 @@ export function TablaPredicciones({
                 <Badge tone={resultado.tono}>{resultado.texto}</Badge>
                 {prediccion.confianza === null ? null : (
                   <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                    {Math.round(prediccion.confianza * 100)} % de confianza
+                    {Math.round(prediccion.confianza * 100)} % de puntuación
                   </span>
                 )}
               </TableCell>

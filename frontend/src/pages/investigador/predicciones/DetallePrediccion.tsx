@@ -9,7 +9,6 @@ import {
   descripcionDiferencia,
   etiquetaDiferencia,
   etiquetaResultado,
-  huellaCorta,
   lanzadorDe,
   referenciaDe,
   SIN_DATO,
@@ -48,7 +47,7 @@ export function DetallePrediccion({ prediccion, onCerrar }: DetallePrediccionPro
             <Badge tone={diferencia.tono}>{diferencia.texto}</Badge>
             {prediccion.confianza === null ? null : (
               <span className="text-sm text-muted-foreground tabular-nums">
-                {Math.round(prediccion.confianza * 100)} % de confianza
+                {Math.round(prediccion.confianza * 100)} % de puntuación
               </span>
             )}
           </div>
@@ -124,9 +123,17 @@ export function DetallePrediccion({ prediccion, onCerrar }: DetallePrediccionPro
                 <dt className="text-xs text-muted-foreground">Caso</dt>
                 <dd className="font-mono text-xs">{prediccion.caso_codigo}</dd>
               </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Huella de la imagen</dt>
+                <dd className="break-all font-mono text-xs">{prediccion.imagen.hash_sha256}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Huella de pesos del modelo</dt>
+                <dd className="break-all font-mono text-xs">{prediccion.modelo.hash_pesos}</dd>
+              </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Imagen (huella abreviada)</dt>
-                <dd className="font-mono text-xs">{huellaCorta(prediccion.imagen.hash_sha256)}</dd>
+                <dt className="text-xs text-muted-foreground">Versión del modelo</dt>
+                <dd className="font-mono text-xs">{prediccion.modelo.version}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Inferencia</dt>

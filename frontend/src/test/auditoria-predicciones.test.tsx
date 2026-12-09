@@ -17,7 +17,7 @@ const CONFIRMADA: PrediccionAuditada = {
   modelo: { id: 'modelo-1', nombre: 'Swin', version: '1.2.0', hash_pesos: 'b'.repeat(64) },
   resultado: 'maligno',
   confianza: 0.87,
-  lanzado_por: { id: '7f3a1c92-aaaa-bbbb-cccc-000000000001', rol: 'researcher' },
+  lanzado_por: { id: '7f3a1c92-aaaa-bbbb-cccc-000000000001', rol: 'Investigador' },
   referencia_clinica: { decision: 'acepta', creado_en: '2026-06-11T09:15:00Z' },
   diferencia: 'coincide',
 };
@@ -99,8 +99,8 @@ describe('auditoría de predicciones', () => {
     expect(within(tabla).getByText('PAC-0001')).toBeInTheDocument();
     expect(within(tabla).getByText('Swin')).toBeInTheDocument();
     expect(within(tabla).getByText('v1.2.0')).toBeInTheDocument();
-    expect(within(tabla).getByText('researcher')).toBeInTheDocument();
-    expect(within(tabla).getByText('researcher')).toHaveAttribute(
+    expect(within(tabla).getByText('Investigador')).toBeInTheDocument();
+    expect(within(tabla).getByText('Investigador')).toHaveAttribute(
       'title',
       '7f3a1c92-aaaa-bbbb-cccc-000000000001',
     );

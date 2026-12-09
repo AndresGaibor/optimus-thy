@@ -3,13 +3,6 @@ import { useState } from 'react';
 
 const CLAVE = 'optimus-tema';
 
-function temaInicial(): boolean {
-  const guardado = window.localStorage.getItem(CLAVE);
-  if (guardado === 'oscuro') return true;
-  if (guardado === 'claro') return false;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-}
-
 /**
  * ## Cuándo usarlo
  * En el pie de la navegación para alternar entre los temas claro y oscuro.
@@ -23,7 +16,7 @@ function temaInicial(): boolean {
  * Ocupa el ancho disponible en la barra lateral y en el cajón móvil, sin cambios de tamaño.
  */
 export function ThemeToggle() {
-  const [oscuro, setOscuro] = useState(temaInicial);
+  const [oscuro, setOscuro] = useState(() => window.localStorage.getItem(CLAVE) === 'oscuro');
 
   const alternar = () => {
     const siguiente = !oscuro;

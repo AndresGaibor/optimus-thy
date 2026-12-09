@@ -1,6 +1,5 @@
 import { Cpu, Database, HardDrive } from 'lucide-react';
 import type { TableroAdministrador } from '../../api/tablero';
-import { Callout } from '../../design-system';
 
 const ETIQUETAS_SERVICIO = {
   base_datos: 'Base de datos',
@@ -23,8 +22,6 @@ const ESTADOS = {
 /** Estado resumido de los servicios que alimentan el tablero. */
 export function TableroServicios({ servicios }: { servicios: TableroAdministrador['servicios'] }) {
   const operativos = servicios.filter((servicio) => servicio.estado === 'ok').length;
-  const afectados = servicios.filter((servicio) => servicio.estado !== 'ok');
-  const todosOperativos = servicios.length > 0 && afectados.length === 0;
 
   return (
     <section
@@ -39,21 +36,6 @@ export function TableroServicios({ servicios }: { servicios: TableroAdministrado
           {servicios.length ? `${operativos} de ${servicios.length} operativos` : 'Sin información'}
         </p>
       </div>
-      {!todosOperativos && servicios.length ? (
-        <div className="px-4 pt-4">
-          <Callout tone="warning" title="Requiere atención">
-            <ul className="space-y-1.5">
-              {afectados.map((servicio) => (
-                <li key={servicio.nombre}>
-                  <span className="font-medium">{ETIQUETAS_SERVICIO[servicio.nombre]}:</span>{' '}
-                  {servicio.detalle ?? 'Comprobación de salud con fallos.'} Revisa la configuración
-                  del servicio y vuelve a actualizar.
-                </li>
-              ))}
-            </ul>
-          </Callout>
-        </div>
-      ) : null}
       {servicios.length ? (
         <ul className="divide-y divide-border">
           {servicios.map((servicio) => {
@@ -92,11 +74,6 @@ export function TableroServicios({ servicios }: { servicios: TableroAdministrado
           No hay información de servicios disponible.
         </p>
       )}
-      {todosOperativos ? (
-        <div className="mt-auto border-t border-border px-4 py-3 text-caption text-muted-foreground">
-          Los tres servicios respondieron a la última comprobación.
-        </div>
-      ) : null}
     </section>
   );
 }

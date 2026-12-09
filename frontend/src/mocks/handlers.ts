@@ -3,10 +3,11 @@ import { crearHandlersCorreo } from './handlers-correo';
 import { crearHandlersModelos } from './modelos';
 import { crearHandlerTablero } from './tablero';
 import { crearHandlersDatasets } from './datasets';
+import { crearHandlersErrores } from './errores';
 import { crearHandlerPredicciones } from './predicciones';
 import { cambioFichaDemo, eventosConCambio, eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
-import { cohortesDemo, erroresDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
+import { cohortesDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
 import {
   casoDemo,
   consentimientosDemo,
@@ -313,6 +314,7 @@ const API = {
   modelosInvestigacion: /\/(?:api\/)?investigacion\/modelos(?:\?.*)?$/,
   cohortes: /\/(?:api\/)?cohortes(?:\?.*)?$/,
   erroresInvestigacion: /\/(?:api\/)?investigacion\/errores(?:\?.*)?$/,
+  agregadosErrores: /\/(?:api\/)?investigacion\/errores\/agregados(?:\?.*)?$/,
 };
 
 // Handlers de datos (sin identidad). Reutilizable por flujos con sesión propia.
@@ -403,22 +405,10 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       return HttpResponse.json({ total: cohortesDemo.length, items: cohortesDemo });
     }),
     ...crearHandlersDatasets(escenario, demorar),
-    http.get(API.erroresInvestigacion, async ({ request }) => {
-      await demorar();
-      const parametros = new URL(request.url).searchParams;
-      const tipo = parametros.get('tipo') ?? 'todos';
-      const modelo = parametros.get('modelo');
-      const items = erroresDemo.items.filter(
-        (item) =>
-          (tipo === 'todos' || item.tipo === tipo) && (!modelo || item.modelo.id === modelo),
-      );
-      return HttpResponse.json({
-        total: items.length,
-        falsos_positivos: items.filter((item) => item.tipo === 'falso_positivo').length,
-        falsos_negativos: items.filter((item) => item.tipo === 'falso_negativo').length,
-        items,
-      });
-    }),
+    ...crearHandlersErrores(
+      { errores: API.erroresInvestigacion, agregados: API.agregadosErrores },
+      demorar,
+    ),
     http.get(API.resultados, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;

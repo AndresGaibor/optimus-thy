@@ -57,7 +57,7 @@ export function ResumenResultado({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Badge tone={global.tono}>{global.texto}</Badge>
             <span className="text-sm text-muted-foreground">
-              Confianza {formatearProbabilidad(inferencia.confianza)} ·{' '}
+              Puntuación del modelo {formatearProbabilidad(inferencia.confianza)} ·{' '}
               {partesFechaHora(inferencia.creado_en).completa}
             </span>
           </div>

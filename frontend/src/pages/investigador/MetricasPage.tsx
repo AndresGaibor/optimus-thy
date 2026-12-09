@@ -5,6 +5,7 @@ import { MetricCard, MetricStrip } from '../../design-system/components/charts/M
 import { Callout } from '../../design-system/components/molecules/Callout';
 import { EmptyState } from '../../design-system/components/molecules/EmptyState';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
+import { MetricasNav } from './MetricasNav';
 import { ComparativaModelos } from './metricas/ComparativaModelos';
 import { DetalleModelo } from './metricas/DetalleModelo';
 import { FiltrosMetricas } from './metricas/FiltrosMetricas';
@@ -92,6 +93,8 @@ export function MetricasPage() {
         description="Predicciones, revisión médica y desempeño por modelo, con denominadores explícitos."
       />
 
+      <MetricasNav />
+
       {filtros.cohorte_id ? (
         <Callout tone="info" title="Cohorte aplicada">
           <p className="font-medium text-foreground">{nombreCohorte || 'Cohorte seleccionada'}</p>
@@ -107,11 +110,13 @@ export function MetricasPage() {
         </Callout>
       ) : null}
 
-      <Callout tone="info" title="Alcance de las métricas">
-        La referencia es la decisión médica registrada, no un estándar diagnóstico independiente. La
-        cobertura y la aceptación se calculan sobre las inferencias del período; ROC y AUC solo se
-        muestran cuando la API las publica.
-      </Callout>
+      <div id="metodologia" className="scroll-mt-20">
+        <Callout tone="info" title="Alcance de las métricas">
+          La referencia es la decisión médica registrada, no un estándar diagnóstico independiente.
+          La cobertura y la aceptación se calculan sobre las inferencias del período; ROC y AUC solo
+          se muestran cuando la API las publica.
+        </Callout>
+      </div>
 
       <FiltrosMetricas
         filtros={filtros}
@@ -149,7 +154,7 @@ export function MetricasPage() {
 
       {!metricas.cargando && !metricas.error && !rangoInvalido && detalle ? (
         <div className="space-y-6">
-          <div className="space-y-2">
+          <div id="resumen" className="scroll-mt-20 space-y-2">
             <MetricStrip label="Resumen del período">
               <MetricCard
                 label="Predicciones"
@@ -178,13 +183,17 @@ export function MetricasPage() {
             </p>
           </div>
 
-          <DetalleModelo
-            metricas={detalle}
-            modelos={metricas.modelos}
-            onSeleccionar={setSeleccionadoId}
-          />
+          <div id="detalle" className="scroll-mt-20">
+            <DetalleModelo
+              metricas={detalle}
+              modelos={metricas.modelos}
+              onSeleccionar={setSeleccionadoId}
+            />
+          </div>
 
-          <ComparativaModelos items={metricas.items} seleccionadoId={detalle.modelo.id} />
+          <div id="comparativa" className="scroll-mt-20">
+            <ComparativaModelos items={metricas.items} seleccionadoId={detalle.modelo.id} />
+          </div>
         </div>
       ) : null}
 

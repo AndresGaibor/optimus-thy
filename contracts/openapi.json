@@ -2197,7 +2197,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/InferenciasListOut"
+                }
               }
             }
           },
@@ -2324,7 +2326,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadosGuardadosOut"
+                }
               }
             }
           },
@@ -2614,6 +2618,113 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErroresOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/investigacion/errores/agregados": {
+      "get": {
+        "tags": [
+          "investigacion"
+        ],
+        "summary": "Agregar Errores",
+        "description": "Distribuciones completas por modelo y mes, sin el tope de la lista paginada.\n\nSe calculan aquí y no en el cliente para que una página de 100 filas no se\npresente como si contuviera todos los errores filtrados.",
+        "operationId": "agregar_errores_investigacion_errores_agregados_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(falso_positivo|falso_negativo|todos)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo"
+            }
+          },
+          {
+            "name": "modelo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 36
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Modelo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgregadosErroresOut"
                 }
               }
             }
@@ -4553,6 +4664,46 @@
   },
   "components": {
     "schemas": {
+      "AgregadosErroresOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "falsos_positivos": {
+            "type": "integer",
+            "title": "Falsos Positivos"
+          },
+          "falsos_negativos": {
+            "type": "integer",
+            "title": "Falsos Negativos"
+          },
+          "por_modelo": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoModeloErroresOut"
+            },
+            "type": "array",
+            "title": "Por Modelo"
+          },
+          "por_periodo": {
+            "items": {
+              "$ref": "#/components/schemas/PuntoPeriodoErroresOut"
+            },
+            "type": "array",
+            "title": "Por Periodo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "falsos_positivos",
+          "falsos_negativos",
+          "por_modelo",
+          "por_periodo"
+        ],
+        "title": "AgregadosErroresOut",
+        "description": "Distribuciones calculadas sobre todos los errores filtrados, sin truncar."
+      },
       "AlertaOut": {
         "properties": {
           "tipo": {
@@ -4605,6 +4756,62 @@
           "detalle"
         ],
         "title": "AlertaOut"
+      },
+      "ArtefactosOut": {
+        "properties": {
+          "mascara_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mascara Url"
+          },
+          "mgac_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mgac Url"
+          },
+          "xml_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xml Url"
+          },
+          "superposicion_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superposicion Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mascara_url",
+          "mgac_url",
+          "xml_url",
+          "superposicion_url"
+        ],
+        "title": "ArtefactosOut"
       },
       "Body_cargar_imagen_casos__caso_id__imagenes_post": {
         "properties": {
@@ -4664,6 +4871,62 @@
           "version"
         ],
         "title": "Body_iniciar_paquete_modelos_ia_paquetes_post"
+      },
+      "CajaOut": {
+        "properties": {
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          },
+          "w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W"
+          },
+          "h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "CajaOut"
       },
       "CambioPasswordRequest": {
         "properties": {
@@ -5810,7 +6073,8 @@
                 "type": "null"
               }
             ],
-            "title": "Confianza"
+            "title": "Confianza",
+            "description": "Probabilidad de la clase ganadora del modelo. No es una probabilidad calibrada ni la confianza del detector."
           }
         },
         "type": "object",
@@ -5824,8 +6088,7 @@
           "modelo",
           "imagen",
           "resultado",
-          "resultado_corregido",
-          "confianza"
+          "resultado_corregido"
         ],
         "title": "ErrorPrediccionOut",
         "description": "Predicción corregida, clasificada como falso positivo o falso negativo."
@@ -6667,6 +6930,45 @@
         "title": "FiltroCasos",
         "description": "Criterios clínicos del conjunto; nunca identificadores de pacientes."
       },
+      "GrupoModeloErroresOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "falsos_positivos": {
+            "type": "integer",
+            "title": "Falsos Positivos"
+          },
+          "falsos_negativos": {
+            "type": "integer",
+            "title": "Falsos Negativos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "version",
+          "total",
+          "falsos_positivos",
+          "falsos_negativos"
+        ],
+        "title": "GrupoModeloErroresOut",
+        "description": "Errores de un modelo dentro del período y filtros pedidos."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6782,6 +7084,161 @@
           "hash_sha256"
         ],
         "title": "ImagenPrediccionOut"
+      },
+      "InferenciaOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "imagen_id": {
+            "type": "string",
+            "title": "Imagen Id"
+          },
+          "modelo": {
+            "$ref": "#/components/schemas/ModeloResumenOut"
+          },
+          "resultado": {
+            "type": "string",
+            "title": "Resultado"
+          },
+          "confianza": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confianza",
+            "description": "Probabilidad de la clase ganadora del modelo. No es una probabilidad calibrada, no es la confianza del detector y no expresa riesgo clínico."
+          },
+          "revisada": {
+            "type": "boolean",
+            "title": "Revisada",
+            "description": "La inferencia ya tiene una decisión médica registrada.",
+            "default": false
+          },
+          "tiempo_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiempo Ms"
+          },
+          "ancho": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho"
+          },
+          "alto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto"
+          },
+          "version_contrato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Contrato"
+          },
+          "huella_modelos": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Huella Modelos"
+          },
+          "umbrales": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbrales"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          },
+          "nodulos": {
+            "items": {
+              "$ref": "#/components/schemas/NoduloInferenciaOut"
+            },
+            "type": "array",
+            "title": "Nodulos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "imagen_id",
+          "modelo",
+          "resultado",
+          "tiempo_ms",
+          "ancho",
+          "alto",
+          "version_contrato",
+          "huella_modelos",
+          "umbrales",
+          "creado_en",
+          "nodulos"
+        ],
+        "title": "InferenciaOut"
+      },
+      "InferenciasListOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InferenciaOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "InferenciasListOut"
       },
       "IntegridadOut": {
         "properties": {
@@ -7131,6 +7588,29 @@
         ],
         "title": "ModeloPrediccionOut"
       },
+      "ModeloResumenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "version"
+        ],
+        "title": "ModeloResumenOut"
+      },
       "MuestraOut": {
         "properties": {
           "unidad": {
@@ -7171,6 +7651,100 @@
         ],
         "title": "MuestraOut",
         "description": "Unidad y composición de la muestra usada por las visualizaciones."
+      },
+      "NoduloInferenciaOut": {
+        "properties": {
+          "indice": {
+            "type": "integer",
+            "title": "Indice"
+          },
+          "clase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clase"
+          },
+          "confianza": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confianza",
+            "description": "Confianza del detector de nódulos para la clase asignada. No es una probabilidad calibrada ni el riesgo clínico."
+          },
+          "probabilidad_benigno": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probabilidad Benigno"
+          },
+          "probabilidad_maligno": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probabilidad Maligno"
+          },
+          "caja": {
+            "$ref": "#/components/schemas/CajaOut"
+          },
+          "region_analizada": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Analizada"
+          },
+          "pixeles_mascara": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixeles Mascara"
+          },
+          "artefactos": {
+            "$ref": "#/components/schemas/ArtefactosOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "indice",
+          "clase",
+          "probabilidad_benigno",
+          "probabilidad_maligno",
+          "caja",
+          "region_analizada",
+          "pixeles_mascara",
+          "artefactos"
+        ],
+        "title": "NoduloInferenciaOut"
       },
       "PacienteOut": {
         "properties": {
@@ -7540,6 +8114,35 @@
         ],
         "title": "PruebaOut"
       },
+      "PuntoPeriodoErroresOut": {
+        "properties": {
+          "periodo": {
+            "type": "string",
+            "title": "Periodo"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "falsos_positivos": {
+            "type": "integer",
+            "title": "Falsos Positivos"
+          },
+          "falsos_negativos": {
+            "type": "integer",
+            "title": "Falsos Negativos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "periodo",
+          "total",
+          "falsos_positivos",
+          "falsos_negativos"
+        ],
+        "title": "PuntoPeriodoErroresOut",
+        "description": "Errores agrupados por mes de la predicción."
+      },
       "PuntoRocOut": {
         "properties": {
           "fpr": {
@@ -7619,6 +8222,176 @@
           "rol"
         ],
         "title": "ResponsableOut"
+      },
+      "ResultadoGuardadoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "imagen_id": {
+            "type": "string",
+            "title": "Imagen Id"
+          },
+          "modelo": {
+            "$ref": "#/components/schemas/ModeloResumenOut"
+          },
+          "resultado": {
+            "type": "string",
+            "title": "Resultado"
+          },
+          "confianza": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confianza",
+            "description": "Probabilidad de la clase ganadora del modelo. No es una probabilidad calibrada, no es la confianza del detector y no expresa riesgo clínico."
+          },
+          "revisada": {
+            "type": "boolean",
+            "title": "Revisada",
+            "description": "La inferencia ya tiene una decisión médica registrada.",
+            "default": false
+          },
+          "tiempo_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiempo Ms"
+          },
+          "ancho": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho"
+          },
+          "alto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto"
+          },
+          "version_contrato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Contrato"
+          },
+          "huella_modelos": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Huella Modelos"
+          },
+          "umbrales": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umbrales"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          },
+          "nodulos": {
+            "items": {
+              "$ref": "#/components/schemas/NoduloInferenciaOut"
+            },
+            "type": "array",
+            "title": "Nodulos"
+          },
+          "caso_id": {
+            "type": "string",
+            "title": "Caso Id"
+          },
+          "caso_codigo": {
+            "type": "string",
+            "title": "Caso Codigo"
+          },
+          "paciente_codigo": {
+            "type": "string",
+            "title": "Paciente Codigo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "imagen_id",
+          "modelo",
+          "resultado",
+          "tiempo_ms",
+          "ancho",
+          "alto",
+          "version_contrato",
+          "huella_modelos",
+          "umbrales",
+          "creado_en",
+          "nodulos",
+          "caso_id",
+          "caso_codigo",
+          "paciente_codigo"
+        ],
+        "title": "ResultadoGuardadoOut"
+      },
+      "ResultadosGuardadosOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoGuardadoOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "ResultadosGuardadosOut"
       },
       "RocOut": {
         "properties": {

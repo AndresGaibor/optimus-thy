@@ -74,9 +74,16 @@ export function referenciaDe(prediccion: PrediccionAuditada): string {
 }
 
 /** Rol legible de quien lanzó la inferencia; el id completo queda en el título de la celda. */
+const ROLES_LANZADOR: Record<string, string> = {
+  doctor: 'Médico',
+  researcher: 'Investigador',
+  admin: 'Administrador',
+};
+
 export function lanzadorDe(prediccion: PrediccionAuditada): string {
   if (!prediccion.lanzado_por) return SIN_DATO;
-  return prediccion.lanzado_por.rol ?? 'Sin rol';
+  const rol = prediccion.lanzado_por.rol;
+  return rol ? (ROLES_LANZADOR[rol] ?? rol) : 'Sin rol';
 }
 
 /** Huella completa en el título; en la celda basta el prefijo para comparar. */

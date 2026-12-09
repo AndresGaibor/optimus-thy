@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session, joinedload
 
@@ -73,7 +73,13 @@ class PrediccionOut(BaseModel):
     imagen: ImagenPrediccionOut
     modelo: ModeloPrediccionOut
     resultado: str
-    confianza: float | None
+    confianza: float | None = Field(
+        default=None,
+        description=(
+            "Probabilidad de la clase ganadora del modelo. No es una probabilidad "
+            "calibrada ni la confianza del detector."
+        ),
+    )
     lanzado_por: AutorOut | None
     referencia_clinica: ReferenciaClinicaOut | None
     diferencia: str
@@ -292,7 +298,13 @@ class ErrorPrediccionOut(BaseModel):
     imagen: ImagenPrediccionOut
     resultado: str
     resultado_corregido: str
-    confianza: float | None
+    confianza: float | None = Field(
+        default=None,
+        description=(
+            "Probabilidad de la clase ganadora del modelo. No es una probabilidad "
+            "calibrada ni la confianza del detector."
+        ),
+    )
 
 
 class ErroresOut(BaseModel):
@@ -300,6 +312,36 @@ class ErroresOut(BaseModel):
     falsos_positivos: int
     falsos_negativos: int
     items: list[ErrorPrediccionOut]
+
+
+class GrupoModeloErroresOut(BaseModel):
+    """Errores de un modelo dentro del período y filtros pedidos."""
+
+    id: str
+    nombre: str
+    version: str
+    total: int
+    falsos_positivos: int
+    falsos_negativos: int
+
+
+class PuntoPeriodoErroresOut(BaseModel):
+    """Errores agrupados por mes de la predicción."""
+
+    periodo: str
+    total: int
+    falsos_positivos: int
+    falsos_negativos: int
+
+
+class AgregadosErroresOut(BaseModel):
+    """Distribuciones calculadas sobre todos los errores filtrados, sin truncar."""
+
+    total: int
+    falsos_positivos: int
+    falsos_negativos: int
+    por_modelo: list[GrupoModeloErroresOut]
+    por_periodo: list[PuntoPeriodoErroresOut]
 
 
 @router.get("/investigacion/errores", response_model=ErroresOut)
@@ -411,4 +453,159 @@ def analizar_errores(
         falsos_positivos=falsos_positivos,
         falsos_negativos=falsos_negativos,
         items=items,
+    )
+
+
+def _tipo_error(resultado: str, corregido: str) -> str | None:
+    """Clasifica la corrección médica en falso positivo o falso negativo."""
+    if resultado == _MALIGNO and corregido != _MALIGNO:
+        return "falso_positivo"
+    if resultado != _MALIGNO and corregido == _MALIGNO:
+        return "falso_negativo"
+    return None
+
+
+@router.get("/investigacion/errores/agregados", response_model=AgregadosErroresOut)
+def agregar_errores(
+    request: Request,
+    db: Annotated[Session, Depends(session_dep)],
+    actual: Annotated[SesionActual, Depends(requiere_permiso("investigacion.leer"))],
+    desde: Annotated[date | None, Query()] = None,
+    hasta: Annotated[date | None, Query()] = None,
+    tipo: Annotated[str | None, Query(pattern="^(falso_positivo|falso_negativo|todos)$")] = None,
+    modelo: Annotated[str | None, Query(max_length=36)] = None,
+) -> AgregadosErroresOut | JSONResponse:
+    """Distribuciones completas por modelo y mes, sin el tope de la lista paginada.
+
+    Se calculan aquí y no en el cliente para que una página de 100 filas no se
+    presente como si contuviera todos los errores filtrados.
+    """
+    if desde and hasta and desde > hasta:
+        return _error(
+            request,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "validation_error",
+            "La fecha inicial no puede ser posterior a la final.",
+        )
+    consulta = (
+        db.query(
+            Inferencia.resultado,
+            DecisionMedica.resultado_corregido,
+            Inferencia.creado_en,
+            ModeloIA.id,
+            ModeloIA.nombre,
+            ModeloIA.version,
+        )
+        .join(Imagen, Inferencia.imagen_id == Imagen.id)
+        .join(Caso, Imagen.caso_id == Caso.id)
+        .join(ModeloIA, Inferencia.modelo_ia_id == ModeloIA.id)
+        .join(DecisionMedica, DecisionMedica.inferencia_id == Inferencia.id)
+        .filter(
+            Caso.institucion_id == actual.usuario.institucion_id,
+            DecisionMedica.decision == "corrige",
+            DecisionMedica.resultado_corregido.is_not(None),
+        )
+    )
+    if desde:
+        consulta = consulta.filter(
+            Inferencia.creado_en >= datetime.combine(desde, time.min, tzinfo=UTC)
+        )
+    if hasta:
+        consulta = consulta.filter(
+            Inferencia.creado_en < datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=UTC)
+        )
+    if modelo:
+        modelo_id = _uuid(modelo)
+        if modelo_id is None:
+            return _error(
+                request,
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "validation_error",
+                "El modelo no es un identificador válido.",
+            )
+        consulta = consulta.filter(ModeloIA.id == modelo_id)
+
+    filtro_falso_positivo = sa.and_(
+        Inferencia.resultado == _MALIGNO,
+        DecisionMedica.resultado_corregido != _MALIGNO,
+    )
+    filtro_falso_negativo = sa.and_(
+        Inferencia.resultado != _MALIGNO,
+        DecisionMedica.resultado_corregido == _MALIGNO,
+    )
+    if tipo == "falso_positivo":
+        consulta = consulta.filter(filtro_falso_positivo)
+    elif tipo == "falso_negativo":
+        consulta = consulta.filter(filtro_falso_negativo)
+    else:
+        consulta = consulta.filter(sa.or_(filtro_falso_positivo, filtro_falso_negativo))
+
+    por_modelo: dict[uuid.UUID, GrupoModeloErroresOut] = {}
+    por_periodo: dict[str, PuntoPeriodoErroresOut] = {}
+    falsos_positivos = 0
+    falsos_negativos = 0
+    total = 0
+    for resultado, corregido, creado_en, modelo_id, nombre, version in consulta.all():
+        clase = _tipo_error(str(resultado), str(corregido))
+        if clase is None:
+            continue
+        es_positivo = clase == "falso_positivo"
+        total += 1
+        if es_positivo:
+            falsos_positivos += 1
+        else:
+            falsos_negativos += 1
+
+        grupo = por_modelo.get(modelo_id)
+        if grupo is None:
+            grupo = GrupoModeloErroresOut(
+                id=str(modelo_id),
+                nombre=str(nombre),
+                version=str(version),
+                total=0,
+                falsos_positivos=0,
+                falsos_negativos=0,
+            )
+            por_modelo[modelo_id] = grupo
+        grupo.total += 1
+        if es_positivo:
+            grupo.falsos_positivos += 1
+        else:
+            grupo.falsos_negativos += 1
+
+        periodo = creado_en.strftime("%Y-%m")
+        punto = por_periodo.get(periodo)
+        if punto is None:
+            punto = PuntoPeriodoErroresOut(
+                periodo=periodo,
+                total=0,
+                falsos_positivos=0,
+                falsos_negativos=0,
+            )
+            por_periodo[periodo] = punto
+        punto.total += 1
+        if es_positivo:
+            punto.falsos_positivos += 1
+        else:
+            punto.falsos_negativos += 1
+
+    registrar(
+        db,
+        request,
+        AuditAction.INFERENCE_READ,
+        AuditModule.INFERENCE,
+        usuario=actual.usuario,
+        rol=actual.rol_activo.nombre if actual.rol_activo else None,
+        tipo_objeto=AuditObjectType.INFERENCE,
+        detalles={"resource_count": total},
+    )
+    return AgregadosErroresOut(
+        total=total,
+        falsos_positivos=falsos_positivos,
+        falsos_negativos=falsos_negativos,
+        por_modelo=sorted(
+            por_modelo.values(),
+            key=lambda grupo: (-grupo.total, grupo.nombre, grupo.version, grupo.id),
+        ),
+        por_periodo=sorted(por_periodo.values(), key=lambda punto: punto.periodo),
     )

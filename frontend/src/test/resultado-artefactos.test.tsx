@@ -25,6 +25,7 @@ const INFERENCIA: Inferencia = {
   modelo: { id: 'modelo-1', nombre: 'Swin', version: '1.0' },
   resultado: 'maligno',
   confianza: 0.87,
+  revisada: false,
   tiempo_ms: 1200,
   ancho: 300,
   alto: 300,

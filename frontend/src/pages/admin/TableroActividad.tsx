@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../../design-system';
-import { HorizontalBarChart, TimeSeriesChart } from '../../design-system/components/charts';
+import {
+  DonutChart,
+  HorizontalBarChart,
+  TimeSeriesChart,
+} from '../../design-system/components/charts';
 import type { TableroAdministrador } from '../../api/tablero';
 import { etiquetaEvento, nombreModulo } from './etiquetas-evento';
 import { rangoUltimosDias, urlAuditoria } from './auditoriaEnlaces';
@@ -11,20 +15,14 @@ function ultimaFecha(actividad: TableroAdministrador['actividad']): string {
     .filter((fecha) => Number.isFinite(fecha.getTime()))
     .sort((a, b) => b.getTime() - a.getTime());
   const fecha = fechas[0];
-  if (!fecha) return 'Sin actividad en el período';
-  const segundos = Math.round((fecha.getTime() - Date.now()) / 1000);
-  if (segundos > 60) return 'Última actividad reciente';
-  const formato = new Intl.RelativeTimeFormat('es-EC', { numeric: 'auto' });
-  const unidades: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 60 * 60 * 24 * 365],
-    ['month', 60 * 60 * 24 * 30],
-    ['week', 60 * 60 * 24 * 7],
-    ['day', 60 * 60 * 24],
-    ['hour', 60 * 60],
-    ['minute', 60],
-  ];
-  const unidad = unidades.find(([, duracion]) => Math.abs(segundos) >= duracion);
-  return `Última actividad ${unidad ? formato.format(Math.round(segundos / unidad[1]), unidad[0]) : formato.format(segundos, 'second')}`;
+  if (!fecha) return 'Sin actividad registrada en el período';
+  const formato = new Intl.DateTimeFormat('es-EC', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `Última actividad registrada: ${formato.format(fecha)}`;
 }
 
 function etiquetaDia(fecha: string, dias: number): string {
@@ -77,7 +75,6 @@ export function TableroActividad({
       </dl>
       <TimeSeriesChart
         title="Actividad diaria"
-        description={`Eventos de auditoría de los últimos ${dias} días.`}
         data={serie}
         seriesName="Eventos"
         actions={
@@ -88,7 +85,7 @@ export function TableroActividad({
             Ver auditoría
           </Link>
         }
-        height={250}
+        height={210}
       />
       <p className="text-small text-muted-foreground">{ultimaFecha(actividad)}</p>
     </div>
@@ -129,7 +126,7 @@ export function TableroRanking({
       data={visibles}
       seriesName="Eventos"
       maxItems={10}
-      height={Math.max(240, visibles.length * 30)}
+      height={Math.max(200, visibles.length * 28)}
     />
   );
 }
@@ -151,13 +148,13 @@ export function TableroModulos({
       description="No hay eventos de auditoría que agrupar en este período."
     />
   ) : (
-    <HorizontalBarChart
+    <DonutChart
       title="Actividad por módulo"
       description="Eventos del período agrupados por el módulo que los originó."
       data={datos}
-      seriesName="Eventos"
-      maxItems={datos.length}
-      height={Math.max(220, datos.length * 34)}
+      centerLabel="eventos"
+      centerValue={datos.reduce((suma, fila) => suma + fila.value, 0).toLocaleString('es-EC')}
+      height={240}
     />
   );
 }

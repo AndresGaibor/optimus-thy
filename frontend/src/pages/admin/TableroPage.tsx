@@ -39,7 +39,7 @@ export function TableroPage() {
   }, [cargar, dias]);
 
   return (
-    <section className="@container flex flex-col gap-6">
+    <section className="@container flex flex-col gap-4">
       <PageHeader
         title="Tablero"
         description={`Actividad de los últimos ${dias} días.`}

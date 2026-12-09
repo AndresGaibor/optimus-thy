@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.models.imagenes import Imagen, Inferencia, ModeloIA, Nodulo
+from app.models.imagenes import DecisionMedica, Imagen, Inferencia, ModeloIA, Nodulo
 from app.models.instituciones import Institucion
 from app.models.usuarios import Rol, Usuario, UsuarioRol
 from app.security.passwords import hash_password
@@ -198,3 +198,27 @@ def test_sin_permiso_responde_403(client, mundo, db_session, almacen) -> None:
     _entrar(client, mundo["lector"])
 
     assert client.get(f"/casos/{caso_id}/inferencias").status_code == 403
+
+
+def test_listado_incluye_estado_de_revision(client, mundo, db_session, almacen) -> None:
+    _entrar(client, mundo["medico"])
+    caso_id = _caso(client)
+    inferencia = _inferencia(db_session, caso_id)
+
+    primera = client.get(f"/casos/{caso_id}/inferencias")
+    assert primera.status_code == 200, primera.text
+    assert primera.json()["items"][0]["revisada"] is False
+
+    usuario = db_session.query(Usuario).filter(Usuario.email == mundo["medico"]).one()
+    db_session.add(
+        DecisionMedica(
+            inferencia_id=inferencia.id,
+            usuario_id=usuario.id,
+            decision="acepta",
+        )
+    )
+    db_session.commit()
+
+    segunda = client.get(f"/casos/{caso_id}/inferencias")
+    assert segunda.status_code == 200, segunda.text
+    assert segunda.json()["items"][0]["revisada"] is True

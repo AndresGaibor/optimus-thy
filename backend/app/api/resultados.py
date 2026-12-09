@@ -16,7 +16,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.audit.actions import AuditAction, AuditModule, AuditObjectType
@@ -24,7 +24,7 @@ from app.audit.http import registrar
 from app.auth.deps import SesionActual, requiere_permiso
 from app.db import session_dep
 from app.models.fichas import Caso
-from app.models.imagenes import Imagen, Inferencia, Nodulo
+from app.models.imagenes import DecisionMedica, Imagen, Inferencia, Nodulo
 from app.storage.s3 import ObjectStorage, StorageError, get_storage
 
 router = APIRouter(tags=["resultados"])
@@ -53,7 +53,13 @@ class ArtefactosOut(BaseModel):
 class NoduloInferenciaOut(BaseModel):
     indice: int
     clase: str | None
-    confianza: float | None
+    confianza: float | None = Field(
+        default=None,
+        description=(
+            "Confianza del detector de nódulos para la clase asignada. No es una "
+            "probabilidad calibrada ni el riesgo clínico."
+        ),
+    )
     probabilidad_benigno: float | None
     probabilidad_maligno: float | None
     caja: CajaOut
@@ -67,7 +73,17 @@ class InferenciaOut(BaseModel):
     imagen_id: str
     modelo: ModeloResumenOut
     resultado: str
-    confianza: float | None
+    confianza: float | None = Field(
+        default=None,
+        description=(
+            "Probabilidad de la clase ganadora del modelo. No es una probabilidad "
+            "calibrada, no es la confianza del detector y no expresa riesgo clínico."
+        ),
+    )
+    revisada: bool = Field(
+        default=False,
+        description="La inferencia ya tiene una decisión médica registrada.",
+    )
     tiempo_ms: int | None
     ancho: int | None
     alto: int | None
@@ -136,7 +152,21 @@ def _artefactos(storage: ObjectStorage, nodulo: Nodulo) -> ArtefactosOut:
     )
 
 
-def _vista(inferencia: Inferencia, storage: ObjectStorage) -> InferenciaOut:
+def _revisadas(db: Session, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """Inferencias con decisión médica, en una sola consulta."""
+    if not ids:
+        return set()
+    filas = (
+        db.query(DecisionMedica.inferencia_id).filter(DecisionMedica.inferencia_id.in_(ids)).all()
+    )
+    return {fila[0] for fila in filas}
+
+
+def _vista(
+    inferencia: Inferencia,
+    storage: ObjectStorage,
+    revisadas: set[uuid.UUID] | None = None,
+) -> InferenciaOut:
     """Vista completa de una inferencia; los enlaces se firman al responder."""
     return InferenciaOut(
         id=str(inferencia.id),
@@ -148,6 +178,7 @@ def _vista(inferencia: Inferencia, storage: ObjectStorage) -> InferenciaOut:
         ),
         resultado=inferencia.resultado,
         confianza=inferencia.confianza,
+        revisada=inferencia.id in (revisadas or set()),
         tiempo_ms=inferencia.tiempo_ms,
         ancho=inferencia.ancho,
         alto=inferencia.alto,
@@ -172,7 +203,7 @@ def _vista(inferencia: Inferencia, storage: ObjectStorage) -> InferenciaOut:
     )
 
 
-@router.get("/casos/{caso_id}/inferencias", response_model=None)
+@router.get("/casos/{caso_id}/inferencias", response_model=InferenciasListOut)
 def listar_inferencias(
     request: Request,
     caso_id: str,
@@ -190,8 +221,9 @@ def listar_inferencias(
         .order_by(Inferencia.creado_en.desc(), Inferencia.id)
         .all()
     )
+    revisadas = _revisadas(db, [fila.id for fila in filas])
     try:
-        items = [_vista(fila, storage) for fila in filas]
+        items = [_vista(fila, storage, revisadas) for fila in filas]
     except StorageError:
         return _error(
             request,
@@ -216,7 +248,7 @@ def listar_inferencias(
 _LIMITE_MAXIMO = 50
 
 
-@router.get("/resultados", response_model=None)
+@router.get("/resultados", response_model=ResultadosGuardadosOut)
 def listar_resultados_guardados(
     request: Request,
     db: Annotated[Session, Depends(session_dep)],
@@ -276,10 +308,11 @@ def listar_resultados_guardados(
         .limit(min(limite, _LIMITE_MAXIMO))
         .all()
     )
+    revisadas = _revisadas(db, [fila.id for fila in filas])
     try:
         items = [
             ResultadoGuardadoOut(
-                **_vista(fila, storage).model_dump(),
+                **_vista(fila, storage, revisadas).model_dump(),
                 caso_id=str(fila.imagen.caso_id),
                 caso_codigo=fila.imagen.caso.codigo_caso,
                 paciente_codigo=fila.imagen.caso.paciente.seudonimo,
