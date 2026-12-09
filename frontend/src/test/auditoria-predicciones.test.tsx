@@ -92,7 +92,7 @@ function ultimaUrl(): string {
 }
 
 describe('auditoría de predicciones', () => {
-  it('muestra caso, modelo, huella, quién lanzó, referencia y diferencia', async () => {
+  it('muestra caso, modelo, quién lanzó, referencia y diferencia sin huella técnica', async () => {
     const tabla = await montarConTabla();
 
     expect(within(tabla).getByText('CASO-0001')).toBeInTheDocument();
@@ -104,14 +104,47 @@ describe('auditoría de predicciones', () => {
       'title',
       '7f3a1c92-aaaa-bbbb-cccc-000000000001',
     );
-    expect(within(tabla).getByTitle(CONFIRMADA.imagen.hash_sha256)).toHaveTextContent(
-      'a1b2c3d4e5f60718',
-    );
+    expect(within(tabla).queryByText('Huella')).toBeNull();
+    expect(within(tabla).queryByText('a1b2c3d4e5f60718')).toBeNull();
     expect(within(tabla).getByText('Acepta el resultado')).toBeInTheDocument();
     expect(within(tabla).getByText('Coincide')).toBeInTheDocument();
     expect(within(tabla).getByText('Pendiente')).toBeInTheDocument();
     expect(within(tabla).getByText('Sin referencia')).toBeInTheDocument();
     expect(within(tabla).getByText('Sin nódulos')).toBeInTheDocument();
+  });
+
+  it('distingue una predicción descartada de una corrección de clase', async () => {
+    fetchMock.mockImplementation((recurso) =>
+      Promise.resolve(
+        esModelos(recurso)
+          ? responder([MODELO])
+          : responder({
+              total: 1,
+              items: [
+                {
+                  ...CONFIRMADA,
+                  diferencia: 'difiere',
+                  referencia_clinica: {
+                    decision: 'descarta',
+                    creado_en: '2026-06-11T09:15:00Z',
+                  },
+                },
+              ],
+            }),
+      ),
+    );
+    const tabla = await montarConTabla();
+    expect(within(tabla).getByText('Descartada')).toBeInTheDocument();
+    expect(within(tabla).queryByText('Difiere')).not.toBeInTheDocument();
+  });
+
+  it('conserva las huellas completas solo en el detalle', async () => {
+    const tabla = await montarConTabla();
+
+    fireEvent.click(within(tabla).getByRole('button', { name: 'Ver detalle de CASO-0001' }));
+
+    expect(await screen.findByText(CONFIRMADA.imagen.hash_sha256)).toBeInTheDocument();
+    expect(screen.getByText(CONFIRMADA.modelo.hash_pesos)).toBeInTheDocument();
   });
 
   it('envía los filtros al servidor y vuelve a la primera página', async () => {
@@ -125,8 +158,8 @@ describe('auditoría de predicciones', () => {
     await screen.findByRole('option', { name: 'Swin v1.2.0' });
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-06-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-06-30' } });
-    await usuario.selectOptions(screen.getByLabelText('Resultado'), 'maligno');
-    await usuario.selectOptions(screen.getByLabelText('Diferencia'), 'pendiente');
+    await usuario.selectOptions(screen.getByLabelText('Resultado de la IA'), 'maligno');
+    await usuario.selectOptions(screen.getByLabelText('Referencia médica'), 'pendiente');
     await usuario.selectOptions(screen.getByLabelText('Modelo'), MODELO.id);
 
     await waitFor(() => expect(ultimaUrl()).toContain('desde=2026-06-01'));

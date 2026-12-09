@@ -8,7 +8,7 @@ const LISTA = /(\/api)?\/investigacion\/datasets(?:\?.*)?$/;
 const DETALLE = /(\/api)?\/investigacion\/datasets\/([^/?]+)$/;
 const EXPORTAR = /(\/api)?\/investigacion\/datasets\/([^/?]+)\/exportar(?:\?.*)?$/;
 
-const FILAS: CasoAnonimizado[] = [
+const FILAS_BASE: CasoAnonimizado[] = [
   {
     sujeto: 'S-001',
     edad_rango: '45-54',
@@ -72,6 +72,15 @@ const FILAS: CasoAnonimizado[] = [
     tipo_diagnostico: 'indeterminado',
     tipo_consulta: 'seguimiento',
   },
+];
+
+const FILAS: CasoAnonimizado[] = [
+  ...FILAS_BASE,
+  ...Array.from({ length: 9 }, (_, indice) => ({
+    ...FILAS_BASE[indice % FILAS_BASE.length]!,
+    sujeto: `S-${String(indice + 4).padStart(3, '0')}`,
+    mes_caso: `2026-${String((indice % 12) + 1).padStart(2, '0')}`,
+  })),
 ];
 
 const DETALLE_DEMO: Dataset = { ...RESUMEN, items: FILAS };

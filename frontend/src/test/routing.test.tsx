@@ -154,7 +154,7 @@ describe('navegación por rol', () => {
     };
   });
 
-  it('el médico ve Pacientes e Inferencia', async () => {
+  it('el médico ve Pacientes y Análisis de IA', async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce({
       ok: true,
@@ -164,9 +164,9 @@ describe('navegación por rol', () => {
     montarApp('/');
     const nav = await screen.findByRole('navigation', { name: 'Navegación principal' });
     expect(nav).toHaveTextContent('Pacientes');
-    expect(nav).toHaveTextContent('Inferencia');
+    expect(nav).toHaveTextContent('Análisis de IA');
     expect(nav).not.toHaveTextContent('Auditoría');
-    await user.click(screen.getByRole('link', { name: 'Inferencia' }));
+    await user.click(screen.getByRole('link', { name: 'Análisis de IA' }));
     expect(await screen.findByRole('heading', { name: 'Inferencia' })).toBeInTheDocument();
   });
 

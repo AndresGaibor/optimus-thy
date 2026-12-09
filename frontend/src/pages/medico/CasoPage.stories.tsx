@@ -210,7 +210,7 @@ export const NormalSinNodulo: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText('Caso CASO-0001');
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
-    await canvas.findByText('Normal: sin nódulo detectado');
+    expect((await canvas.findAllByText('Sin nódulos detectados')).length).toBeGreaterThan(0);
   },
 };
 

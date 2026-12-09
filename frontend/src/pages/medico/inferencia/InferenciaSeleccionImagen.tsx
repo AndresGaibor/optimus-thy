@@ -1,5 +1,5 @@
 import { Eye, Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import { Button, Callout, EmptyState, Spinner } from '../../../design-system';
 import { InferenciaMiniatura } from './InferenciaMiniatura';
@@ -18,6 +18,7 @@ interface InferenciaSeleccionImagenProps {
   onRefrescar: () => Promise<void>;
   subidaBloqueada: boolean;
   seleccionBloqueada: boolean;
+  vistaResultado?: ReactNode;
   contexto: { codigoCaso: string; codigoPaciente: string };
 }
 
@@ -36,6 +37,7 @@ export function InferenciaSeleccionImagen({
   subidaBloqueada,
   seleccionBloqueada,
   contexto,
+  vistaResultado,
 }: InferenciaSeleccionImagenProps) {
   const [abierto, setAbierto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -51,12 +53,17 @@ export function InferenciaSeleccionImagen({
   }, [seleccionada?.id, seleccionada?.url]);
 
   useEffect(() => {
-    if (seleccionadaId !== null && !imagenes.some((imagen) => imagen.id === seleccionadaId)) {
+    if (
+      !cargando &&
+      !error &&
+      seleccionadaId !== null &&
+      !imagenes.some((imagen) => imagen.id === seleccionadaId)
+    ) {
       setAviso('La ecografía seleccionada ya no está disponible. Selecciona otra.');
       setAbierto(false);
       onSeleccionar(null);
     }
-  }, [imagenes, onSeleccionar, seleccionadaId]);
+  }, [imagenes, onSeleccionar, seleccionadaId, cargando, error]);
 
   const reintentar = () => {
     setEstado('cargando');
@@ -65,11 +72,11 @@ export function InferenciaSeleccionImagen({
   };
 
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-labelledby="inferencia-ecografia">
+    <section className="flex min-w-0 flex-col gap-3" aria-labelledby="inferencia-ecografia">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 id="inferencia-ecografia" className="text-lg font-semibold text-foreground">
-            Ecografía seleccionada
+            Ecografías del caso
           </h2>
           {seleccionada ? (
             <p className="text-small text-muted-foreground">
@@ -116,68 +123,64 @@ export function InferenciaSeleccionImagen({
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="visor-clinical inferencia-preview">
-            {seleccionada ? (
-              <>
-                {estado === 'disponible' ? null : (
-                  <VisorEstado
-                    fallo={estado === 'error'}
-                    actualizando={cargando}
-                    onReintentar={reintentar}
+          {vistaResultado ?? (
+            <div className="visor-clinical inferencia-preview">
+              {seleccionada ? (
+                <>
+                  {estado === 'disponible' ? null : (
+                    <VisorEstado
+                      fallo={estado === 'error'}
+                      actualizando={cargando}
+                      onReintentar={reintentar}
+                    />
+                  )}
+                  <img
+                    key={`${seleccionada.id}:${seleccionada.url}:${intento}`}
+                    src={seleccionada.url}
+                    alt={`Ecografía seleccionada ${seleccionada.formato.toUpperCase()}`}
+                    draggable={false}
+                    className="inferencia-preview-image"
+                    onLoad={() => setEstado('disponible')}
+                    onError={() => setEstado('error')}
                   />
-                )}
-                <img
-                  key={`${seleccionada.id}:${seleccionada.url}:${intento}`}
-                  src={seleccionada.url}
-                  alt={`Ecografía seleccionada ${seleccionada.formato.toUpperCase()}`}
-                  draggable={false}
-                  className="inferencia-preview-image"
-                  onLoad={() => setEstado('disponible')}
-                  onError={() => setEstado('error')}
-                />
-              </>
-            ) : (
-              <p className="inferencia-preview-vacio">
-                Selecciona una ecografía de la franja para preparar el análisis.
-              </p>
-            )}
+                </>
+              ) : (
+                <p className="inferencia-preview-vacio">
+                  Selecciona una ecografía de la franja para preparar el análisis.
+                </p>
+              )}
+            </div>
+          )}
+          <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
+            {imagenes.map((imagen, indice) => (
+              <InferenciaMiniatura
+                key={`${imagen.id}:${imagen.url}`}
+                imagen={imagen}
+                posicion={indice + 1}
+                seleccionada={imagen.id === seleccionadaId}
+                disabled={seleccionBloqueada}
+                onSeleccionar={() => {
+                  if (!seleccionBloqueada) onSeleccionar(imagen.id);
+                }}
+              />
+            ))}
           </div>
-          {seleccionada ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-small text-muted-foreground">
-              Registrada el {formatearFecha(seleccionada.creado_en)}
+              {seleccionBloqueada
+                ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
+                : seleccionada
+                  ? `Registrada el ${formatearFecha(seleccionada.creado_en)}${
+                      seleccionada.ancho > 0 && seleccionada.alto > 0
+                        ? ` · ${seleccionada.ancho} × ${seleccionada.alto} px`
+                        : ''
+                    }`
+                  : 'Elige una ecografía para analizarla.'}
             </p>
-          ) : null}
-          <div className="flex flex-col gap-2">
-            <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
-              {imagenes.map((imagen, indice) => (
-                <InferenciaMiniatura
-                  key={imagen.id}
-                  imagen={imagen}
-                  posicion={indice + 1}
-                  seleccionada={imagen.id === seleccionadaId}
-                  disabled={seleccionBloqueada}
-                  onSeleccionar={() => {
-                    if (!seleccionBloqueada) onSeleccionar(imagen.id);
-                  }}
-                />
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-small text-muted-foreground">
-                {seleccionBloqueada
-                  ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
-                  : ''}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onAbrirSubida}
-                disabled={subidaBloqueada}
-              >
-                <Upload aria-hidden="true" />
-                Subir ecografía
-              </Button>
-            </div>
+            <Button variant="outline" size="sm" onClick={onAbrirSubida} disabled={subidaBloqueada}>
+              <Upload aria-hidden="true" />
+              Subir ecografía
+            </Button>
           </div>
         </div>
       )}

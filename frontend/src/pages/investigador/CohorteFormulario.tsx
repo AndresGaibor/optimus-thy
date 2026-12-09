@@ -41,19 +41,22 @@ function validar(formulario: FormularioCohorte): { filtros?: FiltrosCohorte; err
   if (formulario.desde && formulario.hasta && formulario.desde > formulario.hasta) {
     return { error: 'La fecha inicial no puede ser posterior a la final.' };
   }
-  return {
-    filtros: {
-      ...(edadMin !== undefined ? { edad_min: edadMin } : {}),
-      ...(edadMax !== undefined ? { edad_max: edadMax } : {}),
-      ...(formulario.tirads ? { tirads: formulario.tirads.trim() } : {}),
-      ...(formulario.bethesda ? { bethesda: formulario.bethesda.trim() } : {}),
-      ...(formulario.tipo_diagnostico
-        ? { tipo_diagnostico: formulario.tipo_diagnostico.trim() }
-        : {}),
-      ...(formulario.desde ? { desde: formulario.desde } : {}),
-      ...(formulario.hasta ? { hasta: formulario.hasta } : {}),
-    },
+  const tirads = formulario.tirads.trim();
+  const bethesda = formulario.bethesda.trim();
+  const tipoDiagnostico = formulario.tipo_diagnostico.trim();
+  const filtros: FiltrosCohorte = {
+    ...(edadMin !== undefined ? { edad_min: edadMin } : {}),
+    ...(edadMax !== undefined ? { edad_max: edadMax } : {}),
+    ...(tirads ? { tirads } : {}),
+    ...(bethesda ? { bethesda } : {}),
+    ...(tipoDiagnostico ? { tipo_diagnostico: tipoDiagnostico } : {}),
+    ...(formulario.desde ? { desde: formulario.desde } : {}),
+    ...(formulario.hasta ? { hasta: formulario.hasta } : {}),
   };
+  if (Object.keys(filtros).length === 0) {
+    return { error: 'Define al menos un criterio clínico para la cohorte.' };
+  }
+  return { filtros };
 }
 
 interface Props {
@@ -104,7 +107,8 @@ export function CohorteFormulario({ onCrear, onCancelar }: Props) {
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold text-foreground">Criterios clínicos</legend>
         <p className="text-sm text-muted-foreground">
-          Todos los criterios son opcionales. La cohorte queda limitada a tu institución.
+          Define al menos un criterio. Todos son opcionales entre sí y la cohorte queda limitada a
+          tu institución.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Edad mínima">
@@ -125,23 +129,26 @@ export function CohorteFormulario({ onCrear, onCancelar }: Props) {
               onChange={(e) => cambiar('edad_max', e.target.value)}
             />
           </Field>
-          <Field label="TI-RADS">
+          <Field label="TI-RADS" hint="Categoría ecográfica; por ejemplo, 4.">
             <Input
               maxLength={16}
+              placeholder="Ej. 4"
               value={formulario.tirads}
               onChange={(e) => cambiar('tirads', e.target.value)}
             />
           </Field>
-          <Field label="Bethesda">
+          <Field label="Bethesda" hint="Categoría citológica; por ejemplo, 5.">
             <Input
               maxLength={16}
+              placeholder="Ej. 5"
               value={formulario.bethesda}
               onChange={(e) => cambiar('bethesda', e.target.value)}
             />
           </Field>
-          <Field label="Tipo de diagnóstico">
+          <Field label="Tipo de diagnóstico" hint="Texto libre del registro clínico.">
             <Input
               maxLength={64}
+              placeholder="Ej. carcinoma papilar"
               value={formulario.tipo_diagnostico}
               onChange={(e) => cambiar('tipo_diagnostico', e.target.value)}
             />

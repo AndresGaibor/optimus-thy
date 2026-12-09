@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 import { Button } from '../../../design-system';
 import { HashCopiable } from '../../admin/HashCopiable';
-import { formatearNumero, formatearSegundos } from '../resultadosFormato';
+import { formatearNumero, formatearProbabilidad, formatearSegundos } from '../resultadosFormato';
 
 function texto(valor: unknown): string {
   return valor === null || valor === undefined || valor === '' ? 'No disponible' : String(valor);
@@ -73,6 +73,20 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
                 })()}
               </dd>
             </div>
+            <div>
+              <dt className="text-muted-foreground">Puntuación de clasificación global</dt>
+              <dd>
+                {inferencia.resultado === 'sin_nodulo'
+                  ? 'No aplica'
+                  : formatearProbabilidad(inferencia.confianza)}
+              </dd>
+            </div>
+            {nodulo ? (
+              <div>
+                <dt className="text-muted-foreground">Confianza del detector (nódulo)</dt>
+                <dd>{formatearProbabilidad(nodulo.confianza)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-muted-foreground">Dimensiones</dt>
               <dd>

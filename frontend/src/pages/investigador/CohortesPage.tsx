@@ -88,7 +88,7 @@ export function CohortesPage() {
     <section className="space-y-6">
       <PageHeader
         title="Cohortes de investigación"
-        description="Guarda criterios clínicos y salta a las métricas agregadas de tu institución."
+        description="Guarda criterios clínicos y abre las métricas agregadas con esa cohorte ya aplicada."
         actions={
           <Button onClick={() => setNuevaAbierta(true)}>
             <Plus aria-hidden="true" />

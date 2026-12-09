@@ -1,27 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, DataPanel } from '../../design-system';
-import { Spinner } from '../../design-system/components/atoms/Spinner';
+import { DataPanel } from '../../design-system';
 import { Callout } from '../../design-system/components/molecules/Callout';
-import { EmptyState } from '../../design-system/components/molecules/EmptyState';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
 import { Pagination } from '../../design-system/components/molecules/Pagination';
-import { Dialog } from '../../design-system/components/organisms/Dialog';
 import { exportarBitacora, listarBitacora, type EventoAuditoria } from '../../api/auditoria';
 import { listarUsuarios, type Usuario } from '../../api/usuarios';
-import { AuditoriaDetalle } from './AuditoriaDetalle';
+import { AuditoriaCajon } from './AuditoriaCajon';
 import { AuditoriaFiltros, FILTROS_VACIOS, type FiltrosAuditoria } from './AuditoriaFiltros';
-import { AuditoriaTabla } from './AuditoriaTabla';
-import { filtrosConsulta, filtrosDeUrl } from './auditoriaFiltrosUrl';
-import { etiquetaEvento } from './etiquetas-evento';
-
-const LIMITE_POR_PAGINA = 50;
+import { AuditoriaResultados } from './AuditoriaResultados';
+import {
+  filtrosConsulta,
+  filtrosDeUrl,
+  limiteDeUrl,
+  parametrosDeUrl,
+  type LimitePagina,
+} from './auditoriaFiltrosUrl';
 
 export function AuditoriaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [filtros, setFiltros] = useState<FiltrosAuditoria>(() => filtrosDeUrl(searchParams));
-  const [desplazamiento, setDesplazamiento] = useState(0);
+  const [usuariosConocidos, setUsuariosConocidos] = useState<Map<string, Usuario>>(() => new Map());
+  const filtros = useMemo(() => filtrosDeUrl(searchParams), [searchParams]);
+  const limite = limiteDeUrl(searchParams);
+  const [pagina, setPagina] = useState({ consulta: '', offset: 0 });
+  const consulta = searchParams.toString();
+  const desplazamiento = pagina.consulta === consulta ? pagina.offset : 0;
   const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
   const [total, setTotal] = useState(0);
   const [detalle, setDetalle] = useState<EventoAuditoria | null>(null);
@@ -29,16 +33,51 @@ export function AuditoriaPage() {
   const [error, setError] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
   const [errorExportacion, setErrorExportacion] = useState(false);
+  const generacionRef = useRef(0);
+  const generacionUsuariosRef = useRef(0);
+  const usuarioActualRef = useRef(filtros.usuario);
 
   const rangoInvalido = Boolean(filtros.desde && filtros.hasta && filtros.desde > filtros.hasta);
+  const hayFiltros = Object.values(filtros).some((valor) => valor !== '');
 
   useEffect(() => {
-    void listarUsuarios({ limite: 50 }).then((resultado) => {
-      if (resultado.ok) setUsuarios(resultado.data.items);
+    usuarioActualRef.current = filtros.usuario;
+  }, [filtros.usuario]);
+
+  const cargarUsuarios = useCallback(async (q: string) => {
+    const generacion = ++generacionUsuariosRef.current;
+    const resultado = await listarUsuarios({ limite: 50, ...(q ? { q } : {}) });
+    if (generacion !== generacionUsuariosRef.current || !resultado.ok) return;
+    setUsuariosConocidos((previos) => {
+      const siguientes = new Map(previos);
+      for (const usuario of resultado.data.items) siguientes.set(usuario.id, usuario);
+      return siguientes;
+    });
+    setUsuarios((previos) => {
+      const seleccionado = previos.find((fila) => fila.id === usuarioActualRef.current);
+      const items = resultado.data.items;
+      return seleccionado && !items.some((fila) => fila.id === seleccionado.id)
+        ? [seleccionado, ...items]
+        : items;
     });
   }, []);
 
+  useEffect(() => {
+    void cargarUsuarios('');
+    return () => {
+      generacionUsuariosRef.current += 1;
+    };
+  }, [cargarUsuarios]);
+
+  const buscarUsuarios = useCallback(
+    (q: string) => {
+      void cargarUsuarios(q);
+    },
+    [cargarUsuarios],
+  );
+
   const cargar = useCallback(async () => {
+    const generacion = ++generacionRef.current;
     if (rangoInvalido) {
       setEventos([]);
       setTotal(0);
@@ -50,37 +89,46 @@ export function AuditoriaPage() {
     try {
       const datos = await listarBitacora({
         ...filtrosConsulta(filtros),
-        limite: LIMITE_POR_PAGINA,
+        limite,
         desplazamiento,
       });
+      if (generacion !== generacionRef.current) return;
       setEventos(datos.items);
       setTotal(datos.total);
     } catch {
+      if (generacion !== generacionRef.current) return;
       setError('Revisa la conexión y vuelve a intentarlo.');
       setEventos([]);
       setTotal(0);
     } finally {
-      setCargando(false);
+      if (generacion === generacionRef.current) setCargando(false);
     }
-  }, [filtros, desplazamiento, rangoInvalido]);
+  }, [filtros, limite, desplazamiento, rangoInvalido]);
 
   useEffect(() => {
+    setDetalle(null);
     void cargar();
+    return () => {
+      generacionRef.current += 1;
+    };
   }, [cargar]);
 
   const cambiarFiltros = useCallback(
     (siguientes: FiltrosAuditoria) => {
-      setFiltros(siguientes);
-      setDesplazamiento(0);
+      setPagina({ consulta: '', offset: 0 });
       setDetalle(null);
-      const parametros = new URLSearchParams();
-      for (const clave of ['usuario', 'accion', 'recurso', 'desde', 'hasta'] as const) {
-        const valor = siguientes[clave];
-        if (valor) parametros.set(clave, valor);
-      }
-      setSearchParams(parametros, { replace: true });
+      setSearchParams(parametrosDeUrl(siguientes, limite), { replace: true });
     },
-    [setSearchParams],
+    [limite, setSearchParams],
+  );
+
+  const cambiarLimite = useCallback(
+    (siguiente: LimitePagina) => {
+      setPagina({ consulta: '', offset: 0 });
+      setDetalle(null);
+      setSearchParams(parametrosDeUrl(filtros, siguiente), { replace: true });
+    },
+    [filtros, setSearchParams],
   );
 
   const exportar = useCallback(async () => {
@@ -95,24 +143,9 @@ export function AuditoriaPage() {
     }
   }, [filtros]);
 
-  const correos = new Map(usuarios.map((fila) => [fila.id, fila.correo]));
-
   return (
     <section className="space-y-6">
-      <PageHeader
-        title="Auditoría"
-        description="Eventos de la institución, más reciente primero. La bitácora es de solo lectura."
-        actions={
-          <Button
-            variant="outline"
-            loading={exportando}
-            disabled={rangoInvalido}
-            onClick={() => void exportar()}
-          >
-            Exportar CSV
-          </Button>
-        }
-      />
+      <PageHeader title="Auditoría" description="Bitácora institucional de solo lectura." />
 
       {rangoInvalido ? (
         <Callout id="bitacora-rango-error" tone="warning" role="alert">
@@ -131,8 +164,13 @@ export function AuditoriaPage() {
           <AuditoriaFiltros
             filtros={filtros}
             usuarios={usuarios}
+            limite={limite}
             rangoInvalido={rangoInvalido}
             onCambio={cambiarFiltros}
+            onLimite={cambiarLimite}
+            onBuscarUsuarios={buscarUsuarios}
+            onExportar={() => void exportar()}
+            exportando={exportando}
             className="border-0 bg-transparent p-0"
           />
         }
@@ -140,73 +178,38 @@ export function AuditoriaPage() {
           !rangoInvalido && !error && total > 0 ? (
             <Pagination
               total={total}
-              limit={LIMITE_POR_PAGINA}
+              limit={limite}
               offset={desplazamiento}
-              onOffsetChange={setDesplazamiento}
+              onOffsetChange={(siguiente) => {
+                setPagina({ consulta, offset: siguiente });
+                setDetalle(null);
+              }}
               itemLabel="evento"
               className="w-full"
             />
           ) : null
         }
       >
-        {rangoInvalido ? null : cargando ? (
-          <div className="flex items-center justify-center py-12">
-            <Spinner size="lg" label="Cargando bitácora" />
-          </div>
-        ) : error ? (
-          <div className="p-4">
-            <Callout tone="danger" title="No se pudo cargar la bitácora" role="alert">
-              <div className="flex flex-col items-start gap-3">
-                <p>{error}</p>
-                <Button variant="secondary" size="sm" onClick={() => void cargar()}>
-                  Reintentar
-                </Button>
-              </div>
-            </Callout>
-          </div>
-        ) : eventos.length === 0 ? (
-          <div className="p-4">
-            <EmptyState
-              as="h2"
-              title="Sin eventos"
-              description={
-                Object.values(filtros).some((valor) => valor !== '')
-                  ? 'Ajusta los filtros para consultar otro período o usuario.'
-                  : 'Todavía no hay eventos registrados en la bitácora.'
-              }
-              action={
-                Object.values(filtros).some((valor) => valor !== '') ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => cambiarFiltros(FILTROS_VACIOS)}
-                  >
-                    Limpiar filtros
-                  </Button>
-                ) : undefined
-              }
-            />
-          </div>
-        ) : (
-          <AuditoriaTabla eventos={eventos} correos={correos} onVerDetalle={setDetalle} />
-        )}
+        <AuditoriaResultados
+          rangoInvalido={rangoInvalido}
+          cargando={cargando}
+          error={error}
+          eventos={eventos}
+          hayFiltros={hayFiltros}
+          usuarios={usuariosConocidos}
+          onReintentar={() => void cargar()}
+          onLimpiarFiltros={() => cambiarFiltros(FILTROS_VACIOS)}
+          onVerDetalle={setDetalle}
+        />
       </DataPanel>
 
-      <p className="text-xs text-muted-foreground">
-        La bitácora no se edita ni se borra desde la aplicación; cada consulta queda registrada.
-      </p>
-
-      <Dialog
-        open={detalle !== null}
-        onOpenChange={(abierto) => {
-          if (!abierto) setDetalle(null);
-        }}
-        side="right"
-        title="Detalle del evento"
-        {...(detalle ? { description: etiquetaEvento(detalle.accion).titulo } : {})}
-      >
-        {detalle ? <AuditoriaDetalle evento={detalle} correos={correos} /> : null}
-      </Dialog>
+      <AuditoriaCajon
+        detalle={detalle}
+        eventos={eventos}
+        usuarios={usuariosConocidos}
+        onCerrar={() => setDetalle(null)}
+        onCambiarEvento={setDetalle}
+      />
     </section>
   );
 }

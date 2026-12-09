@@ -126,6 +126,9 @@ describe('análisis de errores del investigador', () => {
     expect(
       screen.getByText('Totales del periodo: 1 falso positivo · 1 falso negativo'),
     ).toBeInTheDocument();
+    expect(await screen.findByText(/un único período con datos/i)).toBeInTheDocument();
+    expect(screen.queryByText('Evolución mensual de discrepancias')).toBeNull();
+    expect(screen.getByText(/no son diagnósticos validados/i)).toBeInTheDocument();
     const filas = within(tabla).getAllByRole('row').slice(1);
     expect(filas).toHaveLength(2);
     expect(filas[0]).toHaveTextContent('Falso positivo');

@@ -63,8 +63,14 @@ export function ErroresPage() {
     <section className="space-y-6">
       <PageHeader
         title="Análisis de errores"
-        description="Falsos positivos y negativos del período, con su distribución y evolución."
+        description="Discrepancias entre la predicción de la IA y la referencia médica registrada, con su distribución y evolución."
       />
+
+      <Callout tone="info" title="Qué compara esta pantalla">
+        Un falso positivo es una predicción de malignidad que la referencia médica corrigió; un
+        falso negativo es una predicción sin malignidad que la referencia corrigió. Son
+        discrepancias de comparación, no diagnósticos validados.
+      </Callout>
 
       <FiltrosErrores
         filtros={filtros}
@@ -143,8 +149,9 @@ export function ErroresPage() {
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Los conteos y distribuciones usan todos los casos que cumplen los filtros, no solo la página
-        visible. Cada consulta queda registrada en la bitácora.
+        Los conteos y distribuciones comparan la predicción con la referencia médica registrada y
+        usan todos los casos que cumplen los filtros, no solo la página visible. La referencia no es
+        un estándar diagnóstico independiente. Cada consulta queda registrada en la bitácora.
       </p>
     </section>
   );

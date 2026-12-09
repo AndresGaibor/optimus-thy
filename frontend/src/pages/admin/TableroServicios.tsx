@@ -20,7 +20,13 @@ const ESTADOS = {
 } as const;
 
 /** Estado resumido de los servicios que alimentan el tablero. */
-export function TableroServicios({ servicios }: { servicios: TableroAdministrador['servicios'] }) {
+export function TableroServicios({
+  servicios,
+  desactualizado = false,
+}: {
+  servicios: TableroAdministrador['servicios'];
+  desactualizado?: boolean;
+}) {
   const operativos = servicios.filter((servicio) => servicio.estado === 'ok').length;
 
   return (
@@ -36,6 +42,11 @@ export function TableroServicios({ servicios }: { servicios: TableroAdministrado
           {servicios.length ? `${operativos} de ${servicios.length} operativos` : 'Sin información'}
         </p>
       </div>
+      {desactualizado ? (
+        <p className="border-b border-border px-4 py-2 text-small text-muted-foreground">
+          Último estado conocido; pendiente de actualización.
+        </p>
+      ) : null}
       {servicios.length ? (
         <ul className="divide-y divide-border">
           {servicios.map((servicio) => {

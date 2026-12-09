@@ -48,6 +48,7 @@ export function PanelAnalitico({
     label: etiquetaPeriodo(punto.periodo),
     value: punto.total,
   }));
+  const unicoPeriodo = porPeriodo.length === 1 ? porPeriodo[0] : null;
 
   return (
     <section aria-labelledby="analitica-errores" className="space-y-4">
@@ -60,9 +61,9 @@ export function PanelAnalitico({
         </p>
       </div>
 
-      <MetricStrip label="Totales por categoría de error">
+      <MetricStrip label="Totales de discrepancias frente a la referencia">
         <MetricCard
-          label="Errores registrados"
+          label="Discrepancias registradas"
           value={formatearNumero(total)}
           detail="falsos positivos y negativos"
         />
@@ -99,8 +100,8 @@ export function PanelAnalitico({
       {agregados && !cargando && !error ? (
         <div className="grid gap-6 lg:grid-cols-2">
           <HorizontalBarChart
-            title="Errores por modelo"
-            description={`Conteo sobre ${formatearNumero(total)} errores filtrados, con la versión que produjo cada predicción.`}
+            title="Discrepancias por modelo"
+            description={`Conteo sobre ${formatearNumero(total)} discrepancias frente a la referencia médica, con la versión que produjo cada predicción.`}
             data={porModelo}
             seriesName="Errores"
             maxItems={6}
@@ -113,7 +114,7 @@ export function PanelAnalitico({
           />
           <DonutChart
             title="Categorías de discrepancia"
-            description="Falsos positivos y negativos sobre las correcciones médicas registradas."
+            description="Falsos positivos y negativos frente a la referencia médica registrada; no son diagnósticos validados."
             data={[
               { label: 'Falsos positivos', value: falsosPositivos },
               { label: 'Falsos negativos', value: falsosNegativos },
@@ -125,12 +126,28 @@ export function PanelAnalitico({
         </div>
       ) : null}
 
-      {agregados && !cargando && !error ? (
+      {agregados && !cargando && !error && unicoPeriodo ? (
+        <section
+          aria-labelledby="errores-periodo-unico"
+          className="rounded-card border border-border bg-surface-subtle p-4"
+        >
+          <h3 id="errores-periodo-unico" className="text-sm font-semibold text-foreground">
+            Un único período con datos
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {unicoPeriodo.label}: {formatearNumero(unicoPeriodo.value)}{' '}
+            {unicoPeriodo.value === 1 ? 'discrepancia' : 'discrepancias'}. No hay una serie temporal
+            que comparar en el período filtrado.
+          </p>
+        </section>
+      ) : null}
+
+      {agregados && !cargando && !error && porPeriodo.length > 1 ? (
         <TimeSeriesChart
-          title="Evolución mensual de errores"
-          description="Errores agrupados por mes de la predicción; el primer y el último mes dependen del período filtrado."
+          title="Evolución mensual de discrepancias"
+          description="Discrepancias agrupadas por mes de la predicción; el primer y el último mes dependen del período filtrado."
           data={porPeriodo}
-          seriesName="Errores"
+          seriesName="Discrepancias"
           height={220}
         />
       ) : null}

@@ -8,7 +8,7 @@ const MENSAJES: Record<MotivoError, { titulo: string; descripcion: string }> = {
   inesperado: {
     titulo: 'No pudimos mostrar esta sección',
     descripcion:
-      'Un problema inesperado interrumpió la pantalla. Tus datos no se modificaron; inténtalo de nuevo o recarga la página.',
+      'Un problema inesperado interrumpió la pantalla. Inténtalo de nuevo o recarga la página.',
   },
   'sin-conexion': {
     titulo: 'Sin conexión',

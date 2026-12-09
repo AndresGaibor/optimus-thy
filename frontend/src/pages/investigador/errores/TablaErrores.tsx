@@ -30,12 +30,12 @@ export function TablaErrores({ items }: TablaErroresProps) {
       <Table caption="Predicciones corregidas por el médico">
         <TableHeader>
           <TableRow>
-            <TableHead>Tipo</TableHead>
+            <TableHead>Discrepancia</TableHead>
             <TableHead>Caso</TableHead>
             <TableHead>Paciente</TableHead>
             <TableHead>Modelo</TableHead>
-            <TableHead>Predicción</TableHead>
-            <TableHead>Corrección</TableHead>
+            <TableHead>Predicción de la IA</TableHead>
+            <TableHead>Referencia médica</TableHead>
             <TableHead>Puntuación</TableHead>
             <TableHead>Fecha</TableHead>
           </TableRow>

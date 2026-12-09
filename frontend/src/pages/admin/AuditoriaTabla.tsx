@@ -9,12 +9,13 @@ import {
   TableRow,
 } from '../../design-system/components/atoms/Table';
 import type { EventoAuditoria } from '../../api/auditoria';
+import type { Usuario } from '../../api/usuarios';
 import { fechaHora } from '../../lib/fecha';
 import { etiquetaEvento, etiquetaRecurso } from './etiquetas-evento';
 
 export interface AuditoriaTablaProps {
   eventos: EventoAuditoria[];
-  correos: Map<string, string>;
+  usuarios: Map<string, Usuario>;
   onVerDetalle: (evento: EventoAuditoria) => void;
 }
 
@@ -22,7 +23,7 @@ export interface AuditoriaTablaProps {
  * Bitácora de solo lectura en una línea por evento; el detalle técnico se
  * inspecciona en el panel lateral, no dentro de la fila.
  */
-export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTablaProps) {
+export function AuditoriaTabla({ eventos, usuarios, onVerDetalle }: AuditoriaTablaProps) {
   return (
     <Table caption="Eventos de auditoría">
       <TableHeader>
@@ -41,7 +42,7 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
           const etiqueta = etiquetaEvento(evento.accion);
           const fecha = fechaHora(evento.ocurrido_en) ?? '—';
           const usuario = evento.usuario_id
-            ? (correos.get(evento.usuario_id) ?? evento.usuario_id)
+            ? (usuarios.get(evento.usuario_id)?.correo ?? evento.usuario_id)
             : '—';
           return (
             <TableRow key={evento.id}>

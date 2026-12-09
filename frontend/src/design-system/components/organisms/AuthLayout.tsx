@@ -83,7 +83,7 @@ export function AuthLayout({
                 alt=""
                 width={1122}
                 height={1402}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 className="h-auto max-h-[min(66vh,41rem)] w-auto max-w-full object-contain [mask-composite:intersect] [mask-image:linear-gradient(to_bottom,transparent,black_10%,black_90%,transparent),linear-gradient(to_right,transparent,black_10%,black_90%,transparent)] [-webkit-mask-composite:source-in]"
               />

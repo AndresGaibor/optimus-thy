@@ -14,7 +14,6 @@ import { versionMostrada } from '../../../lib/modelo';
 import {
   etiquetaDiferencia,
   etiquetaResultado,
-  huellaCorta,
   lanzadorDe,
   referenciaDe,
   SIN_DATO,
@@ -40,17 +39,19 @@ export function TablaPredicciones({
           <TableHead>Caso</TableHead>
           <TableHead className="whitespace-nowrap">Modelo</TableHead>
           <TableHead>Predicción</TableHead>
-          <TableHead>Lanzó</TableHead>
-          <TableHead>Huella</TableHead>
-          <TableHead>Referencia registrada</TableHead>
-          <TableHead>Diferencia</TableHead>
+          <TableHead>Lanzada por</TableHead>
+          <TableHead>Referencia médica</TableHead>
+          <TableHead>Comparación</TableHead>
           <TableHead className="text-right">Detalle</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {predicciones.map((prediccion) => {
           const resultado = etiquetaResultado(prediccion.resultado);
-          const diferencia = etiquetaDiferencia(prediccion.diferencia);
+          const diferencia = etiquetaDiferencia(
+            prediccion.diferencia,
+            prediccion.referencia_clinica?.decision,
+          );
           const referencia = prediccion.referencia_clinica;
           const abierta = prediccion.id === seleccionadaId;
           return (
@@ -78,7 +79,7 @@ export function TablaPredicciones({
                 <Badge tone={resultado.tono}>{resultado.texto}</Badge>
                 {prediccion.confianza === null ? null : (
                   <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                    {Math.round(prediccion.confianza * 100)} % de puntuación
+                    Puntuación {Math.round(prediccion.confianza * 100)} %
                   </span>
                 )}
               </TableCell>
@@ -87,12 +88,6 @@ export function TablaPredicciones({
                 {...(prediccion.lanzado_por ? { title: prediccion.lanzado_por.id } : {})}
               >
                 {lanzadorDe(prediccion)}
-              </TableCell>
-              <TableCell
-                className="whitespace-nowrap font-mono text-xs"
-                {...(prediccion.imagen.hash_sha256 ? { title: prediccion.imagen.hash_sha256 } : {})}
-              >
-                <span>{huellaCorta(prediccion.imagen.hash_sha256)}</span>
               </TableCell>
               <TableCell className="max-w-56">
                 <span className="block truncate">{referenciaDe(prediccion)}</span>
@@ -119,7 +114,7 @@ export function TablaPredicciones({
                     onSeleccionar(prediccion);
                   }}
                 >
-                  Ver
+                  Ver detalle
                 </Button>
               </TableCell>
             </TableRow>

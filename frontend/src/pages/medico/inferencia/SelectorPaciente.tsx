@@ -29,7 +29,7 @@ export function SelectorPaciente() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="Inferencia de IA"
+        title="Análisis de IA"
         description="Selecciona un paciente y un caso para analizar sus ecografías."
         actions={
           <Button asChild variant="outline">

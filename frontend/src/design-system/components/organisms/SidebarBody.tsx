@@ -1,6 +1,6 @@
 import { LogOut, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { cn } from '../../lib/cn';
 import { BrandMark } from '../atoms/BrandMark';
 
@@ -14,6 +14,8 @@ export interface SidebarNavItem {
   icon?: LucideIcon | undefined;
   /** Coincidencia exacta de ruta para el estado activo. */
   end?: boolean | undefined;
+  /** Rutas adicionales que identifican este destino (p. ej. un detalle bajo otra ruta). */
+  activeWhen?: ((pathname: string) => boolean) | undefined;
   /** Grupo visible sobre el elemento; los consecutivos con el mismo valor comparten título. */
   group?: string | undefined;
 }
@@ -47,36 +49,51 @@ function SidebarLink({
   label,
   icon: Icon,
   end,
+  activeWhen,
   onNavigate,
 }: SidebarNavItem & { onNavigate?: (() => void) | undefined }) {
+  const { pathname } = useLocation();
+  const forzado = activeWhen?.(pathname) ?? false;
+  const clases = (activo: boolean) =>
+    cn(
+      'group flex min-h-9 items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent',
+      activo
+        ? 'bg-sidebar-active font-semibold text-sidebar-active-fg'
+        : 'font-normal text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-fg',
+    );
+  const contenido = (activo: boolean) => (
+    <>
+      {Icon ? (
+        <Icon
+          aria-hidden="true"
+          className={cn(
+            'size-4 shrink-0 transition-colors',
+            activo ? 'text-sidebar-accent' : 'text-sidebar-muted group-hover:text-sidebar-fg',
+          )}
+        />
+      ) : null}
+      <span className="truncate">{label}</span>
+    </>
+  );
+
+  // NavLink solo anuncia aria-current para su propia coincidencia de ruta.
+  // Una ruta contextual debe anunciar también el destino activo a lectores de pantalla.
+  if (forzado) {
+    return (
+      <Link to={to} aria-current="page" className={clases(true)} onClick={onNavigate}>
+        {contenido(true)}
+      </Link>
+    );
+  }
+
   return (
     <NavLink
       to={to}
       {...(end !== undefined ? { end } : {})}
       {...(onNavigate ? { onClick: onNavigate } : {})}
-      className={({ isActive }) =>
-        cn(
-          'group flex min-h-9 items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent',
-          isActive
-            ? 'bg-sidebar-active font-semibold text-sidebar-active-fg'
-            : 'font-normal text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-fg',
-        )
-      }
+      className={({ isActive }) => clases(isActive)}
     >
-      {({ isActive }) => (
-        <>
-          {Icon ? (
-            <Icon
-              aria-hidden="true"
-              className={cn(
-                'size-4 shrink-0 transition-colors',
-                isActive ? 'text-sidebar-accent' : 'text-sidebar-muted group-hover:text-sidebar-fg',
-              )}
-            />
-          ) : null}
-          <span className="truncate">{label}</span>
-        </>
-      )}
+      {({ isActive }) => contenido(isActive)}
     </NavLink>
   );
 }
@@ -114,7 +131,7 @@ export function SidebarBody({
       </div>
       <nav aria-label={navLabel} className="min-h-0 flex-1 overflow-y-auto">
         <ul className="flex flex-col gap-0.5">
-          {navItems.map(({ to, label, icon: Icon, end, group }, index) => {
+          {navItems.map(({ to, label, icon: Icon, end, group, activeWhen }, index) => {
             const previousGroup = index > 0 ? navItems[index - 1]?.group : undefined;
             return (
               <li key={to || `nav-${index}`} className="flex flex-col gap-0.5">
@@ -123,7 +140,14 @@ export function SidebarBody({
                     {group}
                   </span>
                 ) : null}
-                <SidebarLink to={to} label={label} icon={Icon} end={end} onNavigate={onNavigate} />
+                <SidebarLink
+                  to={to}
+                  label={label}
+                  icon={Icon}
+                  end={end}
+                  activeWhen={activeWhen}
+                  onNavigate={onNavigate}
+                />
               </li>
             );
           })}

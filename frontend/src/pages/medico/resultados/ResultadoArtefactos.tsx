@@ -2,55 +2,44 @@ import { Maximize2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
-import { Button, Dialog, Spinner } from '../../../design-system';
-
-type TipoArtefacto = 'original' | 'superposicion' | 'mascara' | 'mgac';
-
-const ETIQUETAS: Record<TipoArtefacto, string> = {
-  original: 'Original',
-  superposicion: 'Nódulo marcado',
-  mascara: 'Máscara',
-  mgac: 'Contorno',
-};
+import { Button, Spinner } from '../../../design-system';
+import { Anotaciones } from './ResultadoAnotaciones';
+import { ResultadoControles } from './ResultadoControles';
+import { ResultadoAmpliado } from './ResultadoAmpliado';
+import { ETIQUETAS, cajaEnImagen, urlDe, type TipoArtefacto } from './resultadoArtefactosTipos';
 
 interface ResultadoArtefactosProps {
   inferencia: Inferencia;
   imagen?: ImagenCaso | undefined;
   nodulo: NoduloInferencia | null;
+  /** Todos los nódulos, para dibujar las cajas reales del modelo. */
+  nodulos?: NoduloInferencia[];
+  indiceSeleccionado?: number | null;
+  onSeleccionarIndice?: (indice: number) => void;
   onRefrescar: () => Promise<void>;
   onRefrescarImagenes?: (() => Promise<void>) | undefined;
 }
 
-function urlDe(
-  tipo: TipoArtefacto,
-  imagen: ImagenCaso | undefined,
-  nodulo: NoduloInferencia | null,
-): string | null {
-  if (tipo === 'original') return imagen?.url ?? null;
-  if (!nodulo) return null;
-  if (tipo === 'superposicion') return nodulo.artefactos.superposicion_url ?? null;
-  if (tipo === 'mascara') return nodulo.artefactos.mascara_url ?? null;
-  return nodulo.artefactos.mgac_url ?? null;
-}
-
 /**
- * Visor de recursos de una inferencia: original, superposición, máscara y MGAC.
+ * Visor de recursos de una inferencia.
  *
- * El reintento de Original refresca solo las imágenes del caso; el de Máscara,
- * Superposición y MGAC, solo los resultados. No genera artefactos nuevos ni
- * reutiliza miniaturas fuera de la pantalla clínica, y nunca añade parámetros
- * ni registra las URLs firmadas.
+ * Las vistas primarias son Original y Con hallazgos; máscara, contorno y
+ * superposición viven en Opciones avanzadas. El reintento de Original refresca
+ * solo las imágenes del caso; el resto, solo los resultados. No genera
+ * artefactos nuevos ni registra las URLs firmadas.
  */
 export function ResultadoArtefactos({
   inferencia,
   imagen,
   nodulo,
+  nodulos,
+  indiceSeleccionado,
+  onSeleccionarIndice,
   onRefrescar,
   onRefrescarImagenes,
 }: ResultadoArtefactosProps) {
-  const [tipo, setTipo] = useState<TipoArtefacto>(() =>
-    urlDe('superposicion', imagen, nodulo) ? 'superposicion' : 'original',
-  );
+  const [tipo, setTipo] = useState<TipoArtefacto>('original');
+  const [mostrarAnotaciones, setMostrarAnotaciones] = useState(true);
   const [estado, setEstado] = useState<'cargando' | 'disponible' | 'no_disponible'>(
     imagen?.url ? 'cargando' : 'no_disponible',
   );
@@ -61,17 +50,28 @@ export function ResultadoArtefactos({
   const [errorAmpliado, setErrorAmpliado] = useState(false);
 
   const url = urlDe(tipo, imagen, nodulo);
+  const esHallazgos = tipo === 'hallazgos';
+  const todos = nodulos ?? (nodulo ? [nodulo] : []);
+  const ancho = inferencia.ancho ?? imagen?.ancho ?? 0;
+  const alto = inferencia.alto ?? imagen?.alto ?? 0;
+  const geometriaCompatible =
+    !imagen ||
+    !(imagen.ancho > 0 && imagen.alto > 0) ||
+    (ancho === imagen.ancho && alto === imagen.alto);
+  const hayCajas = geometriaCompatible && todos.some((item) => cajaEnImagen(item, ancho, alto));
 
   useEffect(() => {
-    setTipo((actual) => (urlDe(actual, imagen, nodulo) ? actual : 'original'));
-  }, [inferencia.id, nodulo?.indice, imagen, nodulo]);
+    setTipo((actual) =>
+      urlDe(actual, imagen, nodulo) && (actual !== 'hallazgos' || hayCajas) ? actual : 'original',
+    );
+  }, [inferencia.id, nodulo?.indice, imagen, nodulo, hayCajas]);
 
   useEffect(() => {
     setError(false);
     setErrorAmpliado(false);
     setIntento(0);
     setEstado(url ? 'cargando' : 'no_disponible');
-  }, [tipo, url, inferencia.id, nodulo?.indice]);
+  }, [tipo, url, inferencia.id]);
 
   const reintentar = async () => {
     if (!url || actualizando) return;
@@ -79,12 +79,15 @@ export function ResultadoArtefactos({
     setError(false);
     setEstado('cargando');
     setIntento((valor) => valor + 1);
-    const refrescar = tipo === 'original' ? (onRefrescarImagenes ?? onRefrescar) : onRefrescar;
+    const refrescar =
+      tipo === 'original' || tipo === 'hallazgos'
+        ? (onRefrescarImagenes ?? onRefrescar)
+        : onRefrescar;
     try {
       await refrescar();
     } catch {
       setError(true);
-      setEstado('disponible');
+      setEstado('no_disponible');
     } finally {
       setActualizando(false);
     }
@@ -92,23 +95,15 @@ export function ResultadoArtefactos({
 
   return (
     <div className="resultado-visor-superficie">
-      <div
-        className="flex flex-wrap gap-1.5 px-3 pt-3"
-        role="group"
-        aria-label="Recursos de la inferencia"
-      >
-        {(Object.keys(ETIQUETAS) as TipoArtefacto[]).map((clave) => (
-          <Button
-            key={clave}
-            variant={tipo === clave ? 'secondary' : 'ghost'}
-            size="sm"
-            aria-pressed={tipo === clave}
-            onClick={() => setTipo(clave)}
-          >
-            {ETIQUETAS[clave]}
-          </Button>
-        ))}
-      </div>
+      <ResultadoControles
+        tipo={tipo}
+        onCambiar={setTipo}
+        mostrarAnotaciones={mostrarAnotaciones}
+        onAlternarAnotaciones={() => setMostrarAnotaciones((valor) => !valor)}
+        hayCajas={hayCajas}
+        imagen={imagen}
+        nodulo={nodulo}
+      />
       <div className="resultado-lienzo visor-clinical">
         {estado === 'cargando' && !error ? (
           <div className="resultado-lienzo-estado">
@@ -116,18 +111,36 @@ export function ResultadoArtefactos({
           </div>
         ) : null}
         {url && !error ? (
-          <img
-            key={`${tipo}-${url}-${intento}`}
-            src={url}
-            alt={`Recurso ${ETIQUETAS[tipo].toLowerCase()} de la inferencia`}
-            className="resultado-lienzo-imagen"
-            draggable={false}
-            onLoad={() => setEstado('disponible')}
-            onError={() => {
-              setError(true);
-              setEstado('no_disponible');
-            }}
-          />
+          esHallazgos && hayCajas ? (
+            <Anotaciones
+              key={`hallazgos-${url}-${intento}`}
+              ancho={ancho}
+              alto={alto}
+              nodulos={todos}
+              indiceSeleccionado={indiceSeleccionado}
+              onSeleccionarIndice={onSeleccionarIndice}
+              mostrar={mostrarAnotaciones}
+              url={url}
+              onLoad={() => setEstado('disponible')}
+              onError={() => {
+                setError(true);
+                setEstado('no_disponible');
+              }}
+            />
+          ) : (
+            <img
+              key={`${tipo}-${url}-${intento}`}
+              src={url}
+              alt={`Recurso ${ETIQUETAS[tipo].toLowerCase()} de la inferencia`}
+              className="resultado-lienzo-imagen"
+              draggable={false}
+              onLoad={() => setEstado('disponible')}
+              onError={() => {
+                setError(true);
+                setEstado('no_disponible');
+              }}
+            />
+          )
         ) : null}
         {!url ? (
           <p className="resultado-lienzo-estado resultado-lienzo-texto-muted text-sm">
@@ -149,10 +162,17 @@ export function ResultadoArtefactos({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
+        <p className="text-caption text-muted-foreground">
+          {esHallazgos && mostrarAnotaciones && hayCajas
+            ? 'Cajas del modelo sobre la imagen original; no es una localización clínica validada.'
+            : todos.length > 0 && !hayCajas
+              ? 'No hay geometría verificable para dibujar hallazgos sobre el original.'
+              : 'Las representaciones derivadas conservan la evidencia original.'}
+        </p>
         <Button
           variant="outline"
           size="sm"
-          disabled={!url || error}
+          disabled={!url || error || estado !== 'disponible'}
           onClick={() => {
             setErrorAmpliado(false);
             setAmpliado(true);
@@ -163,27 +183,20 @@ export function ResultadoArtefactos({
         </Button>
       </div>
       {url ? (
-        <Dialog
-          open={ampliado}
+        <ResultadoAmpliado
+          abierto={ampliado}
           onOpenChange={setAmpliado}
-          title={`${ETIQUETAS[tipo]} · Nódulo ${nodulo?.indice ?? 'sin detalle'}`}
-          description="Vista ampliada del recurso de la inferencia."
-          size="wide"
-        >
-          {errorAmpliado ? (
-            <p className="text-sm text-muted-foreground">No se pudo cargar el recurso ampliado.</p>
-          ) : (
-            <div className="resultado-lienzo resultado-lienzo-ampliado visor-clinical">
-              <img
-                src={url}
-                alt={`Vista ampliada: ${ETIQUETAS[tipo].toLowerCase()}`}
-                className="resultado-lienzo-imagen"
-                draggable={false}
-                onError={() => setErrorAmpliado(true)}
-              />
-            </div>
-          )}
-        </Dialog>
+          tipo={tipo}
+          indiceNodulo={nodulo?.indice}
+          url={url}
+          error={errorAmpliado}
+          anotaciones={
+            esHallazgos && hayCajas
+              ? { ancho, alto, nodulos: todos, indiceSeleccionado, mostrar: mostrarAnotaciones }
+              : undefined
+          }
+          onError={() => setErrorAmpliado(true)}
+        />
       ) : null}
     </div>
   );

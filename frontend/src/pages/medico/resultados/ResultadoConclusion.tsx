@@ -10,6 +10,9 @@ import { useConclusionMedica } from './useConclusionMedica';
 interface ResultadoConclusionProps {
   inferencia: Inferencia;
   casoId: string;
+  contexto?: string | undefined;
+  /** Refresca el listado del caso tras confirmar la persistencia. */
+  onRegistrada?: (() => void | Promise<void>) | undefined;
 }
 
 /**
@@ -19,18 +22,8 @@ interface ResultadoConclusionProps {
  * diálogo consulte la decisión real al reabrir. Si se abandona la página, ese
  * estado se pierde y solo el servidor puede resolverlo.
  */
-export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionProps) {
-  const { decision, cargando, error, recargar, actualizar } = useConclusionMedica(
-    casoId,
-    inferencia.id,
-  );
-  const [abierta, setAbierta] = useState(false);
-  const [inicial, setInicial] = useState<DecisionRegistrada | null>(null);
-  const [aviso, setAviso] = useState(false);
+export function ResultadoConclusion(props: ResultadoConclusionProps) {
   const [inciertos, setInciertos] = useState<Set<string>>(() => new Set());
-
-  const claveIncertidumbre = `${casoId}::${inferencia.id}`;
-  const inciertoInicial = inciertos.has(claveIncertidumbre);
 
   const marcarIncierto = useCallback((caso: string, inferenciaId: string, valor: boolean) => {
     const clave = `${caso}::${inferenciaId}`;
@@ -43,6 +36,38 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
     });
   }, []);
 
+  const clave = `${props.casoId}::${props.inferencia.id}`;
+  return (
+    <ConclusionSeleccionada
+      key={clave}
+      {...props}
+      inciertoInicial={inciertos.has(clave)}
+      marcarIncierto={marcarIncierto}
+    />
+  );
+}
+
+interface ConclusionSeleccionadaProps extends ResultadoConclusionProps {
+  inciertoInicial: boolean;
+  marcarIncierto: (caso: string, inferenciaId: string, valor: boolean) => void;
+}
+
+/** Reinicia la consulta y el diálogo al cambiar de inferencia; conserva la incertidumbre en el padre. */
+function ConclusionSeleccionada({
+  inferencia,
+  casoId,
+  contexto,
+  onRegistrada,
+  inciertoInicial,
+  marcarIncierto,
+}: ConclusionSeleccionadaProps) {
+  const { decision, cargando, error, recargar, actualizar } = useConclusionMedica(
+    casoId,
+    inferencia.id,
+  );
+  const [abierta, setAbierta] = useState(false);
+  const [inicial, setInicial] = useState<DecisionRegistrada | null>(null);
+  const [aviso, setAviso] = useState(false);
   const abrir = useCallback((valorInicial: DecisionRegistrada | null) => {
     setInicial(valorInicial);
     setAbierta(true);
@@ -78,9 +103,6 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
             </h3>
             <Badge tone={revision.tono}>{revision.texto}</Badge>
           </div>
-          <p className="text-small text-muted-foreground">
-            Registra tu criterio clínico; no depende del resultado del modelo.
-          </p>
         </div>
         {decision ? (
           <Button variant="outline" size="sm" onClick={() => abrir(decision)}>
@@ -88,6 +110,8 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
           </Button>
         ) : null}
       </div>
+
+      {contexto ? <p className="text-small text-muted-foreground">{contexto}</p> : null}
 
       {aviso ? (
         <Callout tone="success" title="Conclusión registrada" role="status">
@@ -124,7 +148,7 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Revisión pendiente: esta inferencia todavía no tiene una conclusión médica registrada.
+            Registra tu criterio clínico de forma independiente del modelo.
           </p>
           <div>
             <Button onClick={() => abrir(null)}>Registrar conclusión</Button>
@@ -144,6 +168,7 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
             actualizar(registrada);
             marcarIncierto(casoId, inferencia.id, false);
             setAviso(true);
+            void onRegistrada?.();
           }}
         />
       ) : null}

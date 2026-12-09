@@ -68,7 +68,7 @@ export const SinNodulo: Story = {
   args: { inferencia: { ...INFERENCIA, resultado: 'sin_nodulo', nodulos: [] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Normal: sin nódulo detectado')).toBeInTheDocument();
+    expect((await canvas.findAllByText('Sin nódulos detectados')).length).toBeGreaterThan(0);
     await expect(canvas.queryByText('Nódulo 1')).not.toBeInTheDocument();
   },
 };

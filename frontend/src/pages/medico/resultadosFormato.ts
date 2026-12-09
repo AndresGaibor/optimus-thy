@@ -20,6 +20,16 @@ const CLASIFICACIONES: Record<string, Omit<ClasificacionResultado, 'codigo'>> = 
   sin_nodulo: { texto: 'Sin nódulos', tono: 'neutral' },
 };
 
+/** Etiqueta explícita de la predicción global; nunca la presenta como diagnóstico. */
+export function etiquetaPrediccion(codigo: string | null | undefined): string {
+  const clasificacion = clasificarResultado(codigo);
+  if (codigo === 'sin_nodulo') return 'Sin nódulos detectados';
+  if (codigo === 'maligno' || codigo === 'benigno') {
+    return `Predicción: ${clasificacion.texto.toLowerCase()}`;
+  }
+  return clasificacion.texto;
+}
+
 export const SIN_CLASIFICAR: ClasificacionResultado = {
   codigo: null,
   texto: 'Sin clasificar',

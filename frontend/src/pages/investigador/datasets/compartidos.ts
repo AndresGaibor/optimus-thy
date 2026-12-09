@@ -13,13 +13,13 @@ export function texto(valor: string | null): string {
   return valor ?? SIN_DATO;
 }
 
-/** Medida anonimizada con su unidad, o guion cuando no aplica. */
+/** Medida seudonimizada con su unidad, o guion cuando no aplica. */
 export function medida(valor: number | null, unidad: string | null): string {
   if (valor === null) return SIN_DATO;
   return unidad ? `${valor} ${unidad}` : String(valor);
 }
 
-/** Orden estable de las columnas de la tabla de filas anonimizadas. */
+/** Orden estable de las columnas de la tabla de filas seudonimizadas. */
 export const COLUMNAS_CASO: Array<{
   clave: keyof CasoAnonimizado;
   titulo: string;
@@ -39,7 +39,7 @@ export const COLUMNAS_CASO: Array<{
   { clave: 'tipo_consulta', titulo: 'Consulta' },
 ];
 
-/** Texto de una celda según el tipo de campo anonimizado. */
+/** Texto de una celda según el tipo de campo seudonimizado. */
 export function valorCaso(fila: CasoAnonimizado, clave: keyof CasoAnonimizado): string {
   switch (clave) {
     case 'tsh':
@@ -102,7 +102,7 @@ export function estadoDe(dataset: DatasetResumen): EstadoDataset {
     return {
       texto: 'Sin filas',
       tono: 'neutral',
-      detalle: 'El conjunto no publica filas anonimizadas.',
+      detalle: 'El conjunto no publica filas seudonimizadas.',
     };
   }
   if (dataset.total_casos < dataset.k || dataset.k_efectivo < dataset.k) {

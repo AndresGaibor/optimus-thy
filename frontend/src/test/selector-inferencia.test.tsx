@@ -50,7 +50,7 @@ describe('selector de paciente para inferencia', () => {
   it('usa 20 pacientes por página y no selecciona automáticamente', async () => {
     montarApp();
 
-    expect(await screen.findByRole('heading', { name: 'Inferencia de IA' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Análisis de IA' })).toBeInTheDocument();
     expect(screen.getByText(/Selecciona un paciente y un caso/)).toBeInTheDocument();
     expect(peticiones.some((url) => url.includes('limite=20'))).toBe(true);
     expect(screen.queryByText('Destino de inferencia')).not.toBeInTheDocument();

@@ -63,14 +63,11 @@ export function AuditoriaPrediccionesPage() {
     }
   }, [cargando, error, total, desplazamiento, alCambiarPagina]);
 
-  const desde = total === 0 ? 0 : desplazamiento + 1;
-  const hasta = Math.min(desplazamiento + LIMITE_POR_PAGINA, total);
-
   return (
     <section className="space-y-6">
       <PageHeader
         title="Predicciones auditadas"
-        description="Caso por caso: predicción del modelo, referencia médica registrada y diferencia."
+        description="Qué produjo la IA, qué referencia médica está registrada y en qué difieren. La huella técnica completa queda en el detalle."
       />
 
       <FiltrosPredicciones
@@ -135,9 +132,7 @@ export function AuditoriaPrediccionesPage() {
               {formatearNumero(total)}{' '}
               {total === 1 ? 'predicción auditada' : 'predicciones auditadas'}
             </p>
-            <p className="text-sm text-muted-foreground">
-              Mostrando {formatearNumero(desde)}–{formatearNumero(hasta)} · más reciente primero
-            </p>
+            <p className="text-sm text-muted-foreground">Más reciente primero</p>
           </div>
           <DataPanel
             footer={

@@ -50,7 +50,7 @@ export function FiltrosPredicciones({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="predicciones-resultado">Resultado</Label>
+          <Label htmlFor="predicciones-resultado">Resultado de la IA</Label>
           <Select
             id="predicciones-resultado"
             value={filtros.resultado}
@@ -65,7 +65,7 @@ export function FiltrosPredicciones({
           </Select>
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="predicciones-decision">Diferencia</Label>
+          <Label htmlFor="predicciones-decision">Referencia médica</Label>
           <Select
             id="predicciones-decision"
             value={filtros.decision}
@@ -75,7 +75,7 @@ export function FiltrosPredicciones({
             <option value="pendiente">Sin referencia (pendiente)</option>
             <option value="acepta">Acepta (coincide)</option>
             <option value="corrige">Corrige (difiere)</option>
-            <option value="descarta">Descarta (difiere)</option>
+            <option value="descarta">Descarta</option>
           </Select>
         </div>
         <div className="flex flex-col gap-1">
@@ -98,7 +98,7 @@ export function FiltrosPredicciones({
           <Input
             id="predicciones-caso"
             type="text"
-            placeholder="Identificador del caso"
+            placeholder="Código del caso, por ejemplo CASO-0001"
             value={filtros.caso}
             onChange={(evento) => cambiar({ caso: evento.target.value })}
           />

@@ -51,6 +51,32 @@ export const metricasDemo: MetricasModelo[] = [
     ],
   },
   {
+    modelo: {
+      id: '7f3a1c92-aaaa-bbbb-cccc-000000000003',
+      nombre: 'Experimento sin muestra',
+      version: '0.1.0',
+      hash_pesos: 'f'.repeat(64),
+    },
+    total: 0,
+    acepta: 0,
+    corrige: 0,
+    descarta: 0,
+    pendiente: 0,
+    acuerdo: 0,
+    muestra: {
+      unidad: 'inferencia',
+      total: 0,
+      positivos: 0,
+      negativos: 0,
+      excluidos: 0,
+      referencia: 'decision_medica',
+    },
+    roc_motivo: 'Sin inferencias con referencia concluyente en el período.',
+    por_resultado: [],
+    roc: { auc: null, puntos: [] },
+    distribucion: [],
+  },
+  {
     modelo: MODELO_PREPROCESADO,
     total: 94,
     acepta: 52,
@@ -83,7 +109,7 @@ export const metricasDemo: MetricasModelo[] = [
   },
 ];
 
-export const modelosInvestigacionDemo = [MODELO_SWIN, MODELO_PREPROCESADO];
+export const modelosInvestigacionDemo = [MODELO_SWIN, MODELO_PREPROCESADO, metricasDemo[2]!.modelo];
 
 export const cohortesDemo: CohorteInvestigacion[] = [
   {
@@ -109,7 +135,7 @@ export const datasetsDemo: ListaDatasets = {
   items: [
     {
       id: 'dataset-demo-1',
-      nombre: 'Nódulos tiroideos anonimizados',
+      nombre: 'Nódulos tiroideos seudonimizados',
       descripcion: 'Lote sintético para validación interna del modelo.',
       total_casos: 240,
       k: 5,

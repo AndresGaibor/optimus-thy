@@ -37,9 +37,11 @@ export const ConDetalleAbierto: Story = {
     const [primero] = canvas.getAllByRole('button', { name: /ver detalle de «sesión iniciada»/i });
     if (!primero) throw new Error('sin eventos');
     await userEvent.click(primero);
-    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
+    const panel = await screen.findByRole('dialog', { name: /sesión iniciada/i });
+    await expect(within(panel).getByText('AUTH.SESSION_START')).not.toBeVisible();
+    await userEvent.click(within(panel).getByText('Detalles técnicos'));
     await expect(within(panel).getByText('AUTH.SESSION_START')).toBeVisible();
-    await expect(within(panel).getByText('Rol')).toBeVisible();
+    await expect(within(panel).getByText('Rol actual')).toBeVisible();
     await expect(within(panel).getByText(fechaHora('2026-06-10T14:32:00Z') ?? '')).toBeVisible();
   },
 };
@@ -54,8 +56,8 @@ export const ConCambioDeFicha: Story = {
     });
     if (!boton) throw new Error('sin evento de ficha');
     await userEvent.click(boton);
-    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
-    await expect(within(panel).getByText('CAS-2026-0042')).toBeVisible();
+    const panel = await screen.findByRole('dialog', { name: /modificó una ficha clínica/i });
+    await expect(within(panel).getByText('PAC-0002 · CAS-2026-0042')).toBeVisible();
     await expect(await within(panel).findByText('1.20', {}, { timeout: 8000 })).toBeVisible();
     await expect(within(panel).getByText('2.40')).toBeVisible();
   },

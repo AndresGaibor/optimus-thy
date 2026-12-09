@@ -22,7 +22,7 @@ export interface TablaCohortesProps {
 function enlaceMetricas(cohorte: CohorteInvestigacion): string {
   return `/investigador/metricas?cohorte_id=${encodeURIComponent(
     cohorte.id,
-  )}&cohorte_nombre=${encodeURIComponent(cohorte.nombre)}`;
+  )}&cohorte_nombre=${encodeURIComponent(cohorte.nombre)}#resumen`;
 }
 
 /** Listado de cohortes con sus criterios, tamaño y acceso directo a métricas. */
@@ -46,16 +46,11 @@ export function TablaCohortes({ cohortes, onBorrar }: TablaCohortesProps) {
               <TableCell className="min-w-56">
                 <p className="font-medium text-foreground">{cohorte.nombre}</p>
                 <ul className="mt-2 flex flex-wrap gap-1" aria-label="Criterios de la cohorte">
-                  {criterios.slice(0, 4).map((criterio) => (
-                    <li key={criterio}>
+                  {criterios.map((criterio, indice) => (
+                    <li key={`${criterio}-${indice}`}>
                       <Badge tone="neutral">{criterio}</Badge>
                     </li>
                   ))}
-                  {criterios.length > 4 ? (
-                    <li>
-                      <Badge tone="neutral">+{criterios.length - 4} más</Badge>
-                    </li>
-                  ) : null}
                 </ul>
               </TableCell>
               <TableCell className="text-right tabular-nums">
@@ -72,6 +67,7 @@ export function TablaCohortes({ cohortes, onBorrar }: TablaCohortesProps) {
                   <Button asChild variant="secondary" size="sm">
                     <Link
                       to={enlaceMetricas(cohorte)}
+                      title="Abre las métricas con esta cohorte ya aplicada"
                       aria-label={`Ver métricas de ${cohorte.nombre}`}
                     >
                       Ver métricas

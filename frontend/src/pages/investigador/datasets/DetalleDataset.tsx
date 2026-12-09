@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { Dataset } from '../../../api/datasets';
 import { Badge } from '../../../design-system/components/atoms/Badge';
 import { Button } from '../../../design-system/components/atoms/Button';
@@ -10,57 +9,22 @@ import {
   CardTitle,
 } from '../../../design-system/components/atoms/Card';
 import { Spinner } from '../../../design-system/components/atoms/Spinner';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../../design-system/components/atoms/Table';
 import { Callout } from '../../../design-system/components/molecules/Callout';
-import { EmptyState } from '../../../design-system/components/molecules/EmptyState';
 import { fechaHora } from '../../../lib/fecha';
 import { formatearNumero } from '../formato';
 import { BotonExportar } from './BotonExportar';
-import {
-  COLUMNAS_CASO,
-  huellaCorta,
-  metadatosDetalle,
-  SIN_DATO,
-  valorCaso,
-  variablesDe,
-} from './compartidos';
-
-const FILAS_VISTA_PREVIA = 8;
+import { COLUMNAS_CASO, huellaCorta, metadatosDetalle, SIN_DATO, variablesDe } from './compartidos';
+import { VistaPreviaFilas } from './VistaPreviaFilas';
 
 export interface DetalleDatasetProps {
-  id: string | null;
   dataset: Dataset | null;
   cargando: boolean;
   error: string | null;
   onReintentar: () => void;
 }
 
-/** Detalle autorizado del dataset: metadatos, variables y vista previa anonimizada. */
-export function DetalleDataset({
-  id,
-  dataset,
-  cargando,
-  error,
-  onReintentar,
-}: DetalleDatasetProps) {
-  const [verTodas, setVerTodas] = useState(false);
-
-  if (!id) {
-    return (
-      <EmptyState
-        title="Elige un dataset"
-        description="Selecciona un conjunto de la lista para consultar su ficha y sus filas anonimizadas."
-      />
-    );
-  }
-
+/** Detalle autorizado del dataset: metadatos, variables y vista previa seudonimizada. */
+export function DetalleDataset({ dataset, cargando, error, onReintentar }: DetalleDatasetProps) {
   if (error) {
     return (
       <Callout tone="danger" role="alert" title="No se pudo abrir el dataset">
@@ -84,9 +48,6 @@ export function DetalleDataset({
 
   const metadatos = metadatosDetalle(dataset);
   const variables = metadatos.variables ?? variablesDe(dataset.items);
-  const filas = verTodas ? dataset.items : dataset.items.slice(0, FILAS_VISTA_PREVIA);
-  const hayMasFilas = dataset.items.length > FILAS_VISTA_PREVIA;
-
   return (
     <Card>
       <CardHeader className="space-y-3">
@@ -95,7 +56,7 @@ export function DetalleDataset({
             <CardTitle as="h2" className="text-lg">
               {dataset.nombre}
             </CardTitle>
-            <CardDescription>{dataset.descripcion ?? 'Sin descripción.'}</CardDescription>
+            <CardDescription>{dataset.descripcion ?? ''}</CardDescription>
           </div>
           <Badge tone={metadatos.estado.tono}>{metadatos.estado.texto}</Badge>
         </div>
@@ -131,20 +92,24 @@ export function DetalleDataset({
       </CardHeader>
       <CardContent className="space-y-5">
         <Callout tone="info" title="Vista autorizada">
-          Solo se publican sujetos seudónimos y campos clínicos anonimizados. Esta vista no incluye
-          identificadores de pacientes ni vínculos con el caso original.
+          Solo se publican sujetos seudónimos y campos clínicos desidentificados. El sistema
+          conserva un vínculo interno con el caso, así que el conjunto es seudonimizado, no anónimo;
+          esta vista no expone identificadores ni el vínculo. La exportación exige permiso y queda
+          registrada en la bitácora.
         </Callout>
 
-        <section aria-labelledby="variables-dataset">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id="variables-dataset" className="text-sm font-semibold text-foreground">
-              Variables publicadas
-            </h3>
-            <p className="text-xs text-muted-foreground">
+        <details // ui-excepcion: divulgación nativa de variables publicadas
+          className="rounded-card border border-border p-3"
+        >
+          <summary // ui-excepcion: resumen nativo accesible
+            className="cursor-pointer text-sm font-semibold text-foreground"
+          >
+            Variables publicadas
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
               {formatearNumero(variables.length)} de {formatearNumero(COLUMNAS_CASO.length)} campos
               con datos
-            </p>
-          </div>
+            </span>
+          </summary>
           <ul className="mt-2 flex flex-wrap gap-1">
             {variables.map((variable) => (
               <li key={variable}>
@@ -152,56 +117,9 @@ export function DetalleDataset({
               </li>
             ))}
           </ul>
-        </section>
+        </details>
 
-        <section aria-labelledby="filas-dataset" className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id="filas-dataset" className="text-sm font-semibold text-foreground">
-              Vista previa de filas
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {formatearNumero(filas.length)} de {formatearNumero(dataset.items.length)} filas
-            </p>
-          </div>
-          {dataset.items.length === 0 ? (
-            <EmptyState
-              title="Sin filas anonimizadas"
-              description="El conjunto no publicó filas; revisa sus criterios de inclusión."
-            />
-          ) : (
-            <>
-              <Table caption="Filas anonimizadas del dataset">
-                <TableHeader>
-                  <TableRow>
-                    {COLUMNAS_CASO.map((columna) => (
-                      <TableHead key={columna.clave} className="whitespace-nowrap">
-                        {columna.titulo}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filas.map((fila, indice) => (
-                    <TableRow key={`${fila.sujeto}-${indice}`}>
-                      {COLUMNAS_CASO.map((columna) => (
-                        <TableCell key={columna.clave} className="whitespace-nowrap">
-                          {valorCaso(fila, columna.clave)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              {hayMasFilas ? (
-                <Button variant="secondary" size="sm" onClick={() => setVerTodas(!verTodas)}>
-                  {verTodas
-                    ? 'Mostrar solo la vista previa'
-                    : `Ver las ${formatearNumero(dataset.items.length)} filas`}
-                </Button>
-              ) : null}
-            </>
-          )}
-        </section>
+        <VistaPreviaFilas dataset={dataset} />
       </CardContent>
     </Card>
   );

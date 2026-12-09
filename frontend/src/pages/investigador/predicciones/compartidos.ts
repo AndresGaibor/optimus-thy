@@ -27,7 +27,7 @@ interface Etiqueta {
 }
 
 export const RESULTADOS: Record<string, Etiqueta> = {
-  benigno: { texto: 'Benigno', tono: 'success' },
+  benigno: { texto: 'Benigno', tono: 'neutral' },
   maligno: { texto: 'Maligno', tono: 'danger' },
   sin_nodulo: { texto: 'Sin nódulos', tono: 'neutral' },
 };
@@ -48,17 +48,21 @@ export function etiquetaResultado(resultado: string): Etiqueta {
   return RESULTADOS[resultado] ?? { texto: resultado, tono: 'neutral' };
 }
 
-export function etiquetaDiferencia(diferencia: string): Etiqueta {
+export function etiquetaDiferencia(diferencia: string, decision?: string): Etiqueta {
+  if (decision === 'descarta') return { texto: 'Descartada', tono: 'neutral' };
   return DIFERENCIAS[diferencia] ?? { texto: diferencia, tono: 'neutral' };
 }
 
 /** Lectura breve de la diferencia, para el panel de detalle. */
-export function descripcionDiferencia(diferencia: string): string {
+export function descripcionDiferencia(diferencia: string, decision?: string): string {
+  if (decision === 'descarta') {
+    return 'El médico descartó la predicción; no establece una clase diagnóstica alternativa.';
+  }
   switch (diferencia) {
     case 'coincide':
       return 'La referencia registrada acepta la predicción del modelo.';
     case 'difiere':
-      return 'La referencia registrada corrige o descarta la predicción del modelo.';
+      return 'La decisión registrada difiere de la predicción del modelo.';
     case 'pendiente':
       return 'Todavía no hay una decisión médica registrada para esta predicción.';
     default:
@@ -84,11 +88,6 @@ export function lanzadorDe(prediccion: PrediccionAuditada): string {
   if (!prediccion.lanzado_por) return SIN_DATO;
   const rol = prediccion.lanzado_por.rol;
   return rol ? (ROLES_LANZADOR[rol] ?? rol) : 'Sin rol';
-}
-
-/** Huella completa en el título; en la celda basta el prefijo para comparar. */
-export function huellaCorta(hash: string): string {
-  return hash.length > 16 ? `${hash.slice(0, 16)}…` : hash;
 }
 
 /** Cadenas que se envían al servidor, sin las claves vacías. */

@@ -38,7 +38,7 @@ function resumenNodulos(resultado: ResultadoGuardado): string {
   const maxima = probabilidadMaxima(resultado.nodulos.map((nodulo) => nodulo.probabilidad_maligno));
   return maxima === null
     ? cantidad
-    : `${cantidad} · P. maligno máx. ${formatearProbabilidad(maxima)}`;
+    : `${cantidad} · Punt. de malignidad máx. ${formatearProbabilidad(maxima)}`;
 }
 
 function destinoResultado(resultado: ResultadoGuardado): string {
@@ -85,8 +85,9 @@ export function ResultadosTabla({
               )}
             </Button>
           </TableHead>
-          <TableHead>Resultado</TableHead>
+          <TableHead>Predicción de IA</TableHead>
           <TableHead>Puntuación del modelo</TableHead>
+          <TableHead>Revisión médica</TableHead>
           <TableHead>Modelo y versión</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>
@@ -127,6 +128,17 @@ export function ResultadosTabla({
                 {formatearConfianza(fila.confianza)}
               </TableCell>
               <TableCell className="py-2">
+                <span
+                  className={fila.revisada === false ? 'text-warning' : 'text-muted-foreground'}
+                >
+                  {fila.revisada === true
+                    ? 'Revisada'
+                    : fila.revisada === false
+                      ? 'Pendiente'
+                      : 'Sin verificar'}
+                </span>
+              </TableCell>
+              <TableCell className="py-2">
                 <div className="flex flex-col">
                   <span>{fila.modelo.nombre}</span>
                   <span className="text-small text-muted-foreground">
@@ -162,7 +174,7 @@ export function ResultadosTabla({
                         onSelect: () => onDescargar(fila),
                       },
                       {
-                        label: 'Conclusión médica',
+                        label: fila.revisada === true ? 'Ver conclusión' : 'Conclusión médica',
                         accessibleLabel: `Abrir conclusión médica de ${fila.paciente_codigo}`,
                         icon: FileText,
                         onSelect: () => onConclusion(fila),

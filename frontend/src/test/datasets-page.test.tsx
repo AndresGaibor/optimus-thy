@@ -15,7 +15,11 @@ const RESUMEN_A: DatasetResumen = {
   k: 5,
   k_efectivo: 5,
   huella: HUELLA_A,
-  criterios: { edad_min: 18 },
+  criterios: {
+    institucion: 'Hospital Docente',
+    cohorte_nombre: 'Tiroides 2026',
+    edad_min: 18,
+  },
   creado_en: '2026-06-10T14:32:00Z',
 };
 
@@ -27,6 +31,11 @@ const RESUMEN_B: DatasetResumen = {
   total_casos: 8,
   k: 6,
   huella: HUELLA_B,
+  criterios: {
+    institucion: 'Hospital Docente',
+    cohorte_nombre: 'Seguimiento pediátrico',
+    edad_max: 17,
+  },
   creado_en: '2026-05-02T09:00:00Z',
 };
 
@@ -93,26 +102,26 @@ function tarjetaDe(nombre: string): HTMLElement {
   return tarjeta;
 }
 
-describe('consulta de datasets anonimizados', () => {
-  it('lista los conjuntos con casos, k, huella abreviada y fecha', async () => {
+describe('consulta de datasets seudonimizados', () => {
+  it('lista los conjuntos con cohorte, origen, estado y registros', async () => {
     render(<DatasetsPage />);
 
     expect(
       await screen.findByRole('heading', { name: 'Cohorte tiroides 2026' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Seguimiento pediátrico' })).toBeInTheDocument();
-    expect(screen.getByText('Casos con consentimiento de investigación.')).toBeInTheDocument();
     expect(ultimaUrl()).toBe('http://localhost:8000/investigacion/datasets');
 
     const tarjeta = tarjetaDe('Cohorte tiroides 2026');
     expect(within(tarjeta).getByText('12')).toBeInTheDocument();
-    expect(within(tarjeta).getByText('k efectivo')).toBeInTheDocument();
-    expect(within(tarjeta).getAllByText('5')).toHaveLength(2);
-    expect(within(tarjeta).getByText(/jun 2026/)).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Tiroides 2026')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Hospital Docente')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Publicado')).toBeInTheDocument();
     expect(screen.getByText('2 conjuntos · más reciente primero')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /crear|eliminar|borrar|editar/i })).toBeNull();
   });
 
-  it('abre el detalle con las filas anonimizadas al elegir un conjunto', async () => {
+  it('abre el detalle con filas seudonimizadas, variables y metadatos al elegir un conjunto', async () => {
     const usuario = userEvent.setup();
     render(<DatasetsPage />);
     await screen.findByRole('heading', { name: 'Cohorte tiroides 2026' });
@@ -120,7 +129,7 @@ describe('consulta de datasets anonimizados', () => {
     fetchMock.mockResolvedValueOnce(responder(DETALLE_A));
     await usuario.click(screen.getByRole('button', { name: 'Abrir Cohorte tiroides 2026' }));
 
-    const tabla = await screen.findByRole('table', { name: 'Filas anonimizadas del dataset' });
+    const tabla = await screen.findByRole('table', { name: 'Filas seudonimizadas del dataset' });
     expect(within(tabla).getByText('S-001')).toBeInTheDocument();
     expect(within(tabla).getByText('45-54')).toBeInTheDocument();
     expect(within(tabla).getByText('2.4 µUI/mL')).toBeInTheDocument();
@@ -128,8 +137,23 @@ describe('consulta de datasets anonimizados', () => {
     expect(within(tabla).getByText('E04.1')).toBeInTheDocument();
     expect(within(tabla).queryByText('Documento')).toBeNull();
     expect(within(tabla).queryByText('Paciente')).toBeNull();
-    expect(screen.getByText('Seleccionado')).toBeInTheDocument();
+    expect(screen.getByText('Vista autorizada')).toBeInTheDocument();
+    expect(screen.getByText(/es seudonimizado, no anónimo/)).toBeInTheDocument();
+    expect(screen.getByText('Variables publicadas')).toBeInTheDocument();
+    expect(within(tabla).queryByRole('columnheader', { name: 'T3' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Exploración del dataset' })).toHaveFocus();
+    await usuario.selectOptions(screen.getByLabelText('Columnas'), 'todas');
+    expect(within(tabla).getByRole('columnheader', { name: 'T3' })).toBeInTheDocument();
+    expect(screen.getByText('k mínimo / efectivo')).toBeInTheDocument();
     expect(ultimaUrl()).toBe('http://localhost:8000/investigacion/datasets/ds-1');
+
+    expect(screen.queryByRole('button', { name: 'Abrir Cohorte tiroides 2026' })).toBeNull();
+    expect(screen.queryByText('2 conjuntos · más reciente primero')).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: 'Volver al catálogo' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Cohorte tiroides 2026' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Catálogo' })).toHaveFocus();
   });
 
   it('muestra el estado vacío cuando no hay datasets', async () => {
@@ -160,8 +184,13 @@ describe('consulta de datasets anonimizados', () => {
     expect(screen.queryByText(/reintenta la operación/i)).toBeNull();
   });
 
-  it('muestra la huella abreviada y conserva la completa en el título', async () => {
+  it('muestra la huella abreviada y conserva la completa fuera de la vista', async () => {
+    const usuario = userEvent.setup();
     render(<DatasetsPage />);
+    await screen.findByRole('heading', { name: 'Cohorte tiroides 2026' });
+
+    fetchMock.mockResolvedValueOnce(responder(DETALLE_A));
+    await usuario.click(screen.getByRole('button', { name: 'Abrir Cohorte tiroides 2026' }));
 
     expect(await screen.findByText('a1b2c3d4e5f60718…')).toBeInTheDocument();
     expect(screen.queryByText(HUELLA_A)).toBeNull();
@@ -183,7 +212,7 @@ describe('consulta de datasets anonimizados', () => {
     await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     expect(
-      await screen.findByRole('table', { name: 'Filas anonimizadas del dataset' }),
+      await screen.findByRole('table', { name: 'Filas seudonimizadas del dataset' }),
     ).toBeInTheDocument();
     expect(ultimaUrl()).toBe('http://localhost:8000/investigacion/datasets/ds-1');
   });
@@ -199,7 +228,7 @@ describe('consulta de datasets anonimizados', () => {
 
     fetchMock.mockResolvedValueOnce(responder(DETALLE_A));
     await usuario.click(screen.getByRole('button', { name: 'Abrir Cohorte tiroides 2026' }));
-    await screen.findByRole('table', { name: 'Filas anonimizadas del dataset' });
+    await screen.findByRole('table', { name: 'Filas seudonimizadas del dataset' });
 
     fetchMock.mockResolvedValueOnce(
       new Response(new Blob(['# ficha\nsujeto\nS-001\n']), {
@@ -234,7 +263,7 @@ describe('consulta de datasets anonimizados', () => {
 
     fetchMock.mockResolvedValueOnce(responder(DETALLE_A));
     await usuario.click(screen.getByRole('button', { name: 'Abrir Cohorte tiroides 2026' }));
-    await screen.findByRole('table', { name: 'Filas anonimizadas del dataset' });
+    await screen.findByRole('table', { name: 'Filas seudonimizadas del dataset' });
 
     await usuario.selectOptions(screen.getByLabelText('Formato de exportación'), 'json');
     fetchMock.mockResolvedValueOnce(
@@ -256,7 +285,7 @@ describe('consulta de datasets anonimizados', () => {
 
     fetchMock.mockResolvedValueOnce(responder(DETALLE_A));
     await usuario.click(screen.getByRole('button', { name: 'Abrir Cohorte tiroides 2026' }));
-    await screen.findByRole('table', { name: 'Filas anonimizadas del dataset' });
+    await screen.findByRole('table', { name: 'Filas seudonimizadas del dataset' });
 
     fetchMock.mockResolvedValueOnce(responder({ error: { code: 'forbidden' } }, 403));
     await usuario.click(screen.getByRole('button', { name: 'Exportar' }));

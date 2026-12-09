@@ -12,6 +12,8 @@ const ESCENARIOS: Record<string, true> = {
   noAutenticado: true,
   sesionExpirada: true,
   sinPermiso: true,
+  trabajoError: true,
+  trabajoCompletado: true,
   error: true,
 };
 

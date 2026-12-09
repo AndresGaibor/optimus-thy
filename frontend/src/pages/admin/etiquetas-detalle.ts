@@ -64,3 +64,31 @@ export function nombreCampo(clave: string): string {
 export function nombresCampos(valor: string): string {
   return valor.split(/[.+,]/).filter(Boolean).map(nombreCampo).join(', ');
 }
+
+/** Resume navegador y sistema desde el agente de usuario, sin deducir el dispositivo. */
+export function resumenAgente(agente: string): string {
+  const sistema = /Windows NT/i.test(agente)
+    ? 'Windows'
+    : /Android/i.test(agente)
+      ? 'Android'
+      : /iPhone|iPad|iPod/i.test(agente)
+        ? 'iOS'
+        : /Mac OS X|Macintosh/i.test(agente)
+          ? 'macOS'
+          : /Linux/i.test(agente)
+            ? 'Linux'
+            : null;
+  const navegador = /Edg\//i.test(agente)
+    ? 'Edge'
+    : /OPR\/|Opera/i.test(agente)
+      ? 'Opera'
+      : /Firefox\//i.test(agente)
+        ? 'Firefox'
+        : /Chrome\//i.test(agente)
+          ? 'Chrome'
+          : /Safari\//i.test(agente)
+            ? 'Safari'
+            : null;
+  const partes = [navegador, sistema].filter((parte): parte is string => Boolean(parte));
+  return partes.length > 0 ? partes.join(' · ') : 'Navegador no identificado';
+}

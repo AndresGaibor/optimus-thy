@@ -151,9 +151,11 @@ export const ConResultados: Story = {
   parameters: { msw: { handlers: handlersInferencia('lista') } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: 'Inferencia de IA' });
-    await expect(await canvas.findByRole('heading', { name: 'Resultado' })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
+    await canvas.findByRole('heading', { name: 'Análisis de IA' });
+    await expect(
+      await canvas.findByRole('heading', { name: 'Resultado de IA' }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Volver a analizar' })).toBeInTheDocument();
   },
 };
 
@@ -164,7 +166,7 @@ export const SinEcografias: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Sin ecografías');
-    await expect(canvas.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Subir ecografía' })).toBeInTheDocument();
   },
 };
 
@@ -186,7 +188,7 @@ export const SinConsentimiento: Story = {
     await expect(
       await canvas.findByRole('heading', { name: 'Analizar ecografía' }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    await expect(canvas.getByRole('link', { name: 'Abrir caso clínico' })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: 'Abrir caso' })).toBeInTheDocument();
   },
 };
 
@@ -223,7 +225,7 @@ export const SeleccionPaciente: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: 'Inferencia de IA' });
+    await canvas.findByRole('heading', { name: 'Análisis de IA' });
     await canvas.findByText('PAC-0001');
     await expect(canvas.getByRole('button', { name: 'Seleccionar PAC-0001' })).toBeEnabled();
   },
