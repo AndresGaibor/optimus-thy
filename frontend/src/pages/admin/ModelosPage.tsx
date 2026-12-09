@@ -1,10 +1,12 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ModeloIA } from '../../api/modelos';
+import { obtenerTablero } from '../../api/tablero';
 import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
 import { ModeloActivacionDialog } from './ModeloActivacionDialog';
 import { ModeloDetalle } from './ModeloDetalle';
 import { ModeloSubidaDialog } from './ModeloSubidaDialog';
+import { ModelosEstadoRegistro, type EstadoServicioIA } from './ModelosEstadoRegistro';
 import { ModelosTabla } from './ModelosTabla';
 import { useModelosIA } from './useModelosIA';
 import { versionMostrada } from './modelosIA';
@@ -35,10 +37,28 @@ export function ModelosPage() {
   const [subidaAbierta, setSubidaAbierta] = useState(false);
   const [porActivar, setPorActivar] = useState<ModeloIA | null>(null);
   const [detalle, setDetalle] = useState<ModeloIA | null>(null);
+  const [servicioIA, setServicioIA] = useState<EstadoServicioIA>(null);
 
   const activos = modelos.modelos.filter((modelo) => modelo.activo);
   const ocupada = modelos.operacion !== null;
   const { aviso, cerrarAviso } = modelos;
+
+  useEffect(() => {
+    let cancelado = false;
+    obtenerTablero(1)
+      .then((tablero) => {
+        if (cancelado) return;
+        setServicioIA(
+          tablero.servicios.find((servicio) => servicio.nombre === 'servicio_ia') ?? null,
+        );
+      })
+      .catch(() => {
+        if (!cancelado) setServicioIA('error');
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!aviso) return;
@@ -55,7 +75,6 @@ export function ModelosPage() {
     <section className="flex flex-col gap-6">
       <PageHeader
         title="Modelos de IA"
-        description="Gestiona los paquetes de pesos y la versión activa del sistema."
         actions={
           <Button onClick={abrirSubida} disabled={ocupada}>
             <Plus aria-hidden="true" className="size-4" />
@@ -69,6 +88,8 @@ export function ModelosPage() {
           {aviso}
         </Callout>
       ) : null}
+
+      <ModelosEstadoRegistro activos={activos} servicioIA={servicioIA} />
 
       {modelos.cargando ? <Spinner size="lg" label="Cargando modelos de IA" /> : null}
 

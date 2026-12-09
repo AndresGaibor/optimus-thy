@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { obtenerTablero, type TableroAdministrador } from '../api/tablero';
@@ -61,7 +61,7 @@ describe('tablero del administrador', () => {
     expect(screen.getByText('Sesión iniciada')).toBeInTheDocument();
   });
 
-  it('avisa del servicio caído y conserva el código desconocido', async () => {
+  it('muestra el estado del servicio caído y conserva el código desconocido', async () => {
     obtener.mockResolvedValue({
       ...datos,
       actividad: [{ accion: 'ACCION.DESCONOCIDA', total: 1, ultima: '2026-11-25T10:00:00Z' }],
@@ -69,10 +69,9 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Requiere atención')).toBeInTheDocument();
-    expect(screen.getByText('Base de datos:')).toBeInTheDocument();
+    expect(await screen.findByText('Base de datos')).toBeInTheDocument();
     expect(screen.getByText('Caído')).toBeInTheDocument();
-    expect(screen.getByText('ACCION.DESCONOCIDA')).toBeInTheDocument();
+    expect(screen.getByText('Acción no reconocida')).toBeInTheDocument();
   });
 
   it('identifica los datos previos cuando falla una actualización', async () => {
@@ -128,7 +127,7 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Sin actividad en el período')).toBeInTheDocument();
+    expect(await screen.findByText('Sin actividad registrada en el período')).toBeInTheDocument();
   });
 
   it('mapea las solicitudes de derechos sin traducir códigos desconocidos', async () => {
@@ -176,5 +175,44 @@ describe('tablero del administrador', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(obtener).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('Sesión iniciada')).toBeInTheDocument();
+  });
+
+  it('mantiene identificado el período anterior si falla el nuevo filtro', async () => {
+    obtener.mockResolvedValueOnce(datos).mockRejectedValueOnce(new Error('fallo'));
+    renderTablero();
+    await screen.findByText('Sesión iniciada');
+    fireEvent.click(screen.getByRole('button', { name: '30 d' }));
+    await screen.findByRole('alert');
+    expect(
+      screen.getByText('Se muestran los últimos 7 días de la carga anterior.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/7 días · 2 eventos/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Último estado conocido; pendiente de actualización.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver auditoría' })).toHaveAttribute(
+      'href',
+      '/administrador/auditoria?desde=2026-11-25&hasta=2026-11-25',
+    );
+  });
+
+  it('ignora una respuesta anterior que llega después de la selección más reciente', async () => {
+    let resolver: (valor: TableroAdministrador) => void = () => undefined;
+    const antigua = new Promise<TableroAdministrador>((resolve) => {
+      resolver = resolve;
+    });
+    obtener
+      .mockResolvedValueOnce(datos)
+      .mockReturnValueOnce(antigua)
+      .mockResolvedValueOnce({ ...datos, total_eventos: 90 });
+    renderTablero();
+    await screen.findByText('Sesión iniciada');
+    fireEvent.click(screen.getByRole('button', { name: '30 d' }));
+    await waitFor(() => expect(obtener).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: '90 d' }));
+    await screen.findByText(/90 días · 90 eventos/);
+    await act(async () => resolver({ ...datos, total_eventos: 30 }));
+    expect(screen.getByText(/90 días · 90 eventos/)).toBeInTheDocument();
+    expect(screen.queryByText(/30 días · 30 eventos/)).not.toBeInTheDocument();
   });
 });

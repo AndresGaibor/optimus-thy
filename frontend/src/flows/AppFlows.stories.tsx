@@ -59,7 +59,7 @@ export const MedicoDelAccesoAPacientes: Story = {
       await expect(await canvas.findByRole('heading', { name: 'Pacientes' })).toBeInTheDocument();
       await expect(await canvas.findByText('PAC-0001')).toBeInTheDocument();
       await expect(canvas.getByRole('link', { name: 'Pacientes' })).toBeInTheDocument();
-      await expect(canvas.getByRole('link', { name: 'Inferencia' })).toBeInTheDocument();
+      await expect(canvas.getByRole('link', { name: 'Análisis de IA' })).toBeInTheDocument();
     });
 
     await step('Cierra sesión y vuelve al acceso', async () => {

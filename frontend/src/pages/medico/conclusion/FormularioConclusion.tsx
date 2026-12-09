@@ -43,7 +43,7 @@ export function FormularioConclusion({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Confianza</dt>
+          <dt className="text-muted-foreground">Puntuación del modelo</dt>
           <dd>{formatearProbabilidad(inferencia.confianza)}</dd>
         </div>
         <div>

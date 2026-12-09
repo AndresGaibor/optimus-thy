@@ -73,6 +73,7 @@ export function useSeguimientoCaso({
         const respuesta = await consultarTrabajo(id);
         if (gen !== generacion.current) return;
         setEstadoTrabajo(respuesta.estado);
+        setErrorConsulta(null);
         if (respuesta.estado === 'completado') {
           setAnalizando(null);
           setErrorTrabajo(null);
@@ -88,7 +89,6 @@ export function useSeguimientoCaso({
           fallar.current(mensaje);
         } else {
           setAnalizando(trabajo.current?.imagenId ?? null);
-          setErrorConsulta(null);
           programar(id);
         }
       } catch {

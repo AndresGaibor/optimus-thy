@@ -26,6 +26,7 @@ const INFERENCIA_COMPLETA: Inferencia = {
   modelo: { id: 'modelo-1', nombre: 'Swin', version: '1.0' },
   resultado: INFERENCIA.resultado,
   confianza: INFERENCIA.confianza,
+  revisada: false,
   tiempo_ms: 1200,
   ancho: 300,
   alto: 300,

@@ -102,7 +102,7 @@ export function ComparacionMatriz({ grupo }: ComparacionMatrizProps) {
 
         <TableRow>
           <TableHead scope="row" className="w-52 align-top text-small font-medium">
-            Confianza informada
+            Puntuación informada
           </TableHead>
           {filas.map((fila) => (
             <TableCell key={fila.id} className="tabular-nums">

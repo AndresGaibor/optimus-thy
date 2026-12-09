@@ -99,3 +99,14 @@ export function actividadEvento(codigo: string): EtiquetaActividad {
     ? { etiqueta: actividad.etiqueta, tono: actividad.tono }
     : { etiqueta: 'Otro', tono: 'neutral' };
 }
+
+/**
+ * Nombre de la cantidad de recursos que acompaña a la acción.
+ * Se muestra una sola vez en el detalle para no repetir el mismo dato.
+ */
+export function etiquetaCantidadRecursos(codigo: string): string {
+  const actividad = actividadEvento(codigo).etiqueta;
+  if (actividad === 'Consulta') return 'Recursos consultados';
+  if (actividad === 'Exportación') return 'Registros exportados';
+  return 'Registros afectados';
+}

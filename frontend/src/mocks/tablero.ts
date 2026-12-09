@@ -70,21 +70,18 @@ function construirEventos(ancla: Date): Evento[] {
   const eventos: Evento[] = [];
   const pesoTotal = ACCIONES.reduce((suma, accion) => suma + accion.peso, 0);
 
-  for (let dia = 89; dia >= 0; dia -= 1) {
+  // Reloj sintético: se generan días completos anteriores a `ancla`; nunca hoy ni el futuro.
+  for (let dia = 89; dia >= 1; dia -= 1) {
     const fecha = sumarDias(ancla, -dia);
     const base = PERFIL_DIAS[dia % PERFIL_DIAS.length] ?? 0;
     const totalDia = Math.max(0, base + Math.round((ruido(dia) - 0.5) * 6));
-    const disponible = ACCIONES.map(({ accion, peso }) => ({
-      accion,
-      restante: (totalDia * peso) / pesoTotal,
-    }));
 
     for (let indice = 0; indice < totalDia; indice += 1) {
       const punto = ruido(dia * 97 + indice * 31) * pesoTotal;
       let acumulado = 0;
-      let elegida = disponible[disponible.length - 1]?.accion ?? ACCIONES[0]!.accion;
-      for (const candidata of disponible) {
-        acumulado += candidata.restante;
+      let elegida = ACCIONES[ACCIONES.length - 1]!.accion;
+      for (const candidata of ACCIONES) {
+        acumulado += candidata.peso;
         if (punto <= acumulado) {
           elegida = candidata.accion;
           break;
@@ -105,7 +102,7 @@ const ANCLA = inicioDelDia(new Date());
 const EVENTOS = construirEventos(ANCLA);
 
 function eventosDelPeriodo(dias: number, escenario: EscenarioTablero): Evento[] {
-  const desde = sumarDias(ANCLA, -(dias - 1));
+  const desde = sumarDias(ANCLA, -dias);
   const delPeriodo = EVENTOS.filter((evento) => evento.ocurrido_en >= desde);
   if (escenario === 'vacio') return [];
   if (escenario === 'escaso') return delPeriodo.filter((_, indice) => indice % 5 === 0);
@@ -142,7 +139,7 @@ function agregar(dias: number, escenario: EscenarioTablero): TableroOut {
     .sort((a, b) => b.total - a.total || a.accion.localeCompare(b.accion));
 
   const actividadDiaria = Array.from({ length: dias }, (_, indice) => {
-    const fecha = sumarDias(ANCLA, -(dias - 1 - indice));
+    const fecha = sumarDias(ANCLA, -(dias - indice));
     return { fecha: fechaLocal(fecha), total: porDia.get(fechaLocal(fecha)) ?? 0 };
   });
 

@@ -3,7 +3,8 @@
  *
  * El código almacenado tiene la forma `MODULO.ACCION`; se traduce la acción y el
  * módulo por separado para no inventar combinaciones que el backend no genera.
- * Un código desconocido se muestra tal cual.
+ * Un código desconocido se anuncia como acción no reconocida; el código original
+ * queda disponible en los detalles técnicos.
  */
 import { ACCIONES_AUDITORIA } from './etiquetas-acciones';
 
@@ -39,7 +40,7 @@ export function nombreModulo(codigo: string | null): string {
 }
 
 export interface EtiquetaEvento {
-  /** Texto comprensible; si el código es desconocido, el propio código. */
+  /** Texto comprensible; si el código es desconocido, se anuncia como no reconocida. */
   titulo: string;
   /** Código original, siempre disponible. */
   codigo: string;
@@ -52,7 +53,7 @@ export function etiquetaEvento(codigo: string): EtiquetaEvento {
   const accion = resto.join('.') || modulo;
   const titulo = ETIQUETAS_COMPLETAS[codigo] ?? ACCIONES_AUDITORIA[accion];
   return {
-    titulo: titulo ?? codigo,
+    titulo: titulo ?? 'Acción no reconocida',
     codigo,
     modulo: MODULOS[modulo] ?? null,
   };

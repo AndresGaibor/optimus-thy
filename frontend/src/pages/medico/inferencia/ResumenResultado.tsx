@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom';
 import { Badge, Button, Callout, Spinner } from '../../../design-system';
 import type { Inferencia } from '../../../api/resultados';
-import { clasificarResultado, formatearProbabilidad, partesFechaHora } from '../resultadosFormato';
+import {
+  clasificarResultado,
+  etiquetaPrediccion,
+  formatearProbabilidad,
+  partesFechaHora,
+} from '../resultadosFormato';
 
 interface ResumenResultadoProps {
   /** Inferencias cargadas del caso, la más reciente primero. */
@@ -35,12 +40,19 @@ export function ResumenResultado({
 
   return (
     <section
-      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4 sm:p-5"
+      className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4"
       aria-labelledby="resumen-resultado"
     >
-      <h2 id="resumen-resultado" className="text-lg font-semibold text-foreground">
-        Resultado
-      </h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 id="resumen-resultado" className="text-title font-semibold text-foreground">
+          Resultado del análisis
+        </h2>
+        {inferencia ? (
+          <span className="text-caption text-muted-foreground">
+            {partesFechaHora(inferencia.creado_en).completa}
+          </span>
+        ) : null}
+      </div>
       {cargando ? <Spinner size="sm" label="Cargando resultados" /> : null}
       {error ? (
         <Callout tone="warning" title="No se pudieron cargar los resultados" role="alert">
@@ -55,12 +67,17 @@ export function ResumenResultado({
       {!error && inferencia && global ? (
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Badge tone={global.tono}>{global.texto}</Badge>
-            <span className="text-sm text-muted-foreground">
-              Confianza {formatearProbabilidad(inferencia.confianza)} ·{' '}
-              {partesFechaHora(inferencia.creado_en).completa}
+            <Badge tone={global.tono}>{etiquetaPrediccion(inferencia.resultado)}</Badge>
+            <span className="text-small text-muted-foreground">
+              {inferencia.nodulos.length === 0
+                ? 'Ningún nódulo detectado'
+                : `${inferencia.nodulos.length} ${inferencia.nodulos.length === 1 ? 'nódulo detectado' : 'nódulos detectados'}`}
             </span>
           </div>
+          <p className="text-small text-muted-foreground">
+            Puntuación de clasificación: {formatearProbabilidad(inferencia.confianza)}. Es la
+            probabilidad de la clase ganadora; no está calibrada y no es riesgo clínico.
+          </p>
           {inferencia.nodulos.length > 0 ? (
             <ul className="flex flex-col gap-1 text-sm" aria-label="Nódulos detectados">
               {inferencia.nodulos.map((nodulo) => (
@@ -79,7 +96,7 @@ export function ResumenResultado({
           <p className="text-caption text-muted-foreground">
             Apoyo a la revisión profesional; no constituye un diagnóstico.
           </p>
-          <Button asChild className="self-start">
+          <Button asChild className="self-start" variant="outline" size="sm">
             <Link to={`/medico/casos/${casoId}?tab=resultados&inferencia=${inferencia.id}`}>
               Ver resultado completo y conclusión
             </Link>

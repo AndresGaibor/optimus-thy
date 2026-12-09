@@ -22,6 +22,16 @@ export function Campo({ nombre, valor }: { nombre: string; valor: ReactNode }) {
   );
 }
 
+/** Dato ausente que sí importa para la trazabilidad, con el motivo a la vista. */
+export function NoRegistrado({ contexto }: { contexto: string }) {
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span className="text-muted-foreground">No registrado</span>
+      <span className="text-small text-muted-foreground">{contexto}</span>
+    </span>
+  );
+}
+
 /** Identificador completo del recurso con acción de copia; el panel lo muestra entero. */
 export function IdentificadorCopiable({ valor }: { valor: string }) {
   const [copiado, setCopiado] = useState(false);

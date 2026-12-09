@@ -11,7 +11,7 @@ interface InferenciaContextoProps {
   cambiarBloqueado: boolean;
 }
 
-/** Banda única con paciente y caso clínico. */
+/** Barra clínica compacta: paciente, caso, fecha y accesos del espacio. */
 export function InferenciaContexto({
   pacienteCodigo,
   casos,
@@ -19,31 +19,21 @@ export function InferenciaContexto({
   onCambiarCaso,
   cambiarBloqueado,
 }: InferenciaContextoProps) {
+  const caso = casos.find((item) => item.id === casoId) ?? null;
+
   return (
-    <section className="grid grid-cols-1 divide-y divide-border rounded-card border border-border bg-surface md:grid-cols-2 md:divide-x md:divide-y-0">
-      <div className="flex flex-col gap-2 p-4 sm:p-5">
-        <p className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+    <section
+      aria-label="Contexto clínico"
+      className="flex flex-wrap items-end gap-x-6 gap-y-3 rounded-card border border-border bg-surface px-4 py-3"
+    >
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
           Paciente
-        </p>
-        <p className="text-lg font-semibold text-foreground">{pacienteCodigo}</p>
-        <Button
-          asChild
-          variant="link"
-          size="sm"
-          className="h-7 self-start px-0"
-          aria-disabled={cambiarBloqueado}
-        >
-          <Link
-            to="/medico/inferencia"
-            onClick={(evento) => {
-              if (cambiarBloqueado) evento.preventDefault();
-            }}
-          >
-            Cambiar paciente
-          </Link>
-        </Button>
+        </span>
+        <span className="text-lg font-semibold text-foreground">{pacienteCodigo}</span>
       </div>
-      <div className="flex flex-col gap-2 p-4 sm:p-5">
+
+      <div className="flex min-w-48 flex-1 flex-col gap-0.5 sm:max-w-xs">
         <label
           htmlFor="inferencia-caso"
           className="text-caption font-semibold uppercase tracking-wide text-muted-foreground"
@@ -56,16 +46,50 @@ export function InferenciaContexto({
           disabled={cambiarBloqueado}
           onChange={(evento) => onCambiarCaso(evento.currentTarget.value)}
         >
-          {casos.map((caso) => (
-            <option key={caso.id} value={caso.id}>
-              {caso.codigo} · {fecha(caso.creado_en)}
+          {casos.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.codigo}
             </option>
           ))}
         </Select>
-        {cambiarBloqueado ? (
-          <p className="text-small text-warning">Hay una operación en curso.</p>
-        ) : null}
       </div>
+
+      {caso ? (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+            Fecha del caso
+          </span>
+          <span className="text-sm text-foreground">{fecha(caso.creado_en)}</span>
+        </div>
+      ) : null}
+
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link to={`/medico/casos/${casoId}`}>Abrir caso</Link>
+        </Button>
+        <Button
+          asChild
+          variant="link"
+          size="sm"
+          className="h-8 px-0"
+          aria-disabled={cambiarBloqueado}
+        >
+          <Link
+            to="/medico/inferencia"
+            onClick={(evento) => {
+              if (cambiarBloqueado) evento.preventDefault();
+            }}
+          >
+            Cambiar paciente
+          </Link>
+        </Button>
+      </div>
+
+      {cambiarBloqueado ? (
+        <p className="basis-full text-small text-warning">
+          Hay una operación en curso; el caso no cambia hasta que termine.
+        </p>
+      ) : null}
     </section>
   );
 }

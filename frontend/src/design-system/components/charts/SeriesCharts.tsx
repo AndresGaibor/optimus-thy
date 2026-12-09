@@ -79,7 +79,7 @@ export function TimeSeriesChart({
         name: seriesName,
         type: 'line',
         data: data.map((punto) => punto.value),
-        smooth: 0.22,
+        smooth: false,
         symbol: 'circle',
         symbolSize: 5,
         showSymbol: data.length <= 31,

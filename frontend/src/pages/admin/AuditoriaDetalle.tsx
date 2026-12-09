@@ -1,26 +1,40 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '../../design-system';
 import { obtenerCambioFicha, type CambioFicha, type EventoAuditoria } from '../../api/auditoria';
+import type { Usuario } from '../../api/usuarios';
 import { fechaHora } from '../../lib/fecha';
-import { actividadEvento } from './etiquetas-actividad';
-import { Campo, IdentificadorCopiable, Seccion } from './AuditoriaDetalleCampos';
-import { nombreCampo, nombresCampos } from './etiquetas-detalle';
-import { etiquetaEvento, etiquetaRecurso } from './etiquetas-evento';
+import { actividadEvento, etiquetaCantidadRecursos } from './etiquetas-actividad';
+import { Campo, IdentificadorCopiable, NoRegistrado, Seccion } from './AuditoriaDetalleCampos';
+import { AuditoriaDetalleTecnico } from './AuditoriaDetalleTecnico';
+import { nombreCampo, resumenAgente } from './etiquetas-detalle';
+import { etiquetaRecurso } from './etiquetas-evento';
+import { obtenerEtiquetaRol } from './etiquetas-rol';
 
 export interface AuditoriaDetalleProps {
   evento: EventoAuditoria;
-  correos: Map<string, string>;
+  usuarios: Map<string, Usuario>;
 }
 
-/** Detalle del evento en secciones: qué pasó, sobre qué recurso y desde dónde. */
-export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
-  const etiqueta = etiquetaEvento(evento.accion);
+/** Resumen legible del evento; el dato técnico queda en «Detalles técnicos». */
+export function AuditoriaDetalle({ evento, usuarios }: AuditoriaDetalleProps) {
   const actividad = actividadEvento(evento.accion);
-  const usuario = evento.usuario_id ? (correos.get(evento.usuario_id) ?? evento.usuario_id) : '—';
+  const usuario = evento.usuario_id ? usuarios.get(evento.usuario_id) : undefined;
+  const roles = [...new Set(usuario?.roles ?? [])].map(obtenerEtiquetaRol);
+  const rolRegistrado = evento.detalles?.role_code;
+  const rolHistorico =
+    typeof rolRegistrado === 'string' && rolRegistrado.trim()
+      ? obtenerEtiquetaRol(rolRegistrado)
+      : null;
   const recursos = evento.recursos ?? [];
-  const detalles = Object.entries(evento.detalles ?? {}).filter(
-    ([clave]) => clave !== 'resource_ids',
-  );
+  const recursosAdicionales = recursos.filter((recurso) => recurso.id !== evento.entidad_id);
+  const cantidadRecursos =
+    typeof evento.detalles?.resource_count === 'number'
+      ? evento.detalles.resource_count
+      : recursos.length > 0
+        ? recursos.length
+        : null;
+  const recursoSinRegistro =
+    ['SYSTEM', 'AUTH'].includes(evento.entidad) && !evento.entidad_id && !evento.entidad_etiqueta;
   const hayVersion = Boolean(evento.detalles?.ficha_version_id);
   const [cambio, setCambio] = useState<CambioFicha | null>(null);
   const [estadoCambio, setEstadoCambio] = useState<'inactivo' | 'cargando' | 'listo' | 'error'>(
@@ -28,7 +42,11 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
   );
 
   useEffect(() => {
-    if (!hayVersion) return;
+    setCambio(null);
+    if (!hayVersion) {
+      setEstadoCambio('inactivo');
+      return;
+    }
     let cancelado = false;
     setEstadoCambio('cargando');
     obtenerCambioFicha(evento.id)
@@ -47,52 +65,94 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
 
   return (
     <div className="space-y-5 text-sm">
-      <Seccion titulo="Evento">
-        <Campo nombre="Fecha y hora" valor={fechaHora(evento.ocurrido_en) ?? '—'} />
-        <Campo nombre="Usuario" valor={usuario} />
-        <Campo
-          nombre="Código"
-          valor={<code className="font-mono text-small">{etiqueta.codigo}</code>}
-        />
-        <Campo nombre="Módulo" valor={etiqueta.modulo ?? '—'} />
-        <Campo
-          nombre="Actividad"
-          valor={<Badge tone={actividad.tono}>{actividad.etiqueta}</Badge>}
-        />
-      </Seccion>
+      <Badge tone={actividad.tono}>{actividad.etiqueta}</Badge>
 
-      <Seccion titulo="Recurso afectado">
-        <Campo nombre="Tipo" valor={etiquetaRecurso(evento.entidad)} />
-        <Campo nombre="Nombre" valor={evento.entidad_etiqueta ?? 'Sin nombre'} />
+      <Seccion titulo="Resumen">
+        <Campo nombre="Fecha y hora" valor={fechaHora(evento.ocurrido_en) ?? 'No registrado'} />
         <Campo
-          nombre="Identificador"
+          nombre="Usuario"
           valor={
-            evento.entidad_id ? (
-              <IdentificadorCopiable valor={evento.entidad_id} />
+            evento.usuario_id ? (
+              usuario ? (
+                <span className="break-all">{usuario.correo}</span>
+              ) : (
+                <span className="break-all font-mono text-small">{evento.usuario_id}</span>
+              )
             ) : (
-              'Sin identificador'
+              <NoRegistrado contexto="El evento no tiene un usuario asociado." />
             )
           }
         />
-        {recursos.length > 0 ? (
+        <Campo nombre="Rol registrado en el evento" valor={rolHistorico ?? 'No registrado'} />
+        {rolHistorico === null && roles.length > 0 ? (
+          <Campo nombre="Roles actuales de la cuenta" valor={roles.join(', ')} />
+        ) : null}
+        {evento.user_agent ? (
           <Campo
-            nombre={`Recursos (${recursos.length})`}
+            nombre="Navegador y sistema"
             valor={
-              <ul className="space-y-2">
-                {recursos.map((recurso) => (
-                  <li key={recurso.id} className="flex flex-col gap-1">
-                    <span>{recurso.etiqueta ?? recurso.id}</span>
-                    <span className="text-small text-muted-foreground">
-                      {etiquetaRecurso(recurso.tipo)} ·{' '}
-                      <span className="font-mono">{recurso.id}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <span className="flex flex-col gap-0.5">
+                <span>{resumenAgente(evento.user_agent)}</span>
+                <span className="text-small text-muted-foreground">
+                  Según el agente de usuario; no identifica el dispositivo.
+                </span>
+              </span>
             }
           />
         ) : null}
       </Seccion>
+
+      <Seccion titulo="Recurso afectado">
+        <Campo nombre="Tipo" valor={etiquetaRecurso(evento.entidad)} />
+        {evento.entidad_etiqueta ? <Campo nombre="Nombre" valor={evento.entidad_etiqueta} /> : null}
+        {evento.entidad_id ? (
+          <Campo
+            nombre="Identificador"
+            valor={<IdentificadorCopiable valor={evento.entidad_id} />}
+          />
+        ) : null}
+        {!evento.entidad_id && !recursoSinRegistro ? (
+          <Campo
+            nombre="Identificador"
+            valor={
+              <NoRegistrado contexto="El evento no guardó un identificador para este recurso." />
+            }
+          />
+        ) : null}
+      </Seccion>
+
+      {cantidadRecursos !== null || recursosAdicionales.length > 0 ? (
+        <Seccion titulo="Actividad registrada">
+          {cantidadRecursos !== null ? (
+            <Campo
+              nombre={etiquetaCantidadRecursos(evento.accion)}
+              valor={cantidadRecursos.toLocaleString('es-EC')}
+            />
+          ) : null}
+          {recursosAdicionales.length > 0 ? (
+            <Campo
+              nombre="Recursos"
+              valor={
+                <ul className="space-y-2">
+                  {recursosAdicionales.map((recurso) => (
+                    <li key={recurso.id} className="flex flex-col gap-0.5">
+                      <span>
+                        {recurso.etiqueta ?? (
+                          <span className="text-muted-foreground">Etiqueta no registrada</span>
+                        )}
+                      </span>
+                      <span className="text-small text-muted-foreground">
+                        {etiquetaRecurso(recurso.tipo)} ·{' '}
+                        <span className="break-all font-mono">{recurso.id}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              }
+            />
+          ) : null}
+        </Seccion>
+      ) : null}
 
       {hayVersion ? (
         <Seccion titulo="Cambios de la ficha">
@@ -132,48 +192,7 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
         </Seccion>
       ) : null}
 
-      <Seccion titulo="Origen y equipo">
-        <Campo
-          nombre="IP de origen"
-          valor={
-            <span className="flex flex-col gap-1">
-              <span className="font-mono text-small">{evento.direccion_ip ?? '—'}</span>
-              {evento.direccion_ip ? (
-                <span className="text-small text-muted-foreground">
-                  Corresponde al cliente, no al proxy.
-                </span>
-              ) : null}
-            </span>
-          }
-        />
-        <Campo
-          nombre="Agente de usuario"
-          valor={<span className="break-words">{evento.user_agent ?? '—'}</span>}
-        />
-      </Seccion>
-
-      {detalles.length > 0 ? (
-        <Seccion titulo="Contexto técnico">
-          {detalles.map(([clave, valor]) => (
-            <Campo
-              key={clave}
-              nombre={nombreCampo(clave)}
-              valor={
-                clave === 'changed_fields' && typeof valor === 'string'
-                  ? nombresCampos(valor)
-                  : textoDetalle(valor)
-              }
-            />
-          ))}
-        </Seccion>
-      ) : null}
+      <AuditoriaDetalleTecnico evento={evento} />
     </div>
   );
-}
-
-function textoDetalle(valor: unknown): string {
-  if (typeof valor === 'number') return valor.toLocaleString('es-EC');
-  if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
-  if (valor === null || valor === undefined) return '—';
-  return String(valor);
 }

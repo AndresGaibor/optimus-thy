@@ -69,6 +69,8 @@ export function useCasoClinico(casoId: string) {
       encolando.current = true;
       setPreparando(true);
       setErrorOperacion(null);
+      // El estado terminal anterior no describe la nueva solicitud.
+      seguimiento.detener();
       try {
         const trabajo = await encolarInferencia(imagen.id);
         if (solicitud !== generacion.current) return;

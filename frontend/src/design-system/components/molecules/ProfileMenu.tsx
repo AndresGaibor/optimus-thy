@@ -95,7 +95,7 @@ export function ProfileMenu({
         aria-expanded={abierto}
         aria-controls={panelId}
         onClick={() => setAbierto((previo) => !previo)}
-        className="flex min-h-13 w-full items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-sidebar-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent"
+        className="flex min-h-13 w-full items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-border-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-selection text-caption font-medium text-selection-foreground"
@@ -104,15 +104,17 @@ export function ProfileMenu({
           {iniciales(nombre)}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-small font-medium text-sidebar-fg" title={nombre}>
+          <span className="truncate text-small font-medium text-foreground" title={nombre}>
             {nombre}
           </span>
-          <span className="truncate text-caption text-sidebar-muted">{ROLE_LABELS[rolActivo]}</span>
+          <span className="truncate text-caption text-muted-foreground">
+            {ROLE_LABELS[rolActivo]}
+          </span>
         </span>
         <ChevronUp
           aria-hidden="true"
           className={cn(
-            'ml-auto size-4 shrink-0 text-sidebar-muted transition-transform',
+            'ml-auto size-4 shrink-0 text-muted-foreground transition-transform',
             abierto ? 'rotate-0' : 'rotate-180',
           )}
         />

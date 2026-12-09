@@ -189,13 +189,13 @@
   --foreground: var(--primitive-petrol-ink);
   --surface: var(--primitive-white);
   --surface-subtle: var(--primitive-petrol-50);
-  --surface-sidebar: #0d1f2b;
-  --sidebar-fg: #d9e7ef;
-  --sidebar-muted: #91a8b7;
-  --sidebar-border: #1c3848;
-  --sidebar-active: #17394a;
-  --sidebar-active-fg: #f2fbff;
-  --sidebar-accent: #54c7b5;
+  --surface-sidebar: var(--primitive-petrol-25);
+  --sidebar-fg: var(--foreground);
+  --sidebar-muted: var(--muted-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-active: var(--selection);
+  --sidebar-active-fg: var(--selection-foreground);
+  --sidebar-accent: var(--brand);
   --chart-1: #16697a;
   --chart-2: #b45309;
   --chart-3: #5b4b8a;
@@ -283,7 +283,7 @@
   --text-caption: var(--type-size-caption);
   --text-caption--line-height: var(--type-line-height-caption);
   --text-caption--font-weight: var(--type-weight-caption);
-  --type-size-metric: 2.25rem;
+  --type-size-metric: 1.75rem;
   --type-line-height-metric: 1;
   --type-weight-metric: var(--type-weight-semibold);
   --text-metric: var(--type-size-metric);
@@ -328,10 +328,10 @@
   --control-radius: 0.375rem;
   --card-radius: 0.5rem;
   --panel-radius: 0.75rem;
-  --sidebar-width: 16rem;
+  --sidebar-width: 14.5rem;
   --content-max-width: 88rem;
   --auth-form-width: 26.25rem;
-  --auth-hero-surface: #0d1f2b;
+  --auth-hero-surface: #ccd9e3;
   --type-size-auth-title: 2rem;
   --type-line-height-auth-title: 2.5rem;
   --tablero-grid: 62fr 38fr;
@@ -492,17 +492,6 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-.auth-hero-aura {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 44%, rgb(84 199 181 / 0.16), transparent 60%);
-  pointer-events: none;
-}
-
-.auth-hero-image {
-  filter: drop-shadow(0 26px 44px rgb(0 0 0 / 0.42));
 }
 
 /* Estación clínica del visor: identidad local, oscura en ambos temas. */
@@ -1049,7 +1038,7 @@ body {
 .inferencia-preview {
   position: relative;
   display: flex;
-  height: clamp(320px, 42vw, 440px);
+  height: clamp(280px, 34vw, 420px);
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -1106,12 +1095,27 @@ body {
 .inferencia-workspace {
   display: grid;
   align-items: start;
-  gap: 24px;
+  gap: 20px;
 }
 
-@media (min-width: 80rem) {
+@media (min-width: 64rem) {
   .inferencia-workspace {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  }
+}
+
+.inferencia-panel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 64rem) {
+  .inferencia-panel {
+    /* No fijar una columna clínica más alta que el viewport: la conclusión
+       debe permanecer alcanzable mediante el scroll natural. */
+    align-self: start;
   }
 }
 
@@ -1127,9 +1131,9 @@ body {
   min-width: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .resultado-revision {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
   }
 }
 
@@ -1138,6 +1142,13 @@ body {
   min-width: 0;
   flex-direction: column;
   gap: 12px;
+}
+
+.resultado-col-der {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .resultado-visor-superficie {
@@ -1177,6 +1188,48 @@ body {
   max-width: 100%;
   max-height: min(70vh, 380px);
   object-fit: contain;
+}
+
+.resultado-lienzo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(70vh, 420px);
+}
+
+.resultado-opciones-avanzadas summary {
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--control-radius);
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+}
+
+.resultado-opciones-avanzadas summary:hover {
+  color: var(--foreground);
+}
+
+.resultado-caja rect {
+  stroke: var(--visor-text);
+}
+
+.resultado-caja text {
+  fill: var(--visor-canvas);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.resultado-caja g rect {
+  fill: var(--visor-text);
+}
+
+.resultado-caja-activa rect {
+  stroke: var(--primitive-amber-300);
+}
+
+.resultado-caja-activa g rect {
+  fill: var(--primitive-amber-300);
 }
 
 .resultado-lienzo-ampliado .resultado-lienzo-imagen {
@@ -1259,4 +1312,9 @@ body {
   height: 8px;
   border: 1px dashed var(--border);
   border-radius: 999px;
+}
+
+/* P07: ampliar las anotaciones con la misma geometría original. */
+.resultado-lienzo-ampliado .resultado-lienzo-svg {
+  max-height: min(70vh, 720px);
 }

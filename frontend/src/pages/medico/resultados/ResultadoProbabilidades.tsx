@@ -39,8 +39,8 @@ interface ResultadoProbabilidadesProps {
 export function ResultadoProbabilidades({ benigno, maligno }: ResultadoProbabilidadesProps) {
   return (
     <div className="flex flex-col gap-3">
-      <BarraProbabilidad etiqueta="Probabilidad benigno" valor={benigno} />
-      <BarraProbabilidad etiqueta="Probabilidad maligno" valor={maligno} />
+      <BarraProbabilidad etiqueta="Puntuación: benigno" valor={benigno} />
+      <BarraProbabilidad etiqueta="Puntuación: maligno" valor={maligno} />
     </div>
   );
 }

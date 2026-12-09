@@ -58,7 +58,7 @@ export function UsuariosFiltros({
         aria-label="Estado"
         value={filtroEstado}
         onChange={(evento) => onEstado(evento.target.value as FiltroEstado)}
-        containerClassName="w-full sm:w-36"
+        containerClassName="w-full sm:w-44"
       >
         <option value="">Todos los estados</option>
         <option value="activo">Activos</option>

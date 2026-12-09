@@ -57,9 +57,9 @@ export function BrandMark({
       </span>
       {showWordmark ? (
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm font-semibold tracking-tight text-current">OPTIMUS-THY</span>
+          <span className="text-sm font-semibold text-foreground">OPTIMUS-THY</span>
           {subtitle ? (
-            <span className="truncate text-caption font-normal text-current opacity-70">
+            <span className="truncate text-caption font-normal text-muted-foreground">
               {subtitle}
             </span>
           ) : null}

@@ -26,6 +26,7 @@ const INFERENCIA: Inferencia = {
   modelo: { id: 'modelo-demo', nombre: 'Nodo', version: '1.0' },
   resultado: 'benigno',
   confianza: 0.93,
+  revisada: false,
   tiempo_ms: 11800,
   ancho: 314,
   alto: 402,
@@ -67,7 +68,7 @@ export const SinNodulo: Story = {
   args: { inferencia: { ...INFERENCIA, resultado: 'sin_nodulo', nodulos: [] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Normal: sin nódulo detectado')).toBeInTheDocument();
+    expect((await canvas.findAllByText('Sin nódulos detectados')).length).toBeGreaterThan(0);
     await expect(canvas.queryByText('Nódulo 1')).not.toBeInTheDocument();
   },
 };

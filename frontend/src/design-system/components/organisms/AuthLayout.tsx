@@ -16,13 +16,11 @@ const panelVariants = cva('flex w-full flex-col', {
 export interface AuthLayoutProps extends VariantProps<typeof panelVariants> {
   /** Título principal de la pantalla; se renderiza como único `h1` visible. */
   title: ReactNode;
-  /** Texto secundario del pie; por defecto, «Sistema de Gestión de Datos Clínicos». */
-  subtitle?: ReactNode;
   /** Descripción opcional bajo el título. */
   description?: ReactNode;
   /** Formulario o contenido principal. */
   children: ReactNode;
-  /** Pie bajo el contenido; sustituye al subtítulo cuando se indica. */
+  /** Pie opcional bajo el contenido (p. ej. aviso de cuenta sintética). */
   footer?: ReactNode;
   /** Cabecera opcional sobre la composición (p. ej. `PublicNav`). */
   header?: ReactNode;
@@ -53,7 +51,6 @@ export interface AuthLayoutProps extends VariantProps<typeof panelVariants> {
  */
 export function AuthLayout({
   title,
-  subtitle = 'Sistema de Gestión de Datos Clínicos',
   description,
   children,
   footer,
@@ -78,22 +75,21 @@ export function AuthLayout({
       {header}
       <main className={cn('flex flex-1', !amplio && 'lg:grid lg:grid-cols-[53fr_47fr]')}>
         {amplio ? null : (
-          <aside className="relative hidden flex-col justify-between overflow-hidden bg-auth-hero-surface px-10 py-10 text-sidebar-fg lg:flex xl:px-12 xl:py-12">
-            <div className="auth-hero-aura" aria-hidden="true" />
-            <BrandMark className="relative z-10 [&>span:first-child]:size-10 [&>span:first-child>svg]:size-6 [&>span:last-child>span:first-child]:text-base" />
-            <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center py-6">
+          <aside className="hidden flex-col justify-between bg-auth-hero-surface px-10 py-10 [--foreground:var(--primitive-petrol-ink)] [--color-foreground:var(--primitive-petrol-ink)] lg:flex xl:px-12 xl:py-12">
+            <BrandMark className="[&>span:first-child]:size-10 [&>span:first-child>svg]:size-6 [&>span:last-child>span:first-child]:text-base" />
+            <div className="flex min-h-0 flex-1 items-center justify-center py-6">
               <img
                 src="/images/thyroid-auth-hero.webp"
                 alt=""
                 width={1122}
                 height={1402}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
-                className="auth-hero-image h-auto max-h-[min(66vh,41rem)] w-auto max-w-full object-contain [mask-composite:intersect] [mask-image:linear-gradient(to_bottom,transparent,black_10%,black_90%,transparent),linear-gradient(to_right,transparent,black_10%,black_90%,transparent)] [-webkit-mask-composite:source-in]"
+                className="h-auto max-h-[min(66vh,41rem)] w-auto max-w-full object-contain [mask-composite:intersect] [mask-image:linear-gradient(to_bottom,transparent,black_10%,black_90%,transparent),linear-gradient(to_right,transparent,black_10%,black_90%,transparent)] [-webkit-mask-composite:source-in]"
               />
             </div>
-            <div className="relative z-10 max-w-md">
-              <p className="text-body text-sidebar-muted">
+            <div className="max-w-md">
+              <p className="text-body text-foreground/80">
                 Gestión de datos clínicos e investigación tiroidea.
               </p>
             </div>
@@ -129,9 +125,11 @@ export function AuthLayout({
               </header>
               <div className="mt-8">{children}</div>
             </div>
-            <footer className="mt-8 border-t border-border-subtle pt-4 text-caption text-muted-foreground">
-              {footer ?? subtitle}
-            </footer>
+            {footer ? (
+              <footer className="mt-8 border-t border-border-subtle pt-4 text-caption text-muted-foreground">
+                {footer}
+              </footer>
+            ) : null}
           </div>
         </section>
       </main>

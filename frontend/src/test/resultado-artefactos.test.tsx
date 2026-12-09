@@ -25,6 +25,7 @@ const INFERENCIA: Inferencia = {
   modelo: { id: 'modelo-1', nombre: 'Swin', version: '1.0' },
   resultado: 'maligno',
   confianza: 0.87,
+  revisada: false,
   tiempo_ms: 1200,
   ancho: 300,
   alto: 300,
@@ -102,8 +103,10 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Máscara' }));
-    fireEvent.error(screen.getByRole('img', { name: 'Recurso máscara de la inferencia' }));
+    await user.click(screen.getByRole('button', { name: 'Máscara de segmentación' }));
+    fireEvent.error(
+      screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescar).toHaveBeenCalledTimes(1));
@@ -143,8 +146,10 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Máscara' }));
-    fireEvent.error(screen.getByRole('img', { name: 'Recurso máscara de la inferencia' }));
+    await user.click(screen.getByRole('button', { name: 'Máscara de segmentación' }));
+    fireEvent.error(
+      screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
+    );
     expect(screen.getByText(/No se pudo cargar la imagen/)).toBeInTheDocument();
 
     rerender(
@@ -160,9 +165,8 @@ describe('ResultadoArtefactos', () => {
     await waitFor(() =>
       expect(screen.queryByText(/No se pudo cargar la imagen/)).not.toBeInTheDocument(),
     );
-    expect(screen.getByRole('img', { name: 'Recurso máscara de la inferencia' })).toHaveAttribute(
-      'src',
-      NODULO_2.artefactos.mascara_url,
-    );
+    expect(
+      screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
+    ).toHaveAttribute('src', NODULO_2.artefactos.mascara_url);
   });
 });

@@ -31,6 +31,7 @@ function inferencia(cambios: Partial<ResultadoGuardado>): ResultadoGuardado {
     modelo: SWIN,
     resultado: 'maligno',
     confianza: 0.91,
+    revisada: false,
     tiempo_ms: null,
     ancho: null,
     alto: null,

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Callout } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
+import { contextoDelResultado, type IntentoAnalisis } from './contextoDelResultado';
+import { AvisoUltimoResultado } from './AvisoUltimoResultado';
 import { DialogoSubida } from './DialogoSubida';
-import { FlujoInferencia } from './FlujoInferencia';
 import { InferenciaContexto } from './InferenciaContexto';
 import { InferenciaPreparacion } from './InferenciaPreparacion';
 import { InferenciaSeleccionImagen } from './InferenciaSeleccionImagen';
+import { PanelResultadoWorkspace } from './PanelResultadoWorkspace';
+import { noduloSeleccionado } from './seleccionNodulo';
 import { ResumenResultado } from './ResumenResultado';
+import { ResultadoArtefactos } from '../resultados/ResultadoArtefactos';
 import { seguimientoActivo } from '../seguimientoTipos';
 import { useCasoClinico } from '../useCasoClinico';
 
@@ -17,7 +21,10 @@ interface VistaDelCasoProps {
   onCambiarCaso: (id: string) => void;
 }
 
-/** Espacio de inferencia del paciente: contexto, selección, análisis y último resultado. */
+/**
+ * Espacio clínico del caso: visor a la izquierda y estado, resultado y
+ * conclusión a la derecha. Los resultados nunca se apilan bajo la cuadrícula.
+ */
 export function VistaDelCaso({
   paciente,
   casoSeleccionado,
@@ -26,6 +33,12 @@ export function VistaDelCaso({
 }: VistaDelCasoProps) {
   const clinico = useCasoClinico(casoSeleccionado.id);
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
+  const [historialId, setHistorialId] = useState<string | null>(null);
+  const [ultimoIntento, setUltimoIntento] = useState<IntentoAnalisis | null>(null);
+  const [seleccionNodulo, setSeleccionNodulo] = useState<{
+    inferencia: string;
+    indice: number;
+  } | null>(null);
   const bloqueado =
     seguimientoActivo(clinico.estadoTrabajo) || clinico.preparando || clinico.subida.guardando;
   // Con una sola ecografía no hay nada que elegir: queda lista para analizar.
@@ -36,11 +49,32 @@ export function VistaDelCaso({
   const seleccionada = clinico.imagenes.find((imagen) => imagen.id === seleccionadaId) ?? null;
   const trabajoImagen =
     clinico.imagenes.find((imagen) => imagen.id === clinico.trabajoImagenId) ?? null;
-  const resultadoSeleccionado =
-    seleccionadaId !== null && clinico.resultados.some((r) => r.imagen_id === seleccionadaId);
-  const completado =
-    resultadoSeleccionado ||
-    (clinico.estadoTrabajo === 'completado' && clinico.trabajoImagenId === seleccionadaId);
+  const historial =
+    seleccionadaId === null
+      ? []
+      : clinico.resultados.filter((fila) => fila.imagen_id === seleccionadaId);
+  const resultado = historial.find((fila) => fila.id === historialId) ?? historial[0] ?? null;
+  const nodulo = noduloSeleccionado(resultado, seleccionNodulo);
+  const seleccionarNodulo = (indice: number) => {
+    if (resultado) setSeleccionNodulo({ inferencia: resultado.id, indice });
+  };
+  // Un trabajo terminado de otra imagen no describe la selección actual.
+  const trabajoDeSeleccion = seleccionadaId !== null && clinico.trabajoImagenId === seleccionadaId;
+  const estadoSeleccion = trabajoDeSeleccion ? clinico.estadoTrabajo : null;
+  const resultadosSinVerificar = clinico.cargandoResultados || clinico.errorResultados !== null;
+  const mostrarResultado = resultado !== null && seleccionada !== null && !clinico.errorResultados;
+  const { resultadoPrevio, contextoResultado } = contextoDelResultado({
+    resultado,
+    historial,
+    ultimoIntento,
+    seleccionadaId,
+    estadoSeleccion,
+    preparando: clinico.preparando,
+  });
+  const ultimoResultado = clinico.resultados[0] ?? null;
+  const imagenDelUltimo = ultimoResultado
+    ? clinico.imagenes.find((imagen) => imagen.id === ultimoResultado.imagen_id)
+    : undefined;
 
   const cambiarCaso = (id: string) => {
     if (bloqueado) return;
@@ -48,12 +82,17 @@ export function VistaDelCaso({
   };
 
   const iniciar = () => {
-    if (!seleccionada || !clinico.puedeAnalizar || bloqueado) return;
+    if (!seleccionada || !clinico.puedeAnalizar || bloqueado || resultadosSinVerificar) return;
+    setHistorialId(null);
+    setUltimoIntento({
+      imagenId: seleccionada.id,
+      resultadosPrevios: historial.map((fila) => fila.id),
+    });
     void clinico.analizar(seleccionada);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <InferenciaContexto
         pacienteCodigo={paciente.codigo}
         casos={casos}
@@ -61,11 +100,12 @@ export function VistaDelCaso({
         onCambiarCaso={cambiarCaso}
         cambiarBloqueado={bloqueado}
       />
-      <FlujoInferencia
-        tieneImagen={seleccionada !== null}
-        enAnalisis={seguimientoActivo(clinico.estadoTrabajo) || clinico.preparando}
-        completado={completado}
-      />
+      {seleccionadaId === null && ultimoResultado && imagenDelUltimo ? (
+        <AvisoUltimoResultado
+          resultado={ultimoResultado}
+          onSeleccionar={() => setSeleccionadaId(imagenDelUltimo.id)}
+        />
+      ) : null}
       {clinico.aviso && clinico.aviso !== 'Inferencia completada.' ? (
         <Callout tone="success" role="status">
           {clinico.aviso}
@@ -77,7 +117,27 @@ export function VistaDelCaso({
           cargando={clinico.cargandoImagenes}
           error={clinico.errorImagenes}
           seleccionadaId={seleccionadaId}
-          onSeleccionar={setSeleccionadaId}
+          onSeleccionar={(id) => {
+            setSeleccionadaId(id);
+            setHistorialId(null);
+          }}
+          vistaResultado={
+            mostrarResultado && seleccionada && resultado ? (
+              <ResultadoArtefactos
+                key={resultado.id}
+                inferencia={resultado}
+                imagen={seleccionada}
+                nodulo={nodulo}
+                nodulos={resultado.nodulos}
+                indiceSeleccionado={nodulo?.indice ?? null}
+                onSeleccionarIndice={seleccionarNodulo}
+                onRefrescar={clinico.cargarResultados}
+                onRefrescarImagenes={async () => {
+                  await clinico.cargarImagenes();
+                }}
+              />
+            ) : undefined
+          }
           onAbrirSubida={clinico.subida.abrir}
           onReintentar={() => void clinico.cargarImagenes()}
           onRefrescar={async () => {
@@ -87,33 +147,59 @@ export function VistaDelCaso({
           seleccionBloqueada={bloqueado}
           contexto={{ codigoCaso: casoSeleccionado.codigo, codigoPaciente: paciente.codigo }}
         />
-        <InferenciaPreparacion
-          casoCodigo={casoSeleccionado.codigo}
-          casoId={casoSeleccionado.id}
-          imagen={seleccionada}
-          imagenes={clinico.imagenes}
-          estadoTrabajo={clinico.estadoTrabajo}
-          trabajoImagen={trabajoImagen}
-          errorTrabajo={clinico.errorTrabajo}
-          errorConsulta={clinico.errorConsulta}
-          errorOperacion={clinico.errorOperacion}
-          errorResultados={clinico.errorResultados}
-          puedeAnalizar={clinico.puedeAnalizar}
-          preparando={clinico.preparando}
-          motivoNoAnalizar={clinico.motivoNoAnalizar}
-          onIniciar={iniciar}
-          onReintentarConsulta={clinico.reintentarConsulta}
-          onReintentarResultados={() => void clinico.cargarResultados()}
-        />
+        <aside className="inferencia-panel" aria-label="Análisis y revisión">
+          <InferenciaPreparacion
+            casoCodigo={casoSeleccionado.codigo}
+            imagen={seleccionada}
+            imagenes={clinico.imagenes}
+            estadoTrabajo={estadoSeleccion}
+            trabajoImagen={trabajoImagen}
+            resultado={resultado}
+            errorTrabajo={trabajoDeSeleccion ? clinico.errorTrabajo : null}
+            errorConsulta={trabajoDeSeleccion ? clinico.errorConsulta : null}
+            errorOperacion={
+              trabajoDeSeleccion || clinico.encoladoIncierto || clinico.trabajoImagenId === null
+                ? clinico.errorOperacion
+                : null
+            }
+            errorResultados={clinico.errorResultados}
+            puedeAnalizar={clinico.puedeAnalizar && !bloqueado && !resultadosSinVerificar}
+            preparando={clinico.preparando}
+            motivoNoAnalizar={
+              clinico.motivoNoAnalizar ??
+              (resultadosSinVerificar
+                ? 'Comprueba los resultados antes de iniciar otro análisis.'
+                : null)
+            }
+            onIniciar={iniciar}
+            onReintentarConsulta={clinico.reintentarConsulta}
+            onReintentarResultados={() => void clinico.cargarResultados()}
+          />
+          {mostrarResultado && resultado ? (
+            <PanelResultadoWorkspace
+              casoId={casoSeleccionado.id}
+              resultado={resultado}
+              historial={historial}
+              nodulo={nodulo}
+              bloqueado={bloqueado}
+              resultadoPrevio={resultadoPrevio}
+              contextoResultado={contextoResultado}
+              onSeleccionarHistorial={setHistorialId}
+              onSeleccionarIndice={seleccionarNodulo}
+              onRegistrada={() => void clinico.cargarResultados()}
+            />
+          ) : (
+            <ResumenResultado
+              resultados={clinico.resultados}
+              imagenId={seleccionadaId}
+              cargando={clinico.cargandoResultados}
+              error={clinico.errorResultados}
+              casoId={casoSeleccionado.id}
+              onReintentar={() => void clinico.cargarResultados()}
+            />
+          )}
+        </aside>
       </div>
-      <ResumenResultado
-        resultados={clinico.resultados}
-        imagenId={seleccionadaId}
-        cargando={clinico.cargandoResultados}
-        error={clinico.errorResultados}
-        casoId={casoSeleccionado.id}
-        onReintentar={() => void clinico.cargarResultados()}
-      />
       <DialogoSubida
         abierto={clinico.subida.abierta}
         archivos={clinico.subida.archivos}

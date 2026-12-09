@@ -5,7 +5,7 @@ import type { Inferencia } from '../../api/resultados';
 import { ActionsMenu, Badge, Button, Spinner } from '../../design-system';
 import { fechaCorta, horaCorta } from '../../lib/fecha';
 import { clasificarResultado } from './resultadosFormato';
-import type { EstadoRevision } from './useRevisionResultados';
+import type { EstadoRevision } from './revision';
 import { formatearDimensiones } from './visor/formato';
 
 interface TarjetaEcografiaProps {

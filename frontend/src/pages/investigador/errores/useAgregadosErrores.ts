@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { listarErrores, type ErrorPrediccion, type FiltrosErrores } from '../../../api/errores';
+import {
+  obtenerAgregadosErrores,
+  type AgregadosErrores,
+  type FiltrosErrores,
+} from '../../../api/errores';
 
 interface EstadoAgregados {
-  items: ErrorPrediccion[];
+  agregados: AgregadosErrores | null;
   cargando: boolean;
   error: string | null;
   recargar: () => void;
 }
 
-/** Obtiene todos los errores filtrados para calcular distribuciones completas. */
+/** Obtiene del servidor las distribuciones completas de los errores filtrados. */
 export function useAgregadosErrores(
   filtros: FiltrosErrores,
-  total: number,
-  itemsCompletos: ErrorPrediccion[] | null,
+  hayErrores: boolean,
   rangoInvalido: boolean,
 ): EstadoAgregados {
-  const [items, setItems] = useState<ErrorPrediccion[]>([]);
+  const [agregados, setAgregados] = useState<AgregadosErrores | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
@@ -24,37 +27,40 @@ export function useAgregadosErrores(
   const recargar = useCallback(() => setIntento((valor) => valor + 1), []);
 
   useEffect(() => {
-    if (rangoInvalido || total === 0) {
-      setItems([]);
+    if (rangoInvalido || !hayErrores) {
+      setAgregados(null);
       setCargando(false);
       setError(null);
       return;
     }
-    if (itemsCompletos) {
-      setItems(itemsCompletos);
-      setCargando(false);
-      setError(null);
-      return;
-    }
-
     const peticion = ultimaPeticion.current + 1;
     ultimaPeticion.current = peticion;
     setCargando(true);
     setError(null);
-    listarErrores(filtros, total, 0)
+    void obtenerAgregadosErrores(filtros)
       .then((respuesta) => {
         if (ultimaPeticion.current !== peticion) return;
         if (!respuesta.ok) {
-          setItems([]);
-          setError('No se pudieron calcular las distribuciones. Reintenta la operación.');
+          setAgregados(null);
+          setError(respuesta.error);
           return;
         }
-        setItems(respuesta.data.items);
+        setAgregados(respuesta.data);
       })
       .finally(() => {
         if (ultimaPeticion.current === peticion) setCargando(false);
       });
-  }, [filtros, total, itemsCompletos, rangoInvalido, intento]);
+    // Los filtros son valores primitivos; el objeto se recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    filtros.tipo,
+    filtros.desde,
+    filtros.hasta,
+    filtros.modelo,
+    hayErrores,
+    rangoInvalido,
+    intento,
+  ]);
 
-  return { items, cargando, error, recargar };
+  return { agregados, cargando, error, recargar };
 }

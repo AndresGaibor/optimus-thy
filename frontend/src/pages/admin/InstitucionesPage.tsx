@@ -148,7 +148,6 @@ export function InstitucionesPage() {
     <section className="space-y-6">
       <PageHeader
         title="Instituciones"
-        description="Instituciones disponibles y su estado de acceso."
         actions={
           <Button onClick={abrirCrear}>
             <Plus aria-hidden="true" className="size-4" />

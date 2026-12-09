@@ -71,10 +71,11 @@ describe('auditoría admin', () => {
     if (!primero) throw new Error('sin eventos');
     await usuario.click(primero);
 
-    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
+    const panel = await screen.findByRole('dialog', { name: /sesión iniciada/i });
     expect(panel).toHaveTextContent('AUTH.SESSION_START');
     expect(panel).toHaveTextContent('ana@example.test');
-    expect(panel).toHaveTextContent('Rol');
+    expect(panel).toHaveTextContent('Rol registrado en el evento');
+    expect(panel).toHaveTextContent('Administrador');
     expect(screen.getByLabelText('Usuario')).toHaveValue('u-ana');
 
     await usuario.keyboard('{Escape}');
@@ -105,7 +106,7 @@ describe('auditoría admin', () => {
     if (!boton) throw new Error('sin evento de inferencia');
     await usuario.click(boton);
 
-    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
+    const panel = await screen.findByRole('dialog', { name: /consultó una inferencia/i });
     expect(panel).toHaveTextContent('11111111-2222-3333-4444-555555555555');
     expect(panel).toHaveTextContent('PAC-000123 · CAS-2026-0042');
     expect(panel).toHaveTextContent('190.15.20.30');
@@ -167,8 +168,9 @@ describe('auditoría admin', () => {
     if (!boton) throw new Error('sin evento de ficha');
     await usuario.click(boton);
 
-    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
-    expect(within(panel).getAllByText('CAS-2026-0042').length).toBeGreaterThan(1);
+    const panel = await screen.findByRole('dialog', { name: /modificó una ficha clínica/i });
+    expect(within(panel).getAllByText('CAS-2026-0042')).toHaveLength(1);
+    expect(within(panel).getByText('Registros afectados')).toBeInTheDocument();
     expect(await within(panel).findByText('1.0')).toBeInTheDocument();
     expect(within(panel).getByText('2.5')).toBeInTheDocument();
   });

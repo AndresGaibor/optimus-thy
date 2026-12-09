@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { MetricasModelo } from '../api/metricas';
 import { MetricasPage } from '../pages/investigador/MetricasPage';
 
@@ -42,7 +42,7 @@ const FILA: MetricasModelo = {
   ],
 };
 
-let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+let fetchMock: Mock<typeof fetch>;
 
 function responder(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -68,29 +68,50 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+async function abrirComparativa() {
+  const titulo = await screen.findByRole('heading', { name: 'Comparación entre modelos' });
+  const panel = titulo.closest('section');
+  if (!panel) throw new Error('No se encontró el panel comparativo');
+  const resumen = within(panel).getByText('Ver tabla de datos');
+  if (!resumen.closest('details')?.open) await userEvent.setup().click(resumen);
+  return screen.findByRole('table', { name: 'Comparación entre modelos' });
+}
+
 describe('métricas de acuerdo del investigador', () => {
-  it('muestra el esqueleto mientras carga y el acuerdo con el desglose por clase', async () => {
+  it('abre en Comparación y muestra el detalle del modelo al elegir su pestaña', async () => {
     let resolver: ((respuesta: Response) => void) | undefined;
     fetchMock.mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         resolver = resolve;
       }),
     );
+    const usuario = userEvent.setup();
     render(<MetricasPage />);
 
     expect(screen.getByRole('status', { name: 'Cargando métricas' })).toBeInTheDocument();
     resolver?.(responder([FILA]));
 
-    const tabla = await screen.findByRole('table', {
-      name: /Desglose por resultado del modelo Swin/i,
+    const tabComparacion = screen.getByRole('tab', { name: 'Comparación' });
+    expect(tabComparacion).toHaveAttribute('aria-selected', 'true');
+    expect(await abrirComparativa()).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /Composición de la revisión por modelo/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Curva ROC exploratoria')).not.toBeInTheDocument();
+    expect(screen.queryByText('ROC y AUC ocultas')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Secciones de métricas' }),
+    ).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('tab', { name: 'Detalle del modelo' }));
+
+    const matriz = await screen.findByRole('table', {
+      name: /Matriz de decisiones del modelo Swin/i,
     });
-    expect(within(tabla).getByText('Total del modelo')).toBeInTheDocument();
-    expect(within(tabla).getByText('Sin nódulos')).toBeInTheDocument();
-    expect(tabla).toHaveTextContent(/25\s?%/);
-    expect(screen.getByText('Curva ROC exploratoria')).toBeInTheDocument();
-    expect(screen.getByText('ROC y AUC ocultas')).toBeInTheDocument();
-    expect(screen.queryByText('AUC 0.75')).not.toBeInTheDocument();
-    expect(screen.getByText('Distribución de probabilidad')).toBeInTheDocument();
+    expect(within(matriz).getByText('Sin nódulos')).toBeInTheDocument();
+    expect(screen.getByText('Composición de la revisión')).toBeInTheDocument();
+    expect(screen.getAllByText(/25\s?%/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Distribuciones válidas')).toBeInTheDocument();
   });
 
   it('muestra la cohorte aplicada que llega en la URL', async () => {
@@ -111,8 +132,8 @@ describe('métricas de acuerdo del investigador', () => {
     );
     render(<MetricasPage />);
 
-    expect(await screen.findByText('v1-prueba')).toBeInTheDocument();
-    expect(screen.queryByText('vv1-prueba')).not.toBeInTheDocument();
+    expect((await screen.findAllByText(/v1-prueba/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/vv1-prueba/)).not.toBeInTheDocument();
   });
 
   it('muestra el estado vacío sin modelos', async () => {
@@ -137,13 +158,13 @@ describe('métricas de acuerdo del investigador', () => {
     expect(screen.queryByText('detalle interno')).not.toBeInTheDocument();
     await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByRole('heading', { name: 'Swin' })).toBeInTheDocument();
+    expect(await abrirComparativa()).toBeInTheDocument();
   });
 
   it('envía filtros de fecha y modelo al servidor', async () => {
     const usuario = userEvent.setup();
     render(<MetricasPage />);
-    await screen.findByRole('table', { name: /Desglose por resultado/i });
+    await abrirComparativa();
 
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-01-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-01-31' } });
@@ -154,5 +175,19 @@ describe('métricas de acuerdo del investigador', () => {
       expect(ultimaUrl().searchParams.get('hasta')).toBe('2026-01-31');
       expect(ultimaUrl().searchParams.get('modelo')).toBe(MODELO_ID);
     });
+  });
+
+  it('documenta definiciones y limitaciones en Metodología', async () => {
+    const usuario = userEvent.setup();
+    render(<MetricasPage />);
+    await abrirComparativa();
+
+    await usuario.click(screen.getByRole('tab', { name: 'Metodología' }));
+
+    expect(screen.getByRole('heading', { name: 'Metodología' })).toBeInTheDocument();
+    expect(screen.getByText('Aceptación entre revisadas')).toBeInTheDocument();
+    expect(screen.getByText('Unidad de análisis')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Limitaciones' })).toBeInTheDocument();
+    expect(screen.getByText(/no un estándar diagnóstico independiente/i)).toBeInTheDocument();
   });
 });

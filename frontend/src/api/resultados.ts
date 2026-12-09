@@ -25,6 +25,7 @@ export interface Inferencia {
   modelo: { id: string; nombre: string; version: string };
   resultado: string;
   confianza: number | null;
+  revisada: boolean;
   tiempo_ms: number | null;
   ancho: number | null;
   alto: number | null;

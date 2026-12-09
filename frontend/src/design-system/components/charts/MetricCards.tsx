@@ -34,7 +34,7 @@ export function MetricCard({ label, value, detail, trend, icon, className }: Met
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col gap-1 border-l-2 border-border-subtle px-3.5 py-2 first:border-l-0 first:pl-0',
+        'flex min-w-0 flex-col gap-1 border-l-2 border-border-subtle px-3 py-1.5 first:border-l-0 first:pl-0',
         className,
       )}
     >
@@ -90,7 +90,7 @@ export function MetricStrip({ children, label = 'Indicadores', className }: Metr
       role="group"
       aria-label={label}
       className={cn(
-        'grid grid-cols-1 gap-y-3 overflow-hidden rounded-panel border border-border bg-surface px-4 py-3 shadow-xs sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] lg:gap-y-0',
+        'grid grid-cols-1 gap-y-3 overflow-hidden rounded-panel border border-border bg-surface px-4 py-2 shadow-xs sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] lg:gap-y-0',
         className,
       )}
     >

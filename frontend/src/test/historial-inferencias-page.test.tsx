@@ -137,7 +137,7 @@ describe('HistorialInferenciasPage', () => {
     ).toBeInTheDocument();
     expect(within(tabla).getByRole('columnheader', { name: 'Ecografía' })).toBeInTheDocument();
     expect(within(tabla).getByRole('columnheader', { name: 'Resultado' })).toBeInTheDocument();
-    expect(within(tabla).getByRole('columnheader', { name: 'Confianza' })).toBeInTheDocument();
+    expect(within(tabla).getByRole('columnheader', { name: 'Puntuación' })).toBeInTheDocument();
     expect(
       within(tabla).getByRole('columnheader', { name: 'Modelo y versión' }),
     ).toBeInTheDocument();

@@ -1,9 +1,8 @@
 import type { DatasetResumen } from '../../../api/datasets';
 import { Badge } from '../../../design-system/components/atoms/Badge';
 import { Button } from '../../../design-system/components/atoms/Button';
-import { fechaCorta } from '../../../lib/fecha';
 import { formatearNumero } from '../formato';
-import { huellaCorta, metadatosDe, SIN_DATO } from './compartidos';
+import { metadatosDe } from './compartidos';
 
 export interface ListaDatasetsProps {
   datasets: DatasetResumen[];
@@ -11,7 +10,7 @@ export interface ListaDatasetsProps {
   onSeleccionar: (id: string) => void;
 }
 
-/** Catálogo denso de conjuntos; el detalle autorizado se abre al elegir uno. */
+/** Catálogo compacto de conjuntos; el detalle autorizado se abre al elegir uno. */
 export function ListaDatasets({ datasets, seleccionado, onSeleccionar }: ListaDatasetsProps) {
   return (
     <div className="overflow-hidden rounded-card border border-border bg-surface">
@@ -20,65 +19,41 @@ export function ListaDatasets({ datasets, seleccionado, onSeleccionar }: ListaDa
           const abierto = dataset.id === seleccionado;
           const metadatos = metadatosDe(dataset);
           return (
-            <li key={dataset.id} className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="text-base font-semibold text-foreground">{dataset.nombre}</h2>
-                <div className="flex flex-wrap gap-1">
-                  {abierto ? <Badge tone="info">Seleccionado</Badge> : null}
-                  <Badge tone={metadatos.estado.tono}>{metadatos.estado.texto}</Badge>
-                </div>
+            <li
+              key={dataset.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5"
+            >
+              <div className="min-w-0 flex flex-col grow basis-56 shrink">
+                <h2 className="text-sm font-semibold text-foreground">{dataset.nombre}</h2>
+                <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <div className="flex gap-1">
+                    <dt>Cohorte</dt>
+                    <dd className="text-foreground">{metadatos.cohorte}</dd>
+                  </div>
+                  <div className="flex gap-1">
+                    <dt>Origen</dt>
+                    <dd className="text-foreground">{metadatos.origen}</dd>
+                  </div>
+                  <div className="flex gap-1">
+                    <dt>Registros</dt>
+                    <dd className="tabular-nums text-foreground">
+                      {formatearNumero(dataset.total_casos)}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {dataset.descripcion ?? 'Sin descripción.'}
-              </p>
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Origen</dt>
-                  <dd className="font-medium">{metadatos.origen}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Cohorte</dt>
-                  <dd className="font-medium">{metadatos.cohorte}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Creado</dt>
-                  <dd className="tabular-nums">{fechaCorta(dataset.creado_en) ?? SIN_DATO}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Registros</dt>
-                  <dd className="tabular-nums">{formatearNumero(dataset.total_casos)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Variables</dt>
-                  <dd>
-                    {metadatos.variables
-                      ? formatearNumero(metadatos.variables.length)
-                      : 'En el detalle'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">k efectivo</dt>
-                  <dd className="tabular-nums">{formatearNumero(dataset.k_efectivo)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">k mínimo</dt>
-                  <dd className="tabular-nums">{formatearNumero(dataset.k)}</dd>
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <dt className="text-xs text-muted-foreground">Huella abreviada</dt>
-                  <dd className="font-mono text-xs">{huellaCorta(dataset.huella)}</dd>
-                </div>
-              </dl>
-              <Button
-                variant={abierto ? 'secondary' : 'outline'}
-                size="sm"
-                className="mt-3"
-                aria-label={`Abrir ${dataset.nombre}`}
-                aria-pressed={abierto}
-                onClick={() => onSeleccionar(dataset.id)}
-              >
-                {abierto ? 'Dataset abierto' : 'Abrir dataset'}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={metadatos.estado.tono}>{metadatos.estado.texto}</Badge>
+                <Button
+                  variant={abierto ? 'secondary' : 'outline'}
+                  size="sm"
+                  aria-label={`Abrir ${dataset.nombre}`}
+                  aria-pressed={abierto}
+                  onClick={() => onSeleccionar(dataset.id)}
+                >
+                  {abierto ? 'Dataset abierto' : 'Abrir'}
+                </Button>
+              </div>
             </li>
           );
         })}

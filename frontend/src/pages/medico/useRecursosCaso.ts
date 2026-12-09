@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useInvalidarPeticiones } from './useInvalidarPeticiones';
 import { obtenerCaso, type CasoDetalle } from '../../api/casos';
 import { listarConsentimientos, type Consentimiento } from '../../api/consentimientos';
 import { listarImagenes, type ImagenCaso } from '../../api/imagenes';
@@ -10,6 +11,7 @@ import {
   ERROR_RESULTADOS,
   estadoDeConsentimiento,
   hayConsentimientoAtencion,
+  ordenarInferencias,
 } from './casoUtils';
 export function useRecursosCaso(casoId: string) {
   const [caso, setCaso] = useState<CasoDetalle | null>(null);
@@ -69,7 +71,7 @@ export function useRecursosCaso(casoId: string) {
     try {
       const datos = await listarResultados(casoId);
       if (actual !== peticiones.current.resultados) return;
-      setResultados(datos);
+      setResultados(ordenarInferencias(datos));
     } catch {
       if (actual !== peticiones.current.resultados) return;
       setResultados([]);
@@ -108,15 +110,7 @@ export function useRecursosCaso(casoId: string) {
     void cargarResultados();
     void cargarConsentimientos();
   }, [cargarCaso, cargarImagenes, cargarResultados, cargarConsentimientos]);
-  useEffect(
-    () => () => {
-      peticiones.current.caso += 1;
-      peticiones.current.imagenes += 1;
-      peticiones.current.resultados += 1;
-      peticiones.current.consentimientos += 1;
-    },
-    [],
-  );
+  useInvalidarPeticiones(peticiones);
   const tieneConsentimiento = verificados && hayConsentimientoAtencion(consentimientos);
   const consentimientoEstado = estadoDeConsentimiento(
     errorConsentimientos,

@@ -3,10 +3,12 @@ import { crearHandlersCorreo } from './handlers-correo';
 import { crearHandlersModelos } from './modelos';
 import { crearHandlerTablero } from './tablero';
 import { crearHandlersDatasets } from './datasets';
+import { crearHandlersErrores } from './errores';
+import { crearHandlersAuditoria } from './handlers-auditoria';
+import { crearHandlersClinicos } from './handlers-clinicos';
 import { crearHandlerPredicciones } from './predicciones';
-import { cambioFichaDemo, eventosConCambio, eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
-import { cohortesDemo, erroresDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
+import { cohortesDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
 import {
   casoDemo,
   consentimientosDemo,
@@ -34,6 +36,7 @@ export type EscenarioApi =
   | 'noAutenticado'
   | 'sesionExpirada'
   | 'sinPermiso'
+  | 'trabajoError'
   | 'error';
 
 export interface UsuarioOut {
@@ -267,7 +270,6 @@ export const usuariosVacios: UsuariosListResponse = { total: 0, items: [] };
 export function errorApi(code: string, message: string, requestId = 'req-demo-msw'): ErrorResponse {
   return { error: { code, message }, request_id: requestId };
 }
-
 function respuestaError(escenario: EscenarioApi, detalleSinPermiso: string): Response | null {
   if (escenario === 'noAutenticado') {
     return HttpResponse.json<ErrorResponse>(errorApi('unauthenticated', 'No autenticado'), {
@@ -300,8 +302,6 @@ const API = {
   usuarios: /\/(?:api\/)?usuarios(?:\?.*)?$/,
   instituciones: /\/(?:api\/)?instituciones(?:\?.*)?$/,
   resultados: /\/(?:api\/)?resultados(?:\?.*)?$/,
-  auditoria: /\/(?:api\/)?auditoria(?:\?.*)?$/,
-  cambioAuditoria: /\/auditoria\/\d+\/cambio(?:\?.*)?$/,
   casoDemo: /\/(?:api\/)?casos\/demo(?:\?.*)?$/,
   imagenesDemo: /\/(?:api\/)?casos\/demo\/imagenes(?:\?.*)?$/,
   inferenciasDemo: /\/(?:api\/)?casos\/demo\/inferencias(?:\?.*)?$/,
@@ -313,6 +313,7 @@ const API = {
   modelosInvestigacion: /\/(?:api\/)?investigacion\/modelos(?:\?.*)?$/,
   cohortes: /\/(?:api\/)?cohortes(?:\?.*)?$/,
   erroresInvestigacion: /\/(?:api\/)?investigacion\/errores(?:\?.*)?$/,
+  agregadosErrores: /\/(?:api\/)?investigacion\/errores\/agregados(?:\?.*)?$/,
 };
 
 // Handlers de datos (sin identidad). Reutilizable por flujos con sesión propia.
@@ -340,6 +341,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
         );
 
   return [
+    ...crearHandlersClinicos(escenario, demorar, respuestaError),
     http.get<never, never, PacientesListResponse | ErrorResponse>(API.pacientes, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;
@@ -350,41 +352,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       }
       return HttpResponse.json<PacientesListResponse>(pacientesOk);
     }),
-    http.get(API.auditoria, async ({ request }) => {
-      const error = respuestaError(escenario, 'Permiso insuficiente');
-      if (error) return error;
-      await demorar();
-      if (escenario === 'vacio') return HttpResponse.json(eventosVacios);
-      if (escenario === 'cambio') return HttpResponse.json(eventosConCambio);
-
-      const parametros = new URL(request.url).searchParams;
-      const usuario = parametros.get('usuario');
-      const accion = parametros.get('accion');
-      const recurso = parametros.get('recurso');
-      const desde = parametros.get('desde');
-      const hasta = parametros.get('hasta');
-      const limite = Math.min(Number(parametros.get('limite') ?? 50) || 50, 100);
-      const desplazamiento = Math.max(Number(parametros.get('desplazamiento') ?? 0) || 0, 0);
-
-      const filtrados = eventosOk.items.filter((evento) => {
-        const fecha = evento.ocurrido_en.slice(0, 10);
-        return (
-          (!usuario || evento.usuario_id === usuario) &&
-          (!accion || evento.accion.startsWith(accion)) &&
-          (!recurso || evento.entidad === recurso) &&
-          (!desde || fecha >= desde) &&
-          (!hasta || fecha <= hasta)
-        );
-      });
-      return HttpResponse.json({
-        total: filtrados.length,
-        items: filtrados.slice(desplazamiento, desplazamiento + limite),
-      });
-    }),
-    http.get(API.cambioAuditoria, async () => {
-      await demorar();
-      return HttpResponse.json(cambioFichaDemo);
-    }),
+    ...crearHandlersAuditoria(escenario, demorar, respuestaError),
     crearHandlerTablero(escenario),
     crearHandlerPredicciones(escenario, demorar),
     http.get(API.metricasInvestigacion, async ({ request }) => {
@@ -403,22 +371,10 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       return HttpResponse.json({ total: cohortesDemo.length, items: cohortesDemo });
     }),
     ...crearHandlersDatasets(escenario, demorar),
-    http.get(API.erroresInvestigacion, async ({ request }) => {
-      await demorar();
-      const parametros = new URL(request.url).searchParams;
-      const tipo = parametros.get('tipo') ?? 'todos';
-      const modelo = parametros.get('modelo');
-      const items = erroresDemo.items.filter(
-        (item) =>
-          (tipo === 'todos' || item.tipo === tipo) && (!modelo || item.modelo.id === modelo),
-      );
-      return HttpResponse.json({
-        total: items.length,
-        falsos_positivos: items.filter((item) => item.tipo === 'falso_positivo').length,
-        falsos_negativos: items.filter((item) => item.tipo === 'falso_negativo').length,
-        items,
-      });
-    }),
+    ...crearHandlersErrores(
+      { errores: API.erroresInvestigacion, agregados: API.agregadosErrores },
+      demorar,
+    ),
     http.get(API.resultados, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;
@@ -510,7 +466,6 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
     ...crearHandlersCorreo(escenario, demorar, (detalle) => respuestaError(escenario, detalle)),
   ];
 }
-
 export function crearHandlers(escenario: EscenarioApi = 'ok') {
   const demorar = async () => {
     if (escenario === 'cargando') await delay('infinite');

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { obtenerPaciente, type CasoResumen, type PacienteDetalle } from '../../api/pacientes';
 
 export interface InferenciaPaciente {
@@ -17,7 +18,9 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
   const [paciente, setPaciente] = useState<PacienteDetalle | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [casoId, setCasoId] = useState('');
+  const [parametros, setParametros] = useSearchParams();
+  const casoUrl = parametros.get('caso');
+  const [casoId, setCasoId] = useState(casoUrl ?? '');
   const solicitud = useRef(0);
 
   const cargar = useCallback(async () => {
@@ -40,11 +43,11 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
         return;
       }
       setPaciente(resultado.data);
-      setCasoId((actualCaso) =>
-        resultado.data.casos.some((caso) => caso.id === actualCaso)
-          ? actualCaso
-          : (resultado.data.casos[resultado.data.casos.length - 1]?.id ?? ''),
-      );
+      setCasoId((actualCaso) => {
+        if (resultado.data.casos.some((caso) => caso.id === actualCaso)) return actualCaso;
+        if (casoUrl && resultado.data.casos.some((caso) => caso.id === casoUrl)) return casoUrl;
+        return resultado.data.casos[resultado.data.casos.length - 1]?.id ?? '';
+      });
     } catch {
       if (actual !== solicitud.current) return;
       setPaciente(null);
@@ -53,7 +56,7 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
     } finally {
       if (actual === solicitud.current) setCargando(false);
     }
-  }, [pacienteId]);
+  }, [pacienteId, casoUrl]);
 
   useEffect(() => {
     void cargar();
@@ -68,7 +71,15 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
 
   const casos = paciente?.casos ?? [];
   const casoSeleccionado = casos.find((caso) => caso.id === casoId) ?? null;
-  const cambiarCaso = useCallback((id: string) => setCasoId(id), []);
+  const cambiarCaso = useCallback(
+    (id: string) => {
+      setCasoId(id);
+      const siguientes = new URLSearchParams(parametros);
+      siguientes.set('caso', id);
+      setParametros(siguientes, { replace: true });
+    },
+    [parametros, setParametros],
+  );
 
   return {
     paciente,

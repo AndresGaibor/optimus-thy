@@ -13,7 +13,10 @@ interface ResultadoInferenciaProps {
   onRefrescarImagenes?: (() => Promise<void>) | undefined;
 }
 
-/** Resultado clínico completo: recursos, inspector por nódulo y conclusión médica. */
+/**
+ * Resultado clínico completo: hallazgos a la izquierda; inspector por nódulo y
+ * conclusión médica a la derecha, sin obligar a desplazarse bajo la imagen.
+ */
 export function ResultadoInferencia({
   inferencia,
   casoId,
@@ -37,7 +40,8 @@ export function ResultadoInferencia({
     <div className="flex flex-col gap-4">
       {imagen ? (
         <p className="text-small text-muted-foreground">
-          Ecografía · {imagen.formato.toUpperCase()}
+          Ecografía · {imagen.formato.toUpperCase()} · {inferencia.modelo.nombre}{' '}
+          {inferencia.modelo.version}
         </p>
       ) : null}
       <div className="resultado-revision">
@@ -46,18 +50,23 @@ export function ResultadoInferencia({
             inferencia={inferencia}
             imagen={imagen}
             nodulo={nodulo}
+            nodulos={inferencia.nodulos}
+            indiceSeleccionado={indice}
+            onSeleccionarIndice={setIndice}
             onRefrescar={onRefrescar}
             onRefrescarImagenes={onRefrescarImagenes}
           />
         </div>
-        <ResultadoNodulo
-          inferencia={inferencia}
-          nodulo={nodulo}
-          indiceSeleccionado={indice}
-          onSeleccionarIndice={setIndice}
-        />
+        <div className="resultado-col-der">
+          <ResultadoNodulo
+            inferencia={inferencia}
+            nodulo={nodulo}
+            indiceSeleccionado={indice}
+            onSeleccionarIndice={setIndice}
+          />
+          <ResultadoConclusion inferencia={inferencia} casoId={casoId} onRegistrada={onRefrescar} />
+        </div>
       </div>
-      <ResultadoConclusion inferencia={inferencia} casoId={casoId} />
     </div>
   );
 }

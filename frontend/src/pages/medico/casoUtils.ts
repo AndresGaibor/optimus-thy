@@ -1,4 +1,5 @@
 import type { Consentimiento } from '../../api/consentimientos';
+import type { Inferencia } from '../../api/resultados';
 
 export const ERROR_CASO = 'No se pudo cargar el caso. Inténtalo de nuevo.';
 export const ERROR_IMAGENES = 'No se pudieron cargar las ecografías.';
@@ -45,4 +46,12 @@ export type CasoTab = (typeof CASO_TABS)[number]['value'];
 /** Valores de pestaña aceptados; cualquier otro vuelve a Ecografías. */
 export function normalizarTab(valor: string | null): CasoTab {
   return CASO_TABS.some((tab) => tab.value === valor) ? (valor as CasoTab) : 'ecografias';
+}
+
+/** Orden determinista: la inferencia más reciente primero, con id como desempate. */
+export function ordenarInferencias(datos: Inferencia[]): Inferencia[] {
+  return [...datos].sort((a, b) => {
+    const fecha = Date.parse(b.creado_en) - Date.parse(a.creado_en);
+    return Number.isNaN(fecha) || fecha === 0 ? a.id.localeCompare(b.id) : fecha;
+  });
 }

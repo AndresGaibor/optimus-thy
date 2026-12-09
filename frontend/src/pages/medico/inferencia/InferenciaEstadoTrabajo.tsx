@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Clock3, LoaderCircle } from 'lucide-react';
 import { Button } from '../../../design-system';
@@ -11,7 +10,7 @@ const ESTADOS: Record<
 > = {
   pendiente: { titulo: 'En cola', clase: 'text-muted-foreground', icono: Clock3 },
   en_proceso: { titulo: 'Analizando ecografía', clase: 'text-primary', icono: LoaderCircle },
-  completado: { titulo: 'Inferencia completada', clase: 'text-success', icono: CheckCircle2 },
+  completado: { titulo: 'Análisis completado', clase: 'text-success', icono: CheckCircle2 },
   error: { titulo: 'No se pudo completar el análisis', clase: 'text-danger', icono: AlertTriangle },
   sin_confirmar: {
     titulo: 'No se pudo confirmar el estado del trabajo',
@@ -30,32 +29,13 @@ interface InferenciaEstadoTrabajoProps {
   onReintentarConsulta: () => void;
 }
 
-/** Segundos transcurridos desde que se montó, para que quien espera vea que el trabajo sigue. */
-function useSegundosTranscurridos(activo: boolean): number {
-  const [inicio] = useState(() => Date.now());
-  const [segundos, setSegundos] = useState(0);
-  useEffect(() => {
-    if (!activo) return undefined;
-    const id = window.setInterval(
-      () => setSegundos(Math.floor((Date.now() - inicio) / 1000)),
-      1000,
-    );
-    return () => window.clearInterval(id);
-  }, [activo, inicio]);
-  return segundos;
-}
-
 /** Estado real del trabajo de inferencia; nunca inventa etapas ni porcentajes. */
 export function InferenciaEstadoTrabajo({
   estado,
-  casoCodigo,
-  imagen,
   detalle,
   enlaceResultados,
   onReintentarConsulta,
 }: InferenciaEstadoTrabajoProps) {
-  const esperando = estado === 'pendiente' || estado === 'en_proceso';
-  const segundos = useSegundosTranscurridos(esperando);
   if (estado === null) return null;
   const config = ESTADOS[estado];
   const Icono = config.icono;
@@ -66,35 +46,14 @@ export function InferenciaEstadoTrabajo({
       <div className={`flex items-center gap-2 text-sm font-medium ${config.clase}`}>
         <Icono
           aria-hidden="true"
-          className={esperando ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4'}
+          className={
+            estado === 'en_proceso' ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4'
+          }
         />
         <span>{config.titulo}</span>
-        {esperando ? (
-          <span className="ml-auto font-normal tabular-nums text-muted-foreground">
-            {Math.floor(segundos / 60)}:{String(segundos % 60).padStart(2, '0')}
-          </span>
-        ) : null}
       </div>
-      <dl className="flex flex-col gap-2 text-small">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Caso</dt>
-          <dd className="font-medium text-foreground">{casoCodigo}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Ecografía</dt>
-          <dd className="font-medium text-foreground">
-            {imagen ? imagen.formato.toUpperCase() : 'Ecografía asociada'}
-          </dd>
-        </div>
-      </dl>
-      {esperando ? (
-        <p className="text-small text-muted-foreground">
-          {estado === 'pendiente'
-            ? 'Tu solicitud está en cola; empezará en cuanto el servicio de IA esté libre. '
-            : 'El servicio de IA está analizando la ecografía. '}
-          Suele tardar menos de un minuto. No hace falta pulsar de nuevo: el resultado aparecerá en
-          Resultados del caso.
-        </p>
+      {estado === 'pendiente' || estado === 'en_proceso' ? (
+        <p className="text-small text-muted-foreground">No es necesario enviar otra solicitud.</p>
       ) : null}
       {detalle ? <p className="text-small text-muted-foreground">{detalle}</p> : null}
       {estado === 'completado' && enlaceResultados ? (

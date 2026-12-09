@@ -145,7 +145,7 @@ describe('espacio de trabajo del caso', () => {
     montar('/casos/caso-demo?tab=resultados');
 
     expect(await screen.findByText('Resultados del caso')).toBeInTheDocument();
-    expect(await screen.findByText('Benigno')).toBeInTheDocument();
+    expect(await screen.findByText('Predicción: benigno')).toBeInTheDocument();
     const antes = peticiones.filter(
       (peticion) => peticion === 'GET /casos/caso-demo/imagenes',
     ).length;
@@ -164,7 +164,7 @@ describe('espacio de trabajo del caso', () => {
     expect(await screen.findByText('No se pudieron cargar las ecografías.')).toBeInTheDocument();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole('tab', { name: 'Resultados' }));
-    expect(await screen.findByText('Benigno')).toBeInTheDocument();
+    expect(await screen.findByText('Predicción: benigno')).toBeInTheDocument();
   });
 
   it('no condiciona el análisis a un consentimiento de atención', async () => {

@@ -4,7 +4,7 @@ import type { Inferencia } from '../../api/resultados';
 import { Callout } from '../../design-system';
 import type { EstadoSeguimiento } from './seguimientoTipos';
 import { TarjetaEcografia } from './TarjetaEcografia';
-import type { EstadoRevision } from './useRevisionResultados';
+import type { EstadoRevision } from './revision';
 import { DialogoVisor } from './visor/DialogoVisor';
 
 interface GaleriaImagenesProps {

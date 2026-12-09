@@ -27,14 +27,27 @@ import { homePathFor, ROLES, type Role } from '../session/roles';
 
 const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
   medico: [
-    { to: '/medico/pacientes', label: 'Pacientes', icon: Users, group: 'Gestión clínica' },
+    {
+      to: '/medico/pacientes',
+      label: 'Pacientes',
+      icon: Users,
+      group: 'Gestión clínica',
+      end: true,
+      activeWhen: (ruta) => ruta.startsWith('/medico/casos/'),
+    },
     {
       to: '/medico/resultados',
       label: 'Resultados',
       icon: FileText,
       group: 'Gestión clínica',
     },
-    { to: '/medico/inferencia', label: 'Inferencia', icon: Activity, group: 'Apoyo de IA' },
+    {
+      to: '/medico/inferencia',
+      label: 'Análisis de IA',
+      icon: Activity,
+      group: 'Apoyo de IA',
+      activeWhen: (ruta) => /^\/medico\/pacientes\/[^/]+\/inferencia(?:\/|$)/.test(ruta),
+    },
   ],
   investigador: [
     {

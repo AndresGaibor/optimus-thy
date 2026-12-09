@@ -1,16 +1,13 @@
 import type { Inferencia, NoduloInferencia } from '../../api/resultados';
 import { Badge, Callout, Label, Select } from '../../design-system';
 import { DetalleTecnico } from './resultados/DetalleTecnico';
-import {
-  clasificarResultado,
-  esProbabilidadValida,
-  formatearProbabilidad,
-  partesFechaHora,
-} from './resultadosFormato';
+import { clasificarResultado, etiquetaPrediccion, partesFechaHora } from './resultadosFormato';
 import { ResultadoProbabilidades } from './resultados/ResultadoProbabilidades';
 
 interface ResultadoNoduloProps {
   inferencia: Inferencia;
+  titulo?: string | undefined;
+  contexto?: string | undefined;
   nodulo: NoduloInferencia | null;
   indiceSeleccionado: number | null;
   onSeleccionarIndice: (indice: number) => void;
@@ -25,6 +22,8 @@ interface ResultadoNoduloProps {
  */
 export function ResultadoNodulo({
   inferencia,
+  titulo = 'Resultado de IA',
+  contexto,
   nodulo,
   indiceSeleccionado,
   onSeleccionarIndice,
@@ -38,18 +37,17 @@ export function ResultadoNodulo({
     <aside className="resultado-inspector" aria-labelledby="resultado-clinico">
       <div className="flex flex-col gap-2">
         <h3 id="resultado-clinico" className="text-lg font-semibold text-foreground">
-          Resultado
+          {titulo}
         </h3>
+        {contexto ? <p className="text-small text-muted-foreground">{contexto}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={resultadoGlobal.tono}>{resultadoGlobal.texto}</Badge>
+          <Badge tone={resultadoGlobal.tono}>{etiquetaPrediccion(inferencia.resultado)}</Badge>
           <span className="text-sm text-muted-foreground">
-            Confianza del detector: {formatearProbabilidad(inferencia.confianza)}
+            {nodulos.length === 0
+              ? 'Ningún nódulo detectado'
+              : `${nodulos.length} ${nodulos.length === 1 ? 'nódulo detectado' : 'nódulos detectados'}`}
           </span>
         </div>
-        <p className="text-caption text-muted-foreground">
-          La confianza del detector no es una probabilidad de malignidad; las probabilidades por
-          nódulo se muestran por separado.
-        </p>
         <p className="text-small text-muted-foreground">{fecha}</p>
       </div>
 
@@ -58,12 +56,12 @@ export function ResultadoNodulo({
           tone="info"
           title={
             inferencia.resultado === 'sin_nodulo'
-              ? 'Normal: sin nódulo detectado'
+              ? 'Sin nódulos detectados'
               : 'Sin detalles por nódulo'
           }
         >
           {inferencia.resultado === 'sin_nodulo'
-            ? 'El modelo no detectó nódulos en esta imagen. No hay clasificación por nódulo.'
+            ? 'El modelo no detectó nódulos en esta imagen; no hay clasificación por nódulo. Esto no confirma ausencia de enfermedad.'
             : 'El modelo no informó detalles por nódulo para esta inferencia.'}
         </Callout>
       ) : (
@@ -93,11 +91,6 @@ export function ResultadoNodulo({
                   {clasificacionNodulo?.texto}
                 </Badge>
               </div>
-              {esProbabilidadValida(nodulo.confianza) ? (
-                <p className="text-small text-muted-foreground">
-                  Confianza del detector en este nódulo: {formatearProbabilidad(nodulo.confianza)}
-                </p>
-              ) : null}
               <ResultadoProbabilidades
                 benigno={nodulo.probabilidad_benigno}
                 maligno={nodulo.probabilidad_maligno}
@@ -108,7 +101,10 @@ export function ResultadoNodulo({
       )}
 
       <p className="text-caption text-muted-foreground">
-        Apoyo a la revisión profesional; no constituye un diagnóstico.
+        Puntuaciones del modelo, no riesgo clínico.
+        <span className="block">
+          Apoyo a la revisión profesional; no constituye un diagnóstico.
+        </span>
       </p>
       <DetalleTecnico inferencia={inferencia} nodulo={nodulo} />
     </aside>

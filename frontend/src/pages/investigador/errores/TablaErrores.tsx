@@ -30,13 +30,13 @@ export function TablaErrores({ items }: TablaErroresProps) {
       <Table caption="Predicciones corregidas por el médico">
         <TableHeader>
           <TableRow>
-            <TableHead>Tipo</TableHead>
+            <TableHead>Discrepancia</TableHead>
             <TableHead>Caso</TableHead>
             <TableHead>Paciente</TableHead>
             <TableHead>Modelo</TableHead>
-            <TableHead>Predicción</TableHead>
-            <TableHead>Corrección</TableHead>
-            <TableHead>Confianza</TableHead>
+            <TableHead>Predicción de la IA</TableHead>
+            <TableHead>Referencia médica</TableHead>
+            <TableHead>Puntuación</TableHead>
             <TableHead>Fecha</TableHead>
           </TableRow>
         </TableHeader>
@@ -56,7 +56,7 @@ export function TablaErrores({ items }: TablaErroresProps) {
               <TableCell>{etiquetaResultado(item.resultado).texto}</TableCell>
               <TableCell>{etiquetaResultado(item.resultado_corregido).texto}</TableCell>
               <TableCell className="tabular-nums">
-                {item.confianza === null ? SIN_DATO : item.confianza.toFixed(2)}
+                {item.confianza == null ? SIN_DATO : item.confianza.toFixed(2)}
               </TableCell>
               <TableCell className="tabular-nums">
                 {fechaHora(item.creado_en) ?? SIN_DATO}

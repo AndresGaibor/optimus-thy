@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Button, Callout, Spinner, Tabs, TabsContent } from '../../design-system';
 import { CasoAvisos } from './CasoAvisos';
@@ -13,7 +13,7 @@ import { FichaCasoPanel } from './FichaCasoPanel';
 import { ResultadosDelCaso } from './ResultadosDelCaso';
 import { DialogoSubida } from './inferencia/DialogoSubida';
 import { useCasoClinico } from './useCasoClinico';
-import { useRevisionResultados } from './useRevisionResultados';
+import { estadoRevision } from './revision';
 
 /** Ruta del caso; el espacio se remonta al cambiar de identificador. */
 export function CasoPage() {
@@ -27,7 +27,10 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
   const [errorExportacion, setErrorExportacion] = useState<string | null>(null);
   const tab = normalizarTab(parametros.get('tab'));
   const inferenciaId = parametros.get('inferencia') ?? '';
-  const revision = useRevisionResultados(casoId, caso.resultados, tab);
+  const revision = useMemo(
+    () => Object.fromEntries(caso.resultados.map((fila) => [fila.id, estadoRevision(fila)])),
+    [caso.resultados],
+  );
 
   useEffect(() => {
     const activo = document.querySelector<HTMLElement>('[role="tab"][data-state="active"]');

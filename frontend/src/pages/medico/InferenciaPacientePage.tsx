@@ -1,5 +1,5 @@
-import { Link, useParams } from 'react-router-dom';
-import { Button, PageHeader } from '../../design-system';
+import { useParams } from 'react-router-dom';
+import { PageHeader } from '../../design-system';
 import {
   CargandoPaciente,
   PacienteNoDisponible,
@@ -20,16 +20,8 @@ function InferenciaDePaciente({ pacienteId }: { pacienteId: string }) {
   if (casoSeleccionado === null) return <SeleccionandoCaso />;
 
   return (
-    <section className="space-y-6">
-      <PageHeader
-        title="Inferencia de IA"
-        description="Elige una ecografía del caso y pulsa Iniciar análisis."
-        actions={
-          <Button asChild variant="outline">
-            <Link to={`/medico/casos/${casoSeleccionado.id}`}>Abrir caso clínico</Link>
-          </Button>
-        }
-      />
+    <section className="space-y-4">
+      <PageHeader title="Análisis de IA" />
       <VistaDelCaso
         key={casoSeleccionado.id}
         paciente={paciente}

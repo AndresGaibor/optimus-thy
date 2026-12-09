@@ -408,3 +408,60 @@ def test_errores_acota_por_fecha(client, mundo, db_session) -> None:
 
     assert respuesta.status_code == 200, respuesta.text
     assert respuesta.json()["total"] == 1
+
+
+def test_agregados_cubren_mas_de_cien_errores(client, mundo, db_session) -> None:
+    """Las distribuciones no se truncan al tope de 100 de la lista paginada."""
+    caso_id = _caso(client, mundo["medico"].email)
+    modelo = ModeloIA(nombre="Swin", version="1.2.0", hash_pesos=HUELLA_MODELO, activo=False)
+    db_session.add(modelo)
+    db_session.flush()
+    for indice in range(105):
+        imagen = Imagen(
+            caso_id=uuid.UUID(caso_id),
+            ruta_s3=f"casos/x/imagenes/eco-{indice}.png",
+            hash_sha256=f"{indice:064x}",
+        )
+        db_session.add(imagen)
+        db_session.flush()
+        maligno = indice % 2 == 0
+        inferencia = Inferencia(
+            imagen_id=imagen.id,
+            modelo_ia_id=modelo.id,
+            resultado="maligno" if maligno else "benigno",
+            confianza=0.8,
+            creado_en=datetime(2025, 1 + indice % 12, 5, 12, 0, tzinfo=UTC),
+        )
+        db_session.add(inferencia)
+        db_session.flush()
+        db_session.add(
+            DecisionMedica(
+                inferencia_id=inferencia.id,
+                usuario_id=mundo["medico"].id,
+                decision="corrige",
+                resultado_corregido="benigno" if maligno else "maligno",
+            )
+        )
+    db_session.commit()
+    _entrar(client, mundo["investigador"].email)
+
+    respuesta = client.get("/investigacion/errores/agregados")
+
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["total"] == 105
+    assert cuerpo["falsos_positivos"] == 53
+    assert cuerpo["falsos_negativos"] == 52
+    assert sum(grupo["total"] for grupo in cuerpo["por_modelo"]) == 105
+    assert len(cuerpo["por_modelo"]) == 1
+    assert sum(punto["total"] for punto in cuerpo["por_periodo"]) == 105
+    assert [punto["periodo"] for punto in cuerpo["por_periodo"]] == sorted(
+        punto["periodo"] for punto in cuerpo["por_periodo"]
+    )
+
+    solo_positivos = client.get(
+        "/investigacion/errores/agregados", params={"tipo": "falso_positivo"}
+    )
+    assert solo_positivos.status_code == 200, solo_positivos.text
+    assert solo_positivos.json()["total"] == 53
+    assert solo_positivos.json()["falsos_negativos"] == 0

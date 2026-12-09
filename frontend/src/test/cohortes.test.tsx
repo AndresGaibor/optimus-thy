@@ -34,6 +34,10 @@ describe('cohortes de investigación', () => {
     );
 
     expect(await screen.findByText('TIRADS 4')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver métricas de TIRADS 4' })).toHaveAttribute(
+      'href',
+      '/investigador/metricas?cohorte_id=cohorte-1&cohorte_nombre=TIRADS%204#resumen',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Nueva cohorte' }));
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Mi cohorte' } });
     fireEvent.change(screen.getByLabelText('TI-RADS'), { target: { value: '4' } });
@@ -41,6 +45,26 @@ describe('cohortes de investigación', () => {
 
     expect(await screen.findByText('Mi cohorte')).toBeInTheDocument();
     expect(crear).toHaveBeenCalledWith('Mi cohorte', { tirads: '4' });
+  });
+
+  it('exige al menos un criterio clínico antes de guardar', async () => {
+    listar.mockResolvedValue({ ok: true, data: { total: 1, items: [cohorte] } });
+
+    render(
+      <MemoryRouter>
+        <CohortesPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('TIRADS 4');
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva cohorte' }));
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Sin criterios' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cohorte' }));
+
+    expect(
+      await screen.findByText('Define al menos un criterio clínico para la cohorte.'),
+    ).toBeInTheDocument();
+    expect(crear).not.toHaveBeenCalled();
   });
 
   it('permite reintentar tras un error de listado', async () => {

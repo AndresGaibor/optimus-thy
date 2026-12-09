@@ -8,7 +8,7 @@ interface EstadoDetalle {
   recargar: () => void;
 }
 
-/** Carga las filas anonimizadas del dataset elegido y descarta respuestas viejas. */
+/** Carga las filas seudonimizadas del dataset elegido y descarta respuestas viejas. */
 export function useDetalleDataset(id: string | null): EstadoDetalle {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -19,14 +19,13 @@ export function useDetalleDataset(id: string | null): EstadoDetalle {
   const recargar = useCallback(() => setIntento((valor) => valor + 1), []);
 
   useEffect(() => {
+    const peticion = ++ultimaPeticion.current;
     if (!id) {
       setDataset(null);
       setCargando(false);
       setError(null);
       return;
     }
-    const peticion = ultimaPeticion.current + 1;
-    ultimaPeticion.current = peticion;
     setDataset(null);
     setCargando(true);
     setError(null);
@@ -42,6 +41,9 @@ export function useDetalleDataset(id: string | null): EstadoDetalle {
       .finally(() => {
         if (ultimaPeticion.current === peticion) setCargando(false);
       });
+    return () => {
+      ultimaPeticion.current += 1;
+    };
   }, [id, intento]);
 
   return { dataset, cargando, error, recargar };

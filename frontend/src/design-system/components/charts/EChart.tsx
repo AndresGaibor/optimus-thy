@@ -3,6 +3,7 @@ import * as echarts from 'echarts/core';
 import { BarChart, LineChart, PieChart } from 'echarts/charts';
 import {
   GridComponent,
+  GraphicComponent,
   LegendComponent,
   TooltipComponent,
   type GridComponentOption,
@@ -18,6 +19,7 @@ echarts.use([
   BarChart,
   PieChart,
   GridComponent,
+  GraphicComponent,
   TooltipComponent,
   LegendComponent,
   CanvasRenderer,
@@ -188,7 +190,7 @@ export function ChartSurface({
         className,
       )}
     >
-      <header className="flex flex-col gap-3 border-b border-border-subtle px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-3 border-b border-border-subtle px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-title text-foreground">{title}</h2>
           {description ? (
@@ -197,7 +199,7 @@ export function ChartSurface({
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </header>
-      <div className="min-w-0 flex-1 px-3 py-4 sm:px-4">{children}</div>
+      <div className="min-w-0 flex-1 px-3 py-3 sm:px-4">{children}</div>
       {table ? (
         <details className="group border-t border-border-subtle px-4 py-2.5">
           <summary className="cursor-pointer select-none text-caption font-medium text-muted-foreground hover:text-foreground">

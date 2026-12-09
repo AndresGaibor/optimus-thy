@@ -46,7 +46,8 @@ export const prediccionesDemo: PrediccionAuditada[] = Array.from({ length: 36 },
     },
     modelo,
     resultado,
-    confianza: Number((0.58 + ((indice * 7) % 35) / 100).toFixed(2)),
+    confianza:
+      resultado === 'sin_nodulo' ? null : Number((0.58 + ((indice * 7) % 35) / 100).toFixed(2)),
     lanzado_por: { id: `usr-demo-${indice % 3}`, rol: ROLES[indice % ROLES.length]! },
     referencia_clinica:
       decision === 'pendiente'

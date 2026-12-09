@@ -74,20 +74,16 @@ export function ResultadosPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Resultados"
-        description="Consulta las inferencias registradas y accede a sus resultados y conclusiones médicas."
-      />
+      <PageHeader title="Resultados" />
       <h2 className="sr-only">Listado de resultados</h2>
       <p className="text-small text-muted-foreground">
-        La confianza del detector indica la certeza del modelo sobre su clase; no es una
-        probabilidad de malignidad. Las probabilidades por nódulo y el estado de revisión aparecen
-        en el detalle de cada resultado.
+        La puntuación de clasificación no equivale a riesgo clínico ni a confianza del detector. Los
+        resultados de IA requieren valoración médica.
       </p>
 
       {avisoConclusion ? (
-        <Callout tone="success" title="Conclusión registrada" role="status">
-          La predicción del modelo no cambió y la conclusión quedó guardada.
+        <Callout tone="success" title="Conclusión disponible" role="status">
+          El servidor confirmó la conclusión médica. La predicción original se conserva.
         </Callout>
       ) : null}
       {errorDescarga ? (
@@ -178,7 +174,12 @@ export function ResultadosPage() {
             if (!abierta) setConclusionDe(null);
           }}
           inferencia={conclusionDe}
-          onRegistrada={() => setAvisoConclusion(true)}
+          onRegistrada={() => {
+            if (conclusionDe.revisada !== true) {
+              setAvisoConclusion(true);
+              recargar();
+            }
+          }}
         />
       ) : null}
     </div>

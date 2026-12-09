@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { type FiltrosErrores as Filtros } from '../../api/errores';
 import { Button } from '../../design-system/components/atoms/Button';
 import { Spinner } from '../../design-system/components/atoms/Spinner';
@@ -16,7 +16,6 @@ import { Pagination } from '../../design-system/components/molecules/Pagination'
 import { FiltrosErrores } from './ErroresFiltros';
 import { PanelAnalitico } from './errores/PanelAnalitico';
 import { TablaErrores } from './errores/TablaErrores';
-import { calcularAgregados } from './errores/agregados';
 import { useAgregadosErrores } from './errores/useAgregadosErrores';
 import { useErrores } from './errores/useErrores';
 import { useModelosInvestigacion } from './modelos/useModelosInvestigacion';
@@ -53,10 +52,7 @@ export function ErroresPage() {
     desplazamiento,
     rangoInvalido,
   );
-  const itemsCompletos =
-    datos && datos.total > 0 && datos.total <= datos.items.length ? datos.items : null;
-  const agregados = useAgregadosErrores(filtros, total, itemsCompletos, rangoInvalido);
-  const resumen = useMemo(() => calcularAgregados(agregados.items), [agregados.items]);
+  const agregados = useAgregadosErrores(filtros, (datos?.total ?? 0) > 0, rangoInvalido);
 
   const cambiarFiltros = useCallback((siguientes: Filtros) => {
     setFiltros(siguientes);
@@ -67,8 +63,14 @@ export function ErroresPage() {
     <section className="space-y-6">
       <PageHeader
         title="Análisis de errores"
-        description="Falsos positivos y negativos del período, con su distribución y evolución."
+        description="Discrepancias entre la predicción de la IA y la referencia médica registrada, con su distribución y evolución."
       />
+
+      <Callout tone="info" title="Qué compara esta pantalla">
+        Un falso positivo es una predicción de malignidad que la referencia médica corrigió; un
+        falso negativo es una predicción sin malignidad que la referencia corrigió. Son
+        discrepancias de comparación, no diagnósticos validados.
+      </Callout>
 
       <FiltrosErrores
         filtros={filtros}
@@ -105,7 +107,7 @@ export function ErroresPage() {
           {datos.total > 0 ? (
             <PanelAnalitico
               datos={datos}
-              agregados={resumen}
+              agregados={agregados.agregados}
               cargando={agregados.cargando}
               error={agregados.error}
               onReintentar={agregados.recargar}
@@ -147,8 +149,9 @@ export function ErroresPage() {
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Los conteos y distribuciones usan todos los casos que cumplen los filtros, no solo la página
-        visible. Cada consulta queda registrada en la bitácora.
+        Los conteos y distribuciones comparan la predicción con la referencia médica registrada y
+        usan todos los casos que cumplen los filtros, no solo la página visible. La referencia no es
+        un estándar diagnóstico independiente. Cada consulta queda registrada en la bitácora.
       </p>
     </section>
   );

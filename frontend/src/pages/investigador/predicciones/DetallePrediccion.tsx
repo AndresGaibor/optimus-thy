@@ -9,7 +9,6 @@ import {
   descripcionDiferencia,
   etiquetaDiferencia,
   etiquetaResultado,
-  huellaCorta,
   lanzadorDe,
   referenciaDe,
   SIN_DATO,
@@ -23,7 +22,9 @@ export interface DetallePrediccionProps {
 /** Drawer con la predicción, la referencia registrada y su diferencia. */
 export function DetallePrediccion({ prediccion, onCerrar }: DetallePrediccionProps) {
   const resultado = prediccion ? etiquetaResultado(prediccion.resultado) : null;
-  const diferencia = prediccion ? etiquetaDiferencia(prediccion.diferencia) : null;
+  const diferencia = prediccion
+    ? etiquetaDiferencia(prediccion.diferencia, prediccion.referencia_clinica?.decision)
+    : null;
   const referencia = prediccion?.referencia_clinica ?? null;
 
   return (
@@ -48,7 +49,7 @@ export function DetallePrediccion({ prediccion, onCerrar }: DetallePrediccionPro
             <Badge tone={diferencia.tono}>{diferencia.texto}</Badge>
             {prediccion.confianza === null ? null : (
               <span className="text-sm text-muted-foreground tabular-nums">
-                {Math.round(prediccion.confianza * 100)} % de confianza
+                Puntuación {Math.round(prediccion.confianza * 100)} %
               </span>
             )}
           </div>
@@ -101,12 +102,12 @@ export function DetallePrediccion({ prediccion, onCerrar }: DetallePrediccionPro
 
           <section aria-labelledby="detalle-diferencia">
             <h3 id="detalle-diferencia" className="text-sm font-semibold text-foreground">
-              Diferencia
+              Comparación con la decisión médica
             </h3>
             <div className="mt-2 flex flex-col gap-2">
               <Badge tone={diferencia.tono}>{diferencia.texto}</Badge>
               <p className="text-sm text-muted-foreground">
-                {descripcionDiferencia(prediccion.diferencia)}
+                {descripcionDiferencia(prediccion.diferencia, referencia?.decision)}
               </p>
             </div>
           </section>
@@ -124,9 +125,17 @@ export function DetallePrediccion({ prediccion, onCerrar }: DetallePrediccionPro
                 <dt className="text-xs text-muted-foreground">Caso</dt>
                 <dd className="font-mono text-xs">{prediccion.caso_codigo}</dd>
               </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Huella de la imagen (SHA-256)</dt>
+                <dd className="break-all font-mono text-xs">{prediccion.imagen.hash_sha256}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Huella de pesos (SHA-256)</dt>
+                <dd className="break-all font-mono text-xs">{prediccion.modelo.hash_pesos}</dd>
+              </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Imagen (huella abreviada)</dt>
-                <dd className="font-mono text-xs">{huellaCorta(prediccion.imagen.hash_sha256)}</dd>
+                <dt className="text-xs text-muted-foreground">Versión del modelo</dt>
+                <dd className="font-mono text-xs">{prediccion.modelo.version}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Inferencia</dt>

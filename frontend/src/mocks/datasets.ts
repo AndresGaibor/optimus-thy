@@ -8,7 +8,7 @@ const LISTA = /(\/api)?\/investigacion\/datasets(?:\?.*)?$/;
 const DETALLE = /(\/api)?\/investigacion\/datasets\/([^/?]+)$/;
 const EXPORTAR = /(\/api)?\/investigacion\/datasets\/([^/?]+)\/exportar(?:\?.*)?$/;
 
-const FILAS: CasoAnonimizado[] = [
+const FILAS_BASE: CasoAnonimizado[] = [
   {
     sujeto: 'S-001',
     edad_rango: '45-54',
@@ -74,6 +74,15 @@ const FILAS: CasoAnonimizado[] = [
   },
 ];
 
+const FILAS: CasoAnonimizado[] = [
+  ...FILAS_BASE,
+  ...Array.from({ length: 9 }, (_, indice) => ({
+    ...FILAS_BASE[indice % FILAS_BASE.length]!,
+    sujeto: `S-${String(indice + 4).padStart(3, '0')}`,
+    mes_caso: `2026-${String((indice % 12) + 1).padStart(2, '0')}`,
+  })),
+];
+
 const DETALLE_DEMO: Dataset = { ...RESUMEN, items: FILAS };
 
 function errorDe(escenario: EscenarioApi): Response | null {
@@ -100,9 +109,22 @@ export function crearHandlersDatasets(escenario: EscenarioApi, demorar: () => Pr
         return HttpResponse.json({ error: 'No encontrado' }, { status: 404 });
       }
       const formato = new URL(request.url).searchParams.get('formato') === 'json' ? 'json' : 'csv';
+      const columnas = Object.keys(FILAS[0] ?? {});
+      const escapar = (valor: unknown): string => {
+        if (valor === null || valor === undefined) return '';
+        const texto = String(valor);
+        return /[",\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
+      };
       const contenido =
         formato === 'csv'
-          ? 'sujeto,edad_rango,mes_caso,tirads,bethesda\nS-001,45-54,2026-05,TR4,V\n'
+          ? [
+              columnas.join(','),
+              ...FILAS.map((fila) =>
+                columnas
+                  .map((columna) => escapar((fila as Record<string, unknown>)[columna]))
+                  .join(','),
+              ),
+            ].join('\n') + '\n'
           : JSON.stringify({ ...RESUMEN, items: FILAS });
       return new HttpResponse(contenido, {
         headers: {

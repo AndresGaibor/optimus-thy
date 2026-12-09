@@ -51,7 +51,7 @@ export function TablaHistorial({ filas, modo }: TablaHistorialProps) {
           {institucional ? <TableHead>Paciente y caso</TableHead> : null}
           <TableHead>Ecografía</TableHead>
           <TableHead>Resultado</TableHead>
-          <TableHead>Confianza</TableHead>
+          <TableHead>Puntuación</TableHead>
           <TableHead>Modelo y versión</TableHead>
           <TableHead>Acciones</TableHead>
         </TableRow>

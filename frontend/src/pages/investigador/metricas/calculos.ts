@@ -1,5 +1,4 @@
 import type { MetricasModelo } from '../../../api/metricas';
-import type { BadgeTone } from '../../../design-system/tones';
 import { formatearNumero, formatearPorcentaje, proporcion } from '../formato';
 
 export interface ResumenMetricas {
@@ -45,35 +44,6 @@ export function resumenDe(items: MetricasModelo[]): ResumenMetricas {
     cobertura: proporcion(suma.revisadas, suma.total),
     aceptacion: proporcion(suma.acepta, suma.revisadas),
     acuerdo: proporcion(suma.acepta, suma.total),
-  };
-}
-
-export interface EstadoRoc {
-  texto: string;
-  tono: BadgeTone;
-  detalle: string;
-}
-
-/** Estado de la curva a partir de los puntos y del motivo de omisión que envía la API. */
-export function estadoRoc(metricas: MetricasModelo): EstadoRoc {
-  if (metricas.roc_motivo) {
-    return {
-      texto: 'Oculta',
-      tono: 'warning',
-      detalle: metricas.roc_motivo,
-    };
-  }
-  if (metricas.roc.auc === null || metricas.roc.puntos.length === 0) {
-    return {
-      texto: 'Sin datos',
-      tono: 'neutral',
-      detalle: 'No hay puntos suficientes para calcular una curva ROC.',
-    };
-  }
-  return {
-    texto: 'Disponible',
-    tono: 'success',
-    detalle: 'La curva usa inferencias benignas y malignas con referencia concluyente.',
   };
 }
 

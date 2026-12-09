@@ -7,8 +7,7 @@ import { SessionProvider } from './session/SessionContext';
 import './styles/tokens.css';
 
 const temaGuardado = window.localStorage.getItem('optimus-tema');
-const prefiereOscuro = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-if (temaGuardado === 'oscuro' || (temaGuardado === null && prefiereOscuro)) {
+if (temaGuardado === 'oscuro') {
   document.documentElement.classList.add('dark');
 }
 
