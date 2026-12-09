@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '../../design-system';
+import { useSearchParams } from 'react-router-dom';
+import { Button, DataPanel } from '../../design-system';
 import { Spinner } from '../../design-system/components/atoms/Spinner';
 import { Callout } from '../../design-system/components/molecules/Callout';
 import { EmptyState } from '../../design-system/components/molecules/EmptyState';
@@ -20,6 +21,16 @@ import { etiquetaEvento } from './etiquetas-evento';
 
 const LIMITE_POR_PAGINA = 50;
 
+function filtrosDeUrl(parametros: URLSearchParams): FiltrosAuditoria {
+  return {
+    usuario: parametros.get('usuario') ?? '',
+    accion: parametros.get('accion') ?? '',
+    recurso: parametros.get('recurso') ?? '',
+    desde: parametros.get('desde') ?? '',
+    hasta: parametros.get('hasta') ?? '',
+  };
+}
+
 function filtrosConsulta(filtros: FiltrosAuditoria): FiltrosBitacora {
   return {
     ...(filtros.usuario ? { usuario: filtros.usuario } : {}),
@@ -31,8 +42,9 @@ function filtrosConsulta(filtros: FiltrosAuditoria): FiltrosBitacora {
 }
 
 export function AuditoriaPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [filtros, setFiltros] = useState<FiltrosAuditoria>(FILTROS_VACIOS);
+  const [filtros, setFiltros] = useState<FiltrosAuditoria>(() => filtrosDeUrl(searchParams));
   const [desplazamiento, setDesplazamiento] = useState(0);
   const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
   const [total, setTotal] = useState(0);
@@ -80,11 +92,20 @@ export function AuditoriaPage() {
     void cargar();
   }, [cargar]);
 
-  const cambiarFiltros = useCallback((siguientes: FiltrosAuditoria) => {
-    setFiltros(siguientes);
-    setDesplazamiento(0);
-    setDetalle(null);
-  }, []);
+  const cambiarFiltros = useCallback(
+    (siguientes: FiltrosAuditoria) => {
+      setFiltros(siguientes);
+      setDesplazamiento(0);
+      setDetalle(null);
+      const parametros = new URLSearchParams();
+      for (const clave of ['usuario', 'accion', 'recurso', 'desde', 'hasta'] as const) {
+        const valor = siguientes[clave];
+        if (valor) parametros.set(clave, valor);
+      }
+      setSearchParams(parametros, { replace: true });
+    },
+    [setSearchParams],
+  );
 
   const exportar = useCallback(async () => {
     setExportando(true);
@@ -101,10 +122,10 @@ export function AuditoriaPage() {
   const correos = new Map(usuarios.map((fila) => [fila.id, fila.correo]));
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Auditoría"
-        description="Bitácora de solo lectura: eventos de la institución, del más reciente al más antiguo."
+        description="Eventos de la institución, del más reciente al más antiguo."
         actions={
           <Button
             variant="outline"
@@ -115,13 +136,6 @@ export function AuditoriaPage() {
             Exportar CSV
           </Button>
         }
-      />
-
-      <AuditoriaFiltros
-        filtros={filtros}
-        usuarios={usuarios}
-        rangoInvalido={rangoInvalido}
-        onCambio={cambiarFiltros}
       />
 
       {rangoInvalido ? (
@@ -142,42 +156,61 @@ export function AuditoriaPage() {
         </Callout>
       ) : null}
 
-      {cargando ? (
-        <Spinner size="lg" label="Cargando bitácora" />
-      ) : !rangoInvalido && eventos.length === 0 ? (
-        <EmptyState
-          as="h2"
-          title="Sin eventos"
-          description="Ajusta los filtros para consultar otro período o usuario."
-          action={
-            Object.values(filtros).some((valor) => valor !== '') ? (
-              <Button variant="secondary" size="sm" onClick={() => cambiarFiltros(FILTROS_VACIOS)}>
-                Limpiar filtros
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : !rangoInvalido ? (
-        <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted-foreground">
-            <p>
-              Más reciente primero · {eventos.length} de {total} eventos
-            </p>
-            <p>La IP de origen es la del cliente, no la del proxy.</p>
+      <DataPanel
+        filters={
+          <AuditoriaFiltros
+            filtros={filtros}
+            usuarios={usuarios}
+            rangoInvalido={rangoInvalido}
+            onCambio={cambiarFiltros}
+            className="border-0 bg-transparent p-0"
+          />
+        }
+        footer={
+          !rangoInvalido ? (
+            <div className="flex w-full flex-col gap-2 py-2">
+              <p className="text-small text-muted-foreground">
+                Más reciente primero · {eventos.length} de {total} eventos visibles. La IP de
+                origen es la del cliente, no la del proxy.
+              </p>
+              <Pagination
+                total={total}
+                limit={LIMITE_POR_PAGINA}
+                offset={desplazamiento}
+                onOffsetChange={setDesplazamiento}
+                itemLabel="evento"
+              />
+            </div>
+          ) : null
+        }
+      >
+        {rangoInvalido ? null : cargando ? (
+          <div className="flex items-center justify-center py-12">
+            <Spinner size="lg" label="Cargando bitácora" />
           </div>
+        ) : eventos.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              as="h2"
+              title="Sin eventos"
+              description="Ajusta los filtros para consultar otro período o usuario."
+              action={
+                Object.values(filtros).some((valor) => valor !== '') ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => cambiarFiltros(FILTROS_VACIOS)}
+                  >
+                    Limpiar filtros
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
+        ) : (
           <AuditoriaTabla eventos={eventos} correos={correos} onVerDetalle={setDetalle} />
-        </>
-      ) : null}
-
-      {!rangoInvalido ? (
-        <Pagination
-          total={total}
-          limit={LIMITE_POR_PAGINA}
-          offset={desplazamiento}
-          onOffsetChange={setDesplazamiento}
-          itemLabel="evento"
-        />
-      ) : null}
+        )}
+      </DataPanel>
 
       <p className="text-xs text-muted-foreground">
         La bitácora no se edita ni se borra desde la aplicación; cada consulta queda registrada.

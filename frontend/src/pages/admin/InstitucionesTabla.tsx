@@ -1,6 +1,6 @@
 import { Pencil, Power, PowerOff } from 'lucide-react';
 import {
-  Button,
+  ActionsMenu,
   StatusBadge,
   Table,
   TableBody,
@@ -36,7 +36,7 @@ export function InstitucionesTabla({
           <TableHead>Institución</TableHead>
           <TableHead className="hidden w-32 text-right sm:table-cell">Usuarios activos</TableHead>
           <TableHead className="w-28">Estado</TableHead>
-          <TableHead className="w-28 px-2 sm:w-56">
+          <TableHead className="w-12 px-2">
             <span className="sr-only">Acciones</span>
           </TableHead>
         </TableRow>
@@ -65,37 +65,29 @@ export function InstitucionesTabla({
                 compact
               />
             </TableCell>
-            <TableCell className="px-0.5 py-2">
-              <div className="flex items-center justify-end gap-0.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onEditar(institucion)}
-                  aria-label={`Editar institución ${institucion.codigo}`}
-                  className="whitespace-nowrap text-primary hover:text-primary"
-                >
-                  <Pencil aria-hidden="true" className="size-4" />
-                  <span className="hidden sm:inline">Editar</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    institucion.activa ? onSolicitarDesactivar(institucion) : onActivar(institucion)
-                  }
-                  aria-label={`${institucion.activa ? 'Desactivar' : 'Activar'} institución ${institucion.codigo}`}
-                  className="whitespace-nowrap sm:min-w-28"
-                >
-                  {institucion.activa ? (
-                    <PowerOff aria-hidden="true" className="size-4" />
-                  ) : (
-                    <Power aria-hidden="true" className="size-4" />
-                  )}
-                  <span className="hidden sm:inline">
-                    {institucion.activa ? 'Desactivar' : 'Activar'}
-                  </span>
-                </Button>
-              </div>
+            <TableCell className="px-0.5 py-2 text-right">
+              <ActionsMenu
+                label={`Acciones de ${institucion.nombre}`}
+                items={[
+                  {
+                    label: 'Editar',
+                    accessibleLabel: `Editar institución ${institucion.codigo}`,
+                    icon: Pencil,
+                    onSelect: () => onEditar(institucion),
+                  },
+                  {
+                    label: institucion.activa ? 'Desactivar' : 'Activar',
+                    accessibleLabel: `${institucion.activa ? 'Desactivar' : 'Activar'} institución ${institucion.codigo}`,
+                    icon: institucion.activa ? PowerOff : Power,
+                    tone: institucion.activa ? 'danger' : 'default',
+                    separatorBefore: true,
+                    onSelect: () =>
+                      institucion.activa
+                        ? onSolicitarDesactivar(institucion)
+                        : onActivar(institucion),
+                  },
+                ]}
+              />
             </TableCell>
           </TableRow>
         ))}

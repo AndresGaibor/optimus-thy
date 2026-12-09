@@ -4,7 +4,9 @@ import { Spinner } from '../../design-system/components/atoms/Spinner';
 import { Callout } from '../../design-system/components/molecules/Callout';
 import { EmptyState } from '../../design-system/components/molecules/EmptyState';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
+import { SearchInput } from '../../design-system/components/molecules/SearchInput';
 import { Toast } from '../../design-system/components/molecules/Toast';
+import { DataPanel } from '../../design-system/components/organisms/DataPanel';
 import { guardarMatriz, obtenerMatriz, type MatrizRoles, type RolMatriz } from '../../api/roles';
 import { RolesTabla } from './RolesTabla';
 import { RolesGuardado } from './RolesGuardado';
@@ -24,6 +26,7 @@ export function RolesPage() {
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [conflicto, setConflicto] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -159,20 +162,45 @@ export function RolesPage() {
     }
 
     return (
-      <RolesTabla
-        roles={matriz.roles}
-        permisos={matriz.permisos}
-        seleccion={seleccion}
-        onAlternar={alternar}
-      />
+      <DataPanel
+        filters={
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <SearchInput
+              label="Buscar permiso por nombre o código"
+              value={busqueda}
+              onChange={(evento) => setBusqueda(evento.target.value)}
+              placeholder="Buscar permiso o código"
+              containerClassName="sm:w-80"
+              onClear={() => setBusqueda('')}
+            />
+            <p className="text-small text-muted-foreground">
+              {matriz.roles.length} roles · {matriz.permisos.length} permisos
+              {hayCambios ? ` · ${cambios} cambios sin guardar` : ''}
+            </p>
+          </div>
+        }
+        footer={
+          <p className="text-small text-muted-foreground">
+            Los permisos con casilla fija no se editan desde esta matriz.
+          </p>
+        }
+      >
+        <RolesTabla
+          roles={matriz.roles}
+          permisos={matriz.permisos}
+          seleccion={seleccion}
+          onAlternar={alternar}
+          busqueda={busqueda}
+        />
+      </DataPanel>
     );
-  }, [cargando, error, matriz, seleccion, alternar, cargar]);
+  }, [cargando, error, matriz, seleccion, alternar, cargar, busqueda, hayCambios, cambios]);
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Roles y permisos"
-        description="Matriz de mínimo privilegio por rol. Los permisos del administrador son fijos y cada cambio guardado queda en la bitácora."
+        description="Matriz de mínimo privilegio por rol; cada cambio guardado queda en la bitácora."
       />
 
       {error && matriz ? (

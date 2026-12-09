@@ -6,19 +6,29 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SessionProvider } from './session/SessionContext';
 import './styles/tokens.css';
 
-const container = document.getElementById('root');
-if (!container) {
-  throw new Error('No se encontró el contenedor raíz');
+async function arrancar(): Promise<void> {
+  if (import.meta.env.DEV && import.meta.env.VITE_MSW === 'demo') {
+    const { worker } = await import('./mocks/browser');
+    await worker.start({
+      onUnhandledRequest: 'bypass',
+      serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
+    });
+  }
+  const container = document.getElementById('root');
+  if (!container) {
+    throw new Error('No se encontró el contenedor raíz');
+  }
+  createRoot(container).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <SessionProvider>
+            <AppRoutes />
+          </SessionProvider>
+        </BrowserRouter>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <BrowserRouter>
-        <SessionProvider>
-          <AppRoutes />
-        </SessionProvider>
-      </BrowserRouter>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+void arrancar();

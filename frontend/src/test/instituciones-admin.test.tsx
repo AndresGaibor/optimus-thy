@@ -212,8 +212,9 @@ describe('instituciones admin', () => {
     };
     montarApp();
 
+    await user.click(await screen.findByRole('button', { name: 'Acciones de Hospital Central' }));
     await user.click(
-      await screen.findByRole('button', { name: /desactivar institución hosp-cen/i }),
+      await screen.findByRole('menuitem', { name: /desactivar institución hosp-cen/i }),
     );
     const confirmacion = await screen.findByRole('dialog');
     await user.click(within(confirmacion).getByRole('button', { name: /^desactivar$/i }));
@@ -231,7 +232,10 @@ describe('instituciones admin', () => {
     const user = userEvent.setup();
     montarApp();
 
-    await user.click(await screen.findByRole('button', { name: /activar institución clin-sur/i }));
+    await user.click(await screen.findByRole('button', { name: 'Acciones de Clínica Sur' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: /activar institución clin-sur/i }),
+    );
 
     await waitFor(async () => {
       const llamada = fetchMock.mock.calls.find(

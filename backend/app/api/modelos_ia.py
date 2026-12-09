@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import uuid
 import zipfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Annotated
@@ -27,6 +28,8 @@ from app.db import session_dep
 from app.models.imagenes import ModeloIA
 
 router = APIRouter(tags=["modelos-ia"])
+# Avance del procesamiento por subida; el backend corre en un solo proceso uvicorn.
+_PROGRESO: dict[uuid.UUID, dict[str, str | int]] = {}
 _MAX_ARCHIVO = 600 * 1024 * 1024
 # Los paquetes superan el límite de Cloudflare (100 MB) y el del borde nginx:
 # el cliente los envía en trozos de 25 MB para poder ensamblarlos aquí.
@@ -74,7 +77,11 @@ def _archivo_seguro(nombre: str) -> str:
     raise ValueError
 
 
-def _extraer(paquete: zipfile.ZipFile, staging: Path) -> tuple[dict[str, str], str]:
+def _extraer(
+    paquete: zipfile.ZipFile,
+    staging: Path,
+    al_avanzar: Callable[[int, int], None] | None = None,
+) -> tuple[dict[str, str], str]:
     entradas = paquete.infolist()
     if len(entradas) > _MAX_ENTRADAS:
         raise ValueError
@@ -100,6 +107,7 @@ def _extraer(paquete: zipfile.ZipFile, staging: Path) -> tuple[dict[str, str], s
     hashes: dict[str, str] = {}
     huella = hashlib.sha256()
     total = 0
+    total_bytes = max(sum(info.file_size for info in seleccionadas.values()), 1)
     for nombre in sorted(_PESOS):
         info = seleccionadas[nombre]
         digest = hashlib.sha256()
@@ -108,6 +116,8 @@ def _extraer(paquete: zipfile.ZipFile, staging: Path) -> tuple[dict[str, str], s
         with paquete.open(info) as origen, (staging / nombre).open("wb") as destino:
             while bloque := origen.read(1024 * 1024):
                 total += len(bloque)
+                if al_avanzar is not None:
+                    al_avanzar(total, total_bytes)
                 if total > _MAX_ARCHIVO:
                     raise ValueError
                 digest.update(bloque)
@@ -130,6 +140,7 @@ def _instalar(
     nombre_slug: str,
     version_slug: str,
     db: Session,
+    al_avanzar: Callable[[int, int], None] | None = None,
 ) -> ModeloIA:
     """Extrae los tres pesos del paquete y registra la versión; limpia si falla."""
     root = Path(get_settings().modelos_dir)
@@ -140,7 +151,7 @@ def _instalar(
     registrado = False
     try:
         staging = Path(tempfile.mkdtemp(dir=root))
-        hashes, huella = _extraer(paquete, staging)
+        hashes, huella = _extraer(paquete, staging, al_avanzar)
         if destino.exists():
             raise FileExistsError
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -294,18 +305,45 @@ def cerrar_paquete(
         if total > _MAX_ARCHIVO:
             return _error("archivo_demasiado_grande", "El paquete supera el límite de 600 MB.", 413)
         paquete_zip = carpeta / "paquete.zip"
+        _PROGRESO[subida_id] = {
+            "etapa": "ensamblando",
+            "porcentaje": 0,
+            "detalle": "Ensamblando el paquete",
+        }
         with paquete_zip.open("wb") as salida:
-            for trozo in trozos:
+            for posicion, trozo in enumerate(trozos, start=1):
                 with trozo.open("rb") as origen:
                     shutil.copyfileobj(origen, salida, 1024 * 1024)
+                _PROGRESO[subida_id]["porcentaje"] = 10 * posicion // len(trozos)
+
+        def avanzar(hecho: int, total_bytes: int) -> None:
+            _PROGRESO[subida_id] = {
+                "etapa": "extrayendo",
+                "porcentaje": 10 + 89 * hecho // total_bytes,
+                "detalle": "Extrayendo y verificando los pesos",
+            }
+
         with zipfile.ZipFile(paquete_zip) as paquete:
-            return _instalar(paquete, meta["nombre"], meta["version"], db)
+            return _instalar(paquete, meta["nombre"], meta["version"], db, avanzar)
     except FileExistsError:
         return _error("modelo_duplicado", "Ya existe esa versión del modelo.", 409)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile):
         return _error("paquete_invalido", "No se pudo procesar el paquete.", 422)
     finally:
         shutil.rmtree(carpeta, ignore_errors=True)
+        _PROGRESO.pop(subida_id, None)
+
+
+@router.get("/modelos-ia/paquetes/{subida_id}/estado", response_model=None)
+def estado_paquete(
+    subida_id: uuid.UUID,
+    _actual: Annotated[SesionActual, Depends(requiere_permiso("ajustes.gestionar"))],
+) -> dict[str, str | int] | JSONResponse:
+    """Avance del procesamiento de una subida cuyo último trozo ya llegó."""
+    progreso = _PROGRESO.get(subida_id)
+    if progreso is None:
+        return _error("subida_no_encontrada", "La subida no tiene procesamiento en curso.", 404)
+    return dict(progreso)
 
 
 @router.delete("/modelos-ia/paquetes/{subida_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -348,9 +386,11 @@ def activar_modelo(
             raise RuntimeError("recarga degradada")
     except Exception:
         db.rollback()
-        for modelo_id, estaba_activo in estados_previos.items():
-            db.query(ModeloIA).filter_by(id=modelo_id).update(
-                {ModeloIA.activo: estaba_activo}, synchronize_session=False
+        db.query(ModeloIA).update({ModeloIA.activo: False}, synchronize_session=False)
+        previos_activos = [mid for mid, estaba in estados_previos.items() if estaba]
+        if previos_activos:
+            db.query(ModeloIA).filter(ModeloIA.id.in_(previos_activos)).update(
+                {ModeloIA.activo: True}, synchronize_session=False
             )
         db.commit()
         return _error("recarga_fallida", "El servicio de IA no pudo recargar el modelo.", 502)

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Callout, Dialog, DialogClose, Spinner } from '../../design-system';
 import type { VersionFicha } from '../../api/fichas';
 import { DetalleVersionFicha } from './DetalleVersionFicha';
+import { FormularioFicha } from './FormularioFicha';
 import { HistorialFichaTabla } from './HistorialFichaTabla';
 import { finDeFicha } from './fichaEstado';
 import { useEstadoFicha, type AccionFicha } from './useEstadoFicha';
@@ -48,7 +49,7 @@ export function FichaCasoPanel({ casoId, codigoCaso }: { casoId: string; codigoC
       <div className="rounded-card border border-border bg-surface p-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h3 className="text-base font-semibold text-foreground">Estado de la ficha</h3>
+            <h2 className="text-base font-semibold text-foreground">Estado de la ficha</h2>
             <p className="text-sm text-muted-foreground">
               Estado actual: <span className="font-medium text-foreground">{estadoVisible}</span>
             </p>
@@ -93,6 +94,17 @@ export function FichaCasoPanel({ casoId, codigoCaso }: { casoId: string; codigoC
           </Callout>
         ) : null}
       </div>
+
+      {!ficha.cargandoEstado && !ficha.errorEstado && ficha.estado ? (
+        <FormularioFicha
+          ficha={ficha.estado.ficha}
+          cerrada={ficha.estado.cerrada_en !== null}
+          guardando={ficha.procesando}
+          error={ficha.errorGuardado}
+          exito={ficha.exitoGuardado}
+          onGuardar={(cambios) => void ficha.guardar(cambios)}
+        />
+      ) : null}
 
       <HistorialFichaTabla
         versiones={ficha.versiones}

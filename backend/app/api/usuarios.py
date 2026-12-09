@@ -522,7 +522,9 @@ def tablero_administrador(
         .filter(Usuario.institucion_id == institucion_id)
         .scalar(),
     }
-    desde = datetime.now(UTC) - timedelta(days=7)
+    hoy = datetime.now(UTC)
+    inicio_dia = (hoy - timedelta(days=6)).date()
+    desde = datetime(inicio_dia.year, inicio_dia.month, inicio_dia.day, tzinfo=UTC)
     filas = (
         db.query(
             Auditoria.accion,
@@ -541,6 +543,23 @@ def tablero_administrador(
     actividad = [
         {"accion": accion, "total": total, "ultima": ultima.isoformat()}
         for accion, total, ultima in filas
+    ]
+    filas_diarias = (
+        db.query(func.date(Auditoria.ocurrido_en), func.count(Auditoria.id))
+        .filter(
+            Auditoria.institucion_id == institucion_id,
+            Auditoria.ocurrido_en >= desde,
+        )
+        .group_by(func.date(Auditoria.ocurrido_en))
+        .all()
+    )
+    por_dia = {str(fecha): total for fecha, total in filas_diarias}
+    actividad_diaria = [
+        {
+            "fecha": (inicio_dia + timedelta(days=indice)).isoformat(),
+            "total": por_dia.get((inicio_dia + timedelta(days=indice)).isoformat(), 0),
+        }
+        for indice in range(7)
     ]
 
     try:
@@ -576,6 +595,7 @@ def tablero_administrador(
     return {
         "volumen": volumen,
         "actividad": actividad,
+        "actividad_diaria": actividad_diaria,
         "servicios": [
             {"nombre": "base_datos", "estado": estado_bd},
             {"nombre": "servicio_ia", "estado": estado_ia},

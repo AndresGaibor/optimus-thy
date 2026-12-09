@@ -306,3 +306,33 @@ def test_recarga_fallida_revierte_la_activacion(
     db_session.expire_all()
     assert db_session.query(ModeloIA).filter_by(activo=True).one().id == anterior.id
     assert db_session.query(Auditoria).filter_by(accion="ADMIN.SETTINGS_CHANGE").count() == 0
+
+
+def test_estado_de_subida_informa_avance_o_404(client: TestClient, db_session: Session) -> None:
+    import uuid
+
+    from app.api import modelos_ia
+
+    _login(client, db_session)
+    desconocida = uuid.uuid4()
+    assert client.get(f"/modelos-ia/paquetes/{desconocida}/estado").status_code == 404
+
+    en_curso = uuid.uuid4()
+    modelos_ia._PROGRESO[en_curso] = {"etapa": "extrayendo", "porcentaje": 42, "detalle": "x"}
+    try:
+        respuesta = client.get(f"/modelos-ia/paquetes/{en_curso}/estado")
+    finally:
+        modelos_ia._PROGRESO.pop(en_curso, None)
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"etapa": "extrayendo", "porcentaje": 42, "detalle": "x"}
+
+
+def test_la_base_rechaza_dos_modelos_activos(db_session: Session) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    for i in (1, 2):
+        db_session.add(ModeloIA(nombre="m", version=f"v{i}", hash_pesos=str(i) * 64, activo=True))
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()

@@ -409,7 +409,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(PATIENT|CASE|RECORD|DOCUMENT|IMAGE|INFERENCE|CONSENT|USER|ROLE|SYSTEM|DATASET|REPORT|AUDIT)$"
+                  "pattern": "^(PATIENT|CASE|RECORD|DOCUMENT|IMAGE|INFERENCE|CONSENT|USER|ROLE|INSTITUTION|SYSTEM|DATASET|REPORT|AUDIT|AUTH|RIGHTS_REQUEST)$"
                 },
                 {
                   "type": "null"
@@ -580,7 +580,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(PATIENT|CASE|RECORD|DOCUMENT|IMAGE|INFERENCE|CONSENT|USER|ROLE|SYSTEM|DATASET|REPORT|AUDIT)$"
+                  "pattern": "^(PATIENT|CASE|RECORD|DOCUMENT|IMAGE|INFERENCE|CONSENT|USER|ROLE|INSTITUTION|SYSTEM|DATASET|REPORT|AUDIT|AUTH|RIGHTS_REQUEST)$"
                 },
                 {
                   "type": "null"
@@ -3441,6 +3441,53 @@
         }
       }
     },
+    "/modelos-ia/paquetes/{subida_id}/estado": {
+      "get": {
+        "tags": [
+          "modelos-ia"
+        ],
+        "summary": "Estado Paquete",
+        "description": "Avance del procesamiento de una subida cuyo último trozo ya llegó.",
+        "operationId": "estado_paquete_modelos_ia_paquetes__subida_id__estado_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subida_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subida Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/modelos-ia/paquetes/{subida_id}": {
       "delete": {
         "tags": [
@@ -5880,6 +5927,108 @@
               }
             ],
             "title": "Tipo Consulta"
+          },
+          "sexo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sexo"
+          },
+          "antecedente_familiar_cancer_tiroideo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antecedente Familiar Cancer Tiroideo"
+          },
+          "composicion_nodulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composicion Nodulo"
+          },
+          "ecogenicidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecogenicidad"
+          },
+          "forma_nodulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forma Nodulo"
+          },
+          "margenes_nodulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margenes Nodulo"
+          },
+          "focos_ecogenicos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focos Ecogenicos"
+          },
+          "resultado_histopatologico": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado Histopatologico"
+          },
+          "estado_malignidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Malignidad"
           }
         },
         "additionalProperties": false,
@@ -5932,6 +6081,16 @@
               }
             ],
             "title": "Cerrada Por Nombre"
+          },
+          "ficha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FichaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5940,9 +6099,355 @@
           "registrada",
           "cerrada_en",
           "cerrada_por_id",
-          "cerrada_por_nombre"
+          "cerrada_por_nombre",
+          "ficha"
         ],
         "title": "FichaEstadoOut"
+      },
+      "FichaOut": {
+        "properties": {
+          "caso_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Caso Id"
+          },
+          "tsh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tsh"
+          },
+          "tsh_unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tsh Unidad"
+          },
+          "tsh_fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tsh Fecha"
+          },
+          "t3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T3"
+          },
+          "t3_unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T3 Unidad"
+          },
+          "t3_fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T3 Fecha"
+          },
+          "t4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T4"
+          },
+          "t4_unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T4 Unidad"
+          },
+          "t4_fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T4 Fecha"
+          },
+          "tamano_nodulo_mm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tamano Nodulo Mm"
+          },
+          "lateralidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lateralidad"
+          },
+          "edad_anios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edad Anios"
+          },
+          "sexo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sexo"
+          },
+          "antecedente_familiar_cancer_tiroideo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antecedente Familiar Cancer Tiroideo"
+          },
+          "composicion_nodulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composicion Nodulo"
+          },
+          "ecogenicidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecogenicidad"
+          },
+          "forma_nodulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forma Nodulo"
+          },
+          "margenes_nodulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margenes Nodulo"
+          },
+          "focos_ecogenicos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focos Ecogenicos"
+          },
+          "tirads_puntaje": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tirads Puntaje"
+          },
+          "tirads": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tirads"
+          },
+          "bethesda": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bethesda"
+          },
+          "resultado_histopatologico": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado Histopatologico"
+          },
+          "estado_malignidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Malignidad"
+          },
+          "cie10": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cie10"
+          },
+          "tipo_diagnostico": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Diagnostico"
+          },
+          "tipo_consulta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Consulta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "caso_id",
+          "tsh",
+          "tsh_unidad",
+          "tsh_fecha",
+          "t3",
+          "t3_unidad",
+          "t3_fecha",
+          "t4",
+          "t4_unidad",
+          "t4_fecha",
+          "tamano_nodulo_mm",
+          "lateralidad",
+          "edad_anios",
+          "sexo",
+          "antecedente_familiar_cancer_tiroideo",
+          "composicion_nodulo",
+          "ecogenicidad",
+          "forma_nodulo",
+          "margenes_nodulo",
+          "focos_ecogenicos",
+          "tirads_puntaje",
+          "tirads",
+          "bethesda",
+          "resultado_histopatologico",
+          "estado_malignidad",
+          "cie10",
+          "tipo_diagnostico",
+          "tipo_consulta"
+        ],
+        "title": "FichaOut",
+        "description": "Valores guardados de la ficha, con la edad y el puntaje derivados."
       },
       "FiltroCasos": {
         "properties": {

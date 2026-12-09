@@ -1,5 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import { crearHandlersCorreo } from './handlers-correo';
+import { crearHandlersModelos } from './modelos';
 import { crearHandlerTablero } from './tablero';
 import { eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
@@ -120,26 +121,46 @@ export const pacientesVacios: PacientesListResponse = { total: 0, items: [] };
 export const matrizRolesOk: MatrizRolesResponse = {
   roles: [
     {
+      id: 'rol-admin',
+      nombre: 'admin',
+      descripcion: 'Administración',
+      permisos: [
+        'usuarios:leer',
+        'usuarios:escribir',
+        'roles:gestionar',
+        'pacientes:leer',
+        'casos:leer',
+        'inferencia:leer',
+        'auditoria:leer',
+        'datasets:gestionar',
+      ],
+      asignables: [],
+    },
+    {
       id: 'rol-medico',
       nombre: 'doctor',
       descripcion: 'Atención clínica',
-      permisos: ['pacientes:leer', 'pacientes:escribir', 'casos:leer'],
-      asignables: ['pacientes:leer', 'pacientes:escribir', 'casos:leer'],
+      permisos: ['pacientes:leer', 'pacientes:escribir', 'casos:leer', 'inferencia:leer'],
+      asignables: ['pacientes:leer', 'pacientes:escribir', 'casos:leer', 'inferencia:leer'],
     },
     {
       id: 'rol-investigador',
       nombre: 'researcher',
       descripcion: 'Investigación',
-      permisos: ['casos:leer'],
-      asignables: ['casos:leer'],
+      permisos: ['casos:leer', 'datasets:gestionar'],
+      asignables: ['casos:leer', 'datasets:gestionar'],
     },
   ],
   permisos: [
     { codigo: 'usuarios:leer', descripcion: 'Ver usuarios' },
     { codigo: 'usuarios:escribir', descripcion: 'Gestionar usuarios' },
+    { codigo: 'roles:gestionar', descripcion: 'Gestionar roles y permisos' },
     { codigo: 'pacientes:leer', descripcion: 'Ver pacientes' },
     { codigo: 'pacientes:escribir', descripcion: 'Gestionar pacientes' },
     { codigo: 'casos:leer', descripcion: 'Ver casos' },
+    { codigo: 'inferencia:leer', descripcion: 'Ver inferencias' },
+    { codigo: 'auditoria:leer', descripcion: 'Ver bitácora' },
+    { codigo: 'datasets:gestionar', descripcion: 'Gestionar conjuntos de datos' },
   ],
 };
 
@@ -169,6 +190,13 @@ export const institucionesAdminOk: InstitucionAdminOut[] = [
     activa: false,
     usuarios_activos: 3,
   },
+  {
+    id: 'inst-demo-4',
+    nombre: 'Centro de Imágenes Este',
+    codigo: 'CIE-ESTE',
+    activa: true,
+    usuarios_activos: 0,
+  },
 ];
 
 // Datos sintéticos (sin datos reales).
@@ -188,6 +216,30 @@ export const usuariosOk: UsuarioOutAdmin[] = [
     activo: true,
     institucion: institucionDemoOk,
     roles: ['doctor'],
+  },
+  {
+    id: 'u-maria',
+    correo: 'maria.santos@example.test',
+    nombre: 'María Santos',
+    activo: true,
+    institucion: { id: 'inst-demo-2', nombre: 'Clínica Norte' },
+    roles: ['doctor'],
+  },
+  {
+    id: 'u-carlos',
+    correo: 'carlos.vega@example.test',
+    nombre: 'Carlos Vega',
+    activo: true,
+    institucion: { id: 'inst-demo-3', nombre: 'Laboratorio Sur' },
+    roles: ['researcher'],
+  },
+  {
+    id: 'u-sofia',
+    correo: 'sofia.mendez@example.test',
+    nombre: 'Sofía Méndez',
+    activo: false,
+    institucion: institucionDemoOk,
+    roles: ['doctor', 'researcher'],
   },
   {
     id: 'u-extremo',
@@ -275,11 +327,35 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       }
       return HttpResponse.json<PacientesListResponse>(pacientesOk);
     }),
-    http.get(API.auditoria, async () => {
+    http.get(API.auditoria, async ({ request }) => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;
       await demorar();
-      return HttpResponse.json(escenario === 'vacio' ? eventosVacios : eventosOk);
+      if (escenario === 'vacio') return HttpResponse.json(eventosVacios);
+
+      const parametros = new URL(request.url).searchParams;
+      const usuario = parametros.get('usuario');
+      const accion = parametros.get('accion');
+      const recurso = parametros.get('recurso');
+      const desde = parametros.get('desde');
+      const hasta = parametros.get('hasta');
+      const limite = Math.min(Number(parametros.get('limite') ?? 50) || 50, 100);
+      const desplazamiento = Math.max(Number(parametros.get('desplazamiento') ?? 0) || 0, 0);
+
+      const filtrados = eventosOk.items.filter((evento) => {
+        const fecha = evento.ocurrido_en.slice(0, 10);
+        return (
+          (!usuario || evento.usuario_id === usuario) &&
+          (!accion || evento.accion.startsWith(accion)) &&
+          (!recurso || evento.entidad === recurso) &&
+          (!desde || fecha >= desde) &&
+          (!hasta || fecha <= hasta)
+        );
+      });
+      return HttpResponse.json({
+        total: filtrados.length,
+        items: filtrados.slice(desplazamiento, desplazamiento + limite),
+      });
     }),
     crearHandlerTablero(escenario),
     http.get(API.resultados, async () => {
@@ -322,6 +398,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
         return HttpResponse.json<InstitucionAdminOut[]>(lista);
       },
     ),
+    ...crearHandlersModelos(escenario),
     ...crearHandlersCorreo(escenario, demorar, (detalle) => respuestaError(escenario, detalle)),
   ];
 }

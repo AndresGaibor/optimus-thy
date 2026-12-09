@@ -1,6 +1,16 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Callout,
+  DataPanel,
+  EmptyState,
+  PageHeader,
+  Spinner,
+} from '../../design-system';
+import { FilterBar } from '../../design-system/components/molecules/FilterBar';
+import { SearchInput } from '../../design-system/components/molecules/SearchInput';
+import { Select } from '../../design-system/components/atoms/Select';
 import {
   actualizarInstitucion,
   crearInstitucion,
@@ -32,6 +42,22 @@ export function InstitucionesPage() {
   const [guardando, setGuardando] = useState(false);
 
   const [porDesactivar, setPorDesactivar] = useState<InstitucionAdmin | null>(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState<'' | 'activa' | 'inactiva'>('');
+
+  const filtradas = useMemo(() => {
+    const termino = busqueda.trim().toLocaleLowerCase('es');
+    return instituciones.filter((institucion) => {
+      const coincideTexto =
+        termino === '' ||
+        institucion.nombre.toLocaleLowerCase('es').includes(termino) ||
+        institucion.codigo.toLocaleLowerCase('es').includes(termino);
+      const coincideEstado =
+        filtroEstado === '' || (filtroEstado === 'activa' ? institucion.activa : !institucion.activa);
+      return coincideTexto && coincideEstado;
+    });
+  }, [instituciones, busqueda, filtroEstado]);
+  const hayFiltros = busqueda !== '' || filtroEstado !== '';
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -124,7 +150,7 @@ export function InstitucionesPage() {
     <section className="space-y-6">
       <PageHeader
         title="Instituciones"
-        description="Gestiona las instituciones y su disponibilidad en el sistema."
+        description="Instituciones disponibles y su estado de acceso."
         actions={
           <Button onClick={abrirCrear}>
             <Plus aria-hidden="true" className="size-4" />
@@ -162,35 +188,87 @@ export function InstitucionesPage() {
         </Callout>
       ) : null}
 
-      {!cargando && !errorCarga && instituciones.length === 0 ? (
-        <EmptyState
-          as="h2"
-          title="Sin instituciones"
-          description="Todavía no hay instituciones registradas."
-          action={
-            <Button variant="secondary" size="sm" onClick={abrirCrear}>
-              Nueva institución
-            </Button>
-          }
-        />
-      ) : null}
-
-      {!cargando && !errorCarga && instituciones.length > 0 ? (
+      {!cargando && !errorCarga ? (
         <DataPanel
+          filters={
+            <FilterBar
+              label="Filtros de instituciones"
+              {...(hayFiltros
+                ? {
+                    onReset: () => {
+                      setBusqueda('');
+                      setFiltroEstado('');
+                    },
+                  }
+                : {})}
+            >
+              <SearchInput
+                label="Buscar institución por nombre o código"
+                value={busqueda}
+                onChange={(evento) => setBusqueda(evento.target.value)}
+                placeholder="Nombre o código"
+                containerClassName="sm:w-80"
+                onClear={() => setBusqueda('')}
+              />
+              <Select
+                aria-label="Estado de la institución"
+                value={filtroEstado}
+                onChange={(evento) =>
+                  setFiltroEstado(evento.target.value as '' | 'activa' | 'inactiva')
+                }
+                className="sm:w-44"
+              >
+                <option value="">Todos los estados</option>
+                <option value="activa">Activas</option>
+                <option value="inactiva">Inactivas</option>
+              </Select>
+            </FilterBar>
+          }
           footer={
             <p className="text-small text-muted-foreground">
-              {`${instituciones.length} ${
-                instituciones.length === 1 ? 'institución' : 'instituciones'
-              }`}
+              {hayFiltros ? `${filtradas.length} de ${instituciones.length}` : instituciones.length}{' '}
+              {instituciones.length === 1 ? 'institución' : 'instituciones'}
             </p>
           }
         >
-          <InstitucionesTabla
-            instituciones={instituciones}
-            onEditar={abrirEditar}
-            onActivar={(institucion) => void cambiarEstado(institucion, true)}
-            onSolicitarDesactivar={setPorDesactivar}
-          />
+          {filtradas.length > 0 ? (
+            <InstitucionesTabla
+              instituciones={filtradas}
+              onEditar={abrirEditar}
+              onActivar={(institucion) => void cambiarEstado(institucion, true)}
+              onSolicitarDesactivar={setPorDesactivar}
+            />
+          ) : (
+            <div className="p-4">
+              <EmptyState
+                as="h2"
+                title={instituciones.length === 0 ? 'Sin instituciones' : 'Sin coincidencias'}
+                description={
+                  instituciones.length === 0
+                    ? 'Todavía no hay instituciones registradas.'
+                    : 'Ajusta la búsqueda o el estado para ver otras instituciones.'
+                }
+                action={
+                  instituciones.length === 0 ? (
+                    <Button variant="secondary" size="sm" onClick={abrirCrear}>
+                      Nueva institución
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setBusqueda('');
+                        setFiltroEstado('');
+                      }}
+                    >
+                      Limpiar filtros
+                    </Button>
+                  )
+                }
+              />
+            </div>
+          )}
         </DataPanel>
       ) : null}
 

@@ -1,8 +1,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EstadoFicha, VersionFicha } from '../api/fichas';
+import type { EstadoFicha, Ficha, VersionFicha } from '../api/fichas';
 import {
+  actualizarFicha,
   cerrarFicha,
   obtenerEstadoFicha,
   obtenerHistorialFicha,
@@ -11,6 +12,7 @@ import {
 import { FichaCasoPanel } from '../pages/medico/FichaCasoPanel';
 
 vi.mock('../api/fichas', () => ({
+  actualizarFicha: vi.fn(),
   cerrarFicha: vi.fn(),
   obtenerEstadoFicha: vi.fn(),
   obtenerHistorialFicha: vi.fn(),
@@ -21,6 +23,38 @@ const obtenerEstado = vi.mocked(obtenerEstadoFicha);
 const obtenerHistorial = vi.mocked(obtenerHistorialFicha);
 const cerrar = vi.mocked(cerrarFicha);
 const reabrir = vi.mocked(reabrirFicha);
+const guardar = vi.mocked(actualizarFicha);
+
+const fichaDemo: Ficha = {
+  caso_id: 'caso-1',
+  tsh: '2.300',
+  tsh_unidad: 'µUI/mL',
+  tsh_fecha: null,
+  t3: null,
+  t3_unidad: null,
+  t3_fecha: null,
+  t4: null,
+  t4_unidad: null,
+  t4_fecha: null,
+  tamano_nodulo_mm: '12.5',
+  lateralidad: 'derecho',
+  edad_anios: 46,
+  sexo: 'femenino',
+  antecedente_familiar_cancer_tiroideo: true,
+  composicion_nodulo: 'mixto',
+  ecogenicidad: 'hipoecoico',
+  forma_nodulo: 'mas_ancha_que_alta',
+  margenes_nodulo: 'lobulados',
+  focos_ecogenicos: ['macrocalcificaciones'],
+  tirads_puntaje: 7,
+  tirads: 'TR4',
+  bethesda: 'II',
+  resultado_histopatologico: 'benigno',
+  estado_malignidad: 'benigno',
+  cie10: null,
+  tipo_diagnostico: null,
+  tipo_consulta: null,
+};
 
 const abierta: EstadoFicha = {
   caso_id: 'caso-1',
@@ -28,6 +62,7 @@ const abierta: EstadoFicha = {
   cerrada_en: null,
   cerrada_por_id: null,
   cerrada_por_nombre: null,
+  ficha: fichaDemo,
 };
 const cerrada: EstadoFicha = {
   caso_id: 'caso-1',
@@ -35,6 +70,7 @@ const cerrada: EstadoFicha = {
   cerrada_en: '2026-11-20T10:00:00Z',
   cerrada_por_id: 'usuario-1',
   cerrada_por_nombre: 'Equipo médico',
+  ficha: fichaDemo,
 };
 const versiones: VersionFicha[] = [
   {
@@ -56,6 +92,7 @@ beforeEach(() => {
   estadoActual = abierta;
   obtenerEstado.mockImplementation(async () => estadoActual);
   obtenerHistorial.mockResolvedValue(versiones);
+  guardar.mockResolvedValue({ ok: true, estado: abierta });
   cerrar.mockImplementation(async () => {
     estadoActual = cerrada;
     return cerrada;
@@ -95,7 +132,7 @@ describe('panel de ficha del caso', () => {
   });
 
   it('distingue una ficha no registrada y no ofrece acciones de ciclo', async () => {
-    estadoActual = { ...abierta, registrada: false };
+    estadoActual = { ...abierta, registrada: false, ficha: null };
     render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
     expect(await screen.findByText('No registrada')).toBeInTheDocument();
@@ -175,5 +212,64 @@ describe('panel de ficha del caso', () => {
 
     await waitFor(() => expect(reabrir).toHaveBeenCalledWith('caso-1'));
     expect(await screen.findByRole('button', { name: 'Cerrar ficha' })).toBeInTheDocument();
+  });
+
+  it('muestra las variables guardadas y los derivados en solo lectura', async () => {
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    expect(await screen.findByLabelText('Sexo')).toHaveValue('femenino');
+    expect(screen.getByLabelText('Edad al incluirse')).toHaveValue('46 años');
+    expect(screen.getByLabelText('Puntaje ACR TI-RADS')).toHaveValue('7');
+    expect(screen.getByLabelText('Macrocalcificaciones')).toBeChecked();
+    expect(screen.getByLabelText('Focos puntiformes')).not.toBeChecked();
+  });
+
+  it('guarda solo los campos que cambiaron', async () => {
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    await user.selectOptions(await screen.findByLabelText('Sexo'), 'masculino');
+    await user.click(screen.getByRole('button', { name: 'Guardar ficha' }));
+
+    await waitFor(() => expect(guardar).toHaveBeenCalledWith('caso-1', { sexo: 'masculino' }));
+    expect(await screen.findByText('Ficha guardada. Versión 2.')).toBeInTheDocument();
+  });
+
+  it('muestra el error del servidor y conserva lo escrito', async () => {
+    guardar.mockResolvedValueOnce({
+      ok: false,
+      status: 422,
+      mensaje: 'estado de malignidad: se requiere Bethesda V o VI o histopatología maligna.',
+    });
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    await user.selectOptions(
+      await screen.findByLabelText('Estado de malignidad del nódulo'),
+      'maligno',
+    );
+    await user.click(screen.getByRole('button', { name: 'Guardar ficha' }));
+
+    expect(await screen.findByText(/se requiere Bethesda V o VI/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Estado de malignidad del nódulo')).toHaveValue('maligno');
+  });
+
+  it('deshabilita la edición cuando la ficha está cerrada', async () => {
+    estadoActual = cerrada;
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    expect(await screen.findByText(/La ficha está cerrada/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Sexo')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar ficha' })).toBeDisabled();
+  });
+
+  it('avisa cuando no hay cambios que guardar', async () => {
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Guardar ficha' }));
+
+    expect(await screen.findByText('No hay cambios que guardar.')).toBeInTheDocument();
+    expect(guardar).not.toHaveBeenCalled();
   });
 });

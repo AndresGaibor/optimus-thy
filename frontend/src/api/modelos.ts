@@ -6,6 +6,12 @@ export type ModeloIA = components['schemas']['ModeloOut'];
 /** Etapas que puede anunciar una subida por trozos. */
 export type EtapaSubida = 'preparando' | 'transfiriendo' | 'procesando';
 
+/** Avance del procesamiento en el servidor tras recibir el último trozo. */
+export interface ProgresoServidor {
+  porcentaje: number;
+  detalle: string;
+}
+
 /** Etapa técnica donde falló la petición, para no reconciliar rechazos definitivos. */
 export type FaseSubida = 'inicio' | 'transferencia' | 'cierre';
 
@@ -77,12 +83,32 @@ async function limpiarSubida(id: string): Promise<void> {
   }
 }
 
+/** Consulta el avance del servidor cada 1,5 s; ignora 404 y fallos de red. Devuelve cómo detenerlo. */
+function sondearProgreso(id: string, alAvanzar: (datos: ProgresoServidor) => void): () => void {
+  const temporizador = setInterval(() => {
+    void (async () => {
+      try {
+        const respuesta = await fetch(`${API_URL}/modelos-ia/paquetes/${id}/estado`, {
+          credentials: 'include',
+        });
+        if (!respuesta.ok) return;
+        const { porcentaje, detalle } = (await respuesta.json()) as ProgresoServidor;
+        alAvanzar({ porcentaje, detalle });
+      } catch {
+        // Sin respuesta se conserva el último avance conocido.
+      }
+    })();
+  }, 1500);
+  return () => clearInterval(temporizador);
+}
+
 export async function subirModelo(
   archivo: File,
   nombre: string,
   version: string,
   alAvanzar?: (fraccion: number, bytes: number) => void,
   alCambiarEtapa?: (etapa: EtapaSubida) => void,
+  alProgresoServidor?: (datos: ProgresoServidor) => void,
 ): Promise<ModeloIA> {
   const datos = new FormData();
   datos.append('nombre', nombre);
@@ -119,11 +145,17 @@ export async function subirModelo(
       alAvanzar?.(enviados / archivo.size, enviados);
     }
     alCambiarEtapa?.('procesando');
-    const cierre = await pedir(
-      `${API_URL}/modelos-ia/paquetes/${id}/cerrar`,
-      { method: 'POST', credentials: 'include' },
-      'cierre',
-    );
+    const detenerSondeo = alProgresoServidor ? sondearProgreso(id, alProgresoServidor) : undefined;
+    let cierre: Response;
+    try {
+      cierre = await pedir(
+        `${API_URL}/modelos-ia/paquetes/${id}/cerrar`,
+        { method: 'POST', credentials: 'include' },
+        'cierre',
+      );
+    } finally {
+      detenerSondeo?.();
+    }
     if (!cierre.ok) throw await rechazo(cierre, 'cierre');
     try {
       return (await cierre.json()) as ModeloIA;

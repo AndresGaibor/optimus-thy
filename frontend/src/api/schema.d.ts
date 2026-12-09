@@ -942,6 +942,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/modelos-ia/paquetes/{subida_id}/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estado Paquete
+         * @description Avance del procesamiento de una subida cuyo último trozo ya llegó.
+         */
+        get: operations["estado_paquete_modelos_ia_paquetes__subida_id__estado_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modelos-ia/paquetes/{subida_id}": {
         parameters: {
             query?: never;
@@ -1811,6 +1831,24 @@ export interface components {
             tipo_diagnostico?: string | null;
             /** Tipo Consulta */
             tipo_consulta?: string | null;
+            /** Sexo */
+            sexo?: string | null;
+            /** Antecedente Familiar Cancer Tiroideo */
+            antecedente_familiar_cancer_tiroideo?: boolean | null;
+            /** Composicion Nodulo */
+            composicion_nodulo?: string | null;
+            /** Ecogenicidad */
+            ecogenicidad?: string | null;
+            /** Forma Nodulo */
+            forma_nodulo?: string | null;
+            /** Margenes Nodulo */
+            margenes_nodulo?: string | null;
+            /** Focos Ecogenicos */
+            focos_ecogenicos?: string[] | null;
+            /** Resultado Histopatologico */
+            resultado_histopatologico?: string | null;
+            /** Estado Malignidad */
+            estado_malignidad?: string | null;
         };
         /** FichaEstadoOut */
         FichaEstadoOut: {
@@ -1827,6 +1865,72 @@ export interface components {
             cerrada_por_id: string | null;
             /** Cerrada Por Nombre */
             cerrada_por_nombre: string | null;
+            ficha: components["schemas"]["FichaOut"] | null;
+        };
+        /**
+         * FichaOut
+         * @description Valores guardados de la ficha, con la edad y el puntaje derivados.
+         */
+        FichaOut: {
+            /**
+             * Caso Id
+             * Format: uuid
+             */
+            caso_id: string;
+            /** Tsh */
+            tsh: string | null;
+            /** Tsh Unidad */
+            tsh_unidad: string | null;
+            /** Tsh Fecha */
+            tsh_fecha: string | null;
+            /** T3 */
+            t3: string | null;
+            /** T3 Unidad */
+            t3_unidad: string | null;
+            /** T3 Fecha */
+            t3_fecha: string | null;
+            /** T4 */
+            t4: string | null;
+            /** T4 Unidad */
+            t4_unidad: string | null;
+            /** T4 Fecha */
+            t4_fecha: string | null;
+            /** Tamano Nodulo Mm */
+            tamano_nodulo_mm: string | null;
+            /** Lateralidad */
+            lateralidad: string | null;
+            /** Edad Anios */
+            edad_anios: number | null;
+            /** Sexo */
+            sexo: string | null;
+            /** Antecedente Familiar Cancer Tiroideo */
+            antecedente_familiar_cancer_tiroideo: boolean | null;
+            /** Composicion Nodulo */
+            composicion_nodulo: string | null;
+            /** Ecogenicidad */
+            ecogenicidad: string | null;
+            /** Forma Nodulo */
+            forma_nodulo: string | null;
+            /** Margenes Nodulo */
+            margenes_nodulo: string | null;
+            /** Focos Ecogenicos */
+            focos_ecogenicos: string[] | null;
+            /** Tirads Puntaje */
+            tirads_puntaje: number | null;
+            /** Tirads */
+            tirads: string | null;
+            /** Bethesda */
+            bethesda: string | null;
+            /** Resultado Histopatologico */
+            resultado_histopatologico: string | null;
+            /** Estado Malignidad */
+            estado_malignidad: string | null;
+            /** Cie10 */
+            cie10: string | null;
+            /** Tipo Diagnostico */
+            tipo_diagnostico: string | null;
+            /** Tipo Consulta */
+            tipo_consulta: string | null;
         };
         /**
          * FiltroCasos
@@ -4187,6 +4291,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModeloOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estado_paquete_modelos_ia_paquetes__subida_id__estado_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subida_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

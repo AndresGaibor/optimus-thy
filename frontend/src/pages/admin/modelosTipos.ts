@@ -1,4 +1,4 @@
-import type { EtapaSubida } from '../../api/modelos';
+import type { EtapaSubida, ProgresoServidor } from '../../api/modelos';
 
 export type OperacionModelos = 'subida' | 'activacion' | null;
 
@@ -16,4 +16,5 @@ export interface ParametrosSubida {
   version: string;
   alProgreso?: (fraccion: number, bytes: number) => void;
   alEtapa?: (etapa: EtapaSubida) => void;
+  alProgresoServidor?: (datos: ProgresoServidor) => void;
 }

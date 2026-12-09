@@ -74,7 +74,7 @@ describe('exportación de la bitácora', () => {
     await montarConTabla();
 
     await usuario.selectOptions(screen.getByLabelText('Usuario'), 'u-ana');
-    await usuario.selectOptions(screen.getByLabelText('Evento'), 'SESSION_START');
+    await usuario.selectOptions(screen.getByLabelText('Evento'), 'AUTH.SESSION_START');
     await usuario.type(screen.getByLabelText('Desde'), '2026-06-01');
     await usuario.click(screen.getByRole('button', { name: 'Exportar CSV' }));
 
@@ -85,7 +85,7 @@ describe('exportación de la bitácora', () => {
       expect(llamada).toBeDefined();
       const url = urlDe(llamada?.[0]);
       expect(url).toContain('usuario=u-ana');
-      expect(url).toContain('accion=SESSION_START');
+      expect(url).toContain('accion=AUTH.SESSION_START');
       expect(url).toContain('desde=2026-06-01');
     });
     expect(crearUrl).toHaveBeenCalledWith(expect.any(Blob));

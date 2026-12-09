@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { EtapaSubida } from '../../api/modelos';
+import type { EtapaSubida, ProgresoServidor } from '../../api/modelos';
 import { mensajeDeFallo, validarPaquete } from './modelosIA';
 
 export interface DatosSubida {
@@ -8,6 +8,7 @@ export interface DatosSubida {
   version: string;
   alProgreso: (fraccion: number, bytes: number) => void;
   alEtapa: (etapa: EtapaSubida) => void;
+  alProgresoServidor: (datos: ProgresoServidor) => void;
 }
 
 /** Estado del formulario de subida y su envío, sin depender de la página. */
@@ -18,6 +19,7 @@ export function useSubidaModelo(alSubir: (datos: DatosSubida) => Promise<unknown
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const [etapa, setEtapa] = useState<EtapaSubida | null>(null);
+  const [progresoServidor, setProgresoServidor] = useState<ProgresoServidor | null>(null);
   const [fraccion, setFraccion] = useState(0);
   const [bytes, setBytes] = useState(0);
   const [enviando, setEnviando] = useState(false);
@@ -52,6 +54,7 @@ export function useSubidaModelo(alSubir: (datos: DatosSubida) => Promise<unknown
     setErrorArchivo(null);
     setErrorEnvio(null);
     setEtapa(null);
+    setProgresoServidor(null);
     setFraccion(0);
     setBytes(0);
   }, []);
@@ -68,6 +71,7 @@ export function useSubidaModelo(alSubir: (datos: DatosSubida) => Promise<unknown
     setEnviando(true);
     setErrorEnvio(null);
     setEtapa('preparando');
+    setProgresoServidor(null);
     setFraccion(0);
     setBytes(0);
     try {
@@ -80,6 +84,7 @@ export function useSubidaModelo(alSubir: (datos: DatosSubida) => Promise<unknown
           setBytes(transferidos);
         },
         alEtapa: setEtapa,
+        alProgresoServidor: setProgresoServidor,
       });
       limpiar();
       return true;
@@ -100,6 +105,7 @@ export function useSubidaModelo(alSubir: (datos: DatosSubida) => Promise<unknown
     errorArchivo,
     errorEnvio,
     etapa,
+    progresoServidor,
     fraccion,
     bytes,
     enviando,

@@ -2,8 +2,6 @@ import { Copy, Pencil, ShieldCheck, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import type { OrdenUsuarios, Usuario } from '../../api/usuarios';
 import { RolesTexto } from './RolesTexto';
-import { useEsMovil } from './useEsMovil';
-import { Button } from '../../design-system/components/atoms/Button';
 import {
   Table,
   TableBody,
@@ -48,7 +46,6 @@ export function UsuariosTabla({
   cambiandoEstadoId = null,
 }: UsuariosTablaProps) {
   const [copiado, setCopiado] = useState<string | null>(null);
-  const movil = useEsMovil();
 
   const copiarCorreo = async (correo: string) => {
     try {
@@ -98,7 +95,7 @@ export function UsuariosTabla({
               className="hidden w-(--table-col-estado) sm:table-cell"
             />
             <TableHead className="w-10 px-1 sm:w-(--table-col-acciones-usuarios) sm:px-2">
-              <span className="sr-only sm:not-sr-only">Acciones</span>
+              <span className="sr-only">Acciones</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -151,30 +148,16 @@ export function UsuariosTabla({
                 </TableCell>
                 <TableCell className="px-0.5 py-2 align-middle">
                   <div className="flex items-center gap-0.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEditar(usuario)}
-                      aria-label={`Editar usuario ${usuario.correo}`}
-                      className="hidden whitespace-nowrap text-primary hover:text-primary sm:inline-flex"
-                    >
-                      <Pencil aria-hidden="true" className="size-4" />
-                      Editar
-                    </Button>
                     <ActionsMenu
                       label={`Acciones de ${usuario.correo}`}
                       busy={estadoEnCurso}
                       items={[
-                        ...(movil
-                          ? [
-                              {
-                                label: 'Editar',
-                                accessibleLabel: `Editar usuario ${usuario.correo}`,
-                                icon: Pencil,
-                                onSelect: () => onEditar(usuario),
-                              },
-                            ]
-                          : []),
+                        {
+                          label: 'Editar',
+                          accessibleLabel: `Editar usuario ${usuario.correo}`,
+                          icon: Pencil,
+                          onSelect: () => onEditar(usuario),
+                        },
                         {
                           label: 'Gestionar roles',
                           accessibleLabel: `Gestionar roles de ${usuario.correo}`,

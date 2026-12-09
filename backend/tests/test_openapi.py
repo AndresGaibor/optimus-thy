@@ -43,3 +43,23 @@ def test_openapi_has_no_secrets() -> None:
     text = CONTRACT.read_text()
     for secret in ("password_hash", "session_token", "token_hash"):
         assert secret not in text
+
+
+def test_publica_las_variables_clinicas_de_la_ficha() -> None:
+    esquemas = _load_contract()["components"]["schemas"]
+    propiedades = esquemas["FichaOut"]["properties"]
+    for nombre in (
+        "edad_anios",
+        "sexo",
+        "antecedente_familiar_cancer_tiroideo",
+        "composicion_nodulo",
+        "ecogenicidad",
+        "forma_nodulo",
+        "margenes_nodulo",
+        "focos_ecogenicos",
+        "tirads_puntaje",
+        "resultado_histopatologico",
+        "estado_malignidad",
+    ):
+        assert nombre in propiedades, nombre
+    assert "ficha" in esquemas["FichaEstadoOut"]["properties"]

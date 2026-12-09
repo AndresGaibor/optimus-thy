@@ -14,7 +14,7 @@ import { SignificadoDeResultados } from './modelo/SignificadoDeResultados';
  */
 export function ExplicacionModeloPage() {
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         eyebrow="Apoyo a la decisión"
         title="Cómo funciona el modelo y cuáles son sus límites"

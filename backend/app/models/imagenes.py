@@ -76,6 +76,10 @@ class ModeloIA(Base):
         onupdate=sa.func.now(),
     )
 
+    __table_args__ = (
+        sa.Index("uq_modelos_ia_activo", "activo", unique=True, postgresql_where=sa.text("activo")),
+    )
+
     inferencias: Mapped[list[Inferencia]] = relationship(back_populates="modelo_ia")
 
 

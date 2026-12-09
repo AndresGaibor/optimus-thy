@@ -1,12 +1,12 @@
 import { client } from './client';
+import type { components } from './schema';
 
-export interface EstadoFicha {
-  caso_id: string;
-  registrada: boolean;
-  cerrada_en: string | null;
-  cerrada_por_id: string | null;
-  cerrada_por_nombre: string | null;
-}
+type Esquemas = components['schemas'];
+
+/** Estado de la ficha y, cuando existe, sus valores guardados. */
+export type EstadoFicha = Esquemas['FichaEstadoOut'];
+export type Ficha = Esquemas['FichaOut'];
+export type CambiosFicha = Esquemas['FichaCambio'];
 
 export interface VersionFicha {
   version: number;
@@ -18,12 +18,23 @@ export interface VersionFicha {
   despues: Record<string, string | null>;
 }
 
+export type ResultadoGuardadoFicha =
+  { ok: true; estado: EstadoFicha } | { ok: false; status: number; mensaje: string };
+
+function mensajeDelServidor(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null;
+  const detalle = (error as Record<string, unknown>).error;
+  if (!detalle || typeof detalle !== 'object') return null;
+  const mensaje = (detalle as Record<string, unknown>).message;
+  return typeof mensaje === 'string' && mensaje.trim() !== '' ? mensaje : null;
+}
+
 export async function obtenerEstadoFicha(casoId: string): Promise<EstadoFicha> {
   const { data, error } = await client.GET('/casos/{caso_id}/ficha', {
     params: { path: { caso_id: casoId } },
   });
   if (error || !data) throw new Error('No se pudo cargar el estado de la ficha.');
-  return data as unknown as EstadoFicha;
+  return data as EstadoFicha;
 }
 
 export async function obtenerHistorialFicha(casoId: string): Promise<VersionFicha[]> {
@@ -34,12 +45,30 @@ export async function obtenerHistorialFicha(casoId: string): Promise<VersionFich
   return data.items as unknown as VersionFicha[];
 }
 
+export async function actualizarFicha(
+  casoId: string,
+  cambios: CambiosFicha,
+): Promise<ResultadoGuardadoFicha> {
+  const { data, error, response } = await client.PATCH('/casos/{caso_id}/ficha', {
+    params: { path: { caso_id: casoId } },
+    body: cambios,
+  });
+  if (error || !data) {
+    return {
+      ok: false,
+      status: response.status,
+      mensaje: mensajeDelServidor(error) ?? 'No se pudo guardar la ficha clínica.',
+    };
+  }
+  return { ok: true, estado: data as EstadoFicha };
+}
+
 export async function cerrarFicha(casoId: string): Promise<EstadoFicha> {
   const { data, error } = await client.POST('/casos/{caso_id}/ficha/cerrar', {
     params: { path: { caso_id: casoId } },
   });
   if (error || !data) throw new Error('No se pudo cerrar la ficha.');
-  return data as unknown as EstadoFicha;
+  return data as EstadoFicha;
 }
 
 export async function reabrirFicha(casoId: string): Promise<EstadoFicha> {
@@ -47,5 +76,5 @@ export async function reabrirFicha(casoId: string): Promise<EstadoFicha> {
     params: { path: { caso_id: casoId } },
   });
   if (error || !data) throw new Error('No se pudo reabrir la ficha.');
-  return data as unknown as EstadoFicha;
+  return data as EstadoFicha;
 }

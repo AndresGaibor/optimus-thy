@@ -44,7 +44,7 @@ export function HistorialFichaTabla({
     <DataPanel
       filters={
         <div className="flex flex-col gap-1">
-          <h3 className="text-base font-semibold text-foreground">Historial de versiones</h3>
+          <h2 className="text-base font-semibold text-foreground">Historial de versiones</h2>
           <p className="text-small text-muted-foreground">Autor, fecha y campos de cada cambio.</p>
         </div>
       }

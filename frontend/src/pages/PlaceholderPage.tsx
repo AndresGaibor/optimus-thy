@@ -11,7 +11,7 @@ export function PlaceholderPage({ titulo }: { titulo: string }) {
   const { rolActivo } = useSession();
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title={titulo}
         description="Este módulo se habilita con la historia correspondiente."

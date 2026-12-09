@@ -60,7 +60,10 @@ CLAVES_DE_DETALLE: Final[frozenset[str]] = frozenset(
 )
 
 #: Un valor de texto es un código: sin espacios, sin acentos y corto.
-_CODIGO_RE = re.compile(r"^[A-Za-z0-9_.:@/+-]{1,64}$")
+_CODIGO_RE = re.compile(r"^[A-Za-z0-9_.:@/+-]+$")
+#: ``changed_fields`` enumera nombres de campo completos y puede superar el límite.
+_MAX_CODIGO = 64
+_MAX_CAMPOS_CAMBIADOS = 512
 _IP_RE = re.compile(r"^[0-9a-fA-F:.]{3,45}$")
 
 _MAX_AGENTE = 255
@@ -80,7 +83,8 @@ def _validar_detalles(detalles: Mapping[str, Detalle] | None) -> dict[str, Detal
     limpios: dict[str, Detalle] = {}
     for clave, valor in detalles.items():
         if isinstance(valor, str):
-            if not _CODIGO_RE.match(valor):
+            limite = _MAX_CAMPOS_CAMBIADOS if clave == "changed_fields" else _MAX_CODIGO
+            if len(valor) > limite or not _CODIGO_RE.match(valor):
                 raise AuditError(f"El detalle «{clave}» solo admite códigos, no texto libre")
         elif not isinstance(valor, (int, float, bool, uuid.UUID)):
             raise AuditError(f"El detalle «{clave}» tiene un tipo no permitido")

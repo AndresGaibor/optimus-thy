@@ -10,20 +10,46 @@ export interface TableroOut {
     usuarios: number;
   };
   actividad: { accion: string; total: number; ultima: string }[];
+  actividad_diaria: { fecha: string; total: number }[];
   servicios: {
     nombre: 'base_datos' | 'servicio_ia' | 'almacenamiento';
     estado: 'ok' | 'degradado' | 'caido';
   }[];
 }
 
+function hace(dias: number, horas = 0): string {
+  return new Date(Date.now() - dias * 86_400_000 - horas * 3_600_000).toISOString();
+}
+
+function fechaLocal(fecha: Date): string {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
+const hoy = new Date();
+const actividadDiaria = [12, 8, 0, 17, 9, 14, 6].map((total, indice) => {
+  const fecha = new Date(hoy);
+  fecha.setDate(fecha.getDate() - (6 - indice));
+  return { fecha: fechaLocal(fecha), total };
+});
+
 export const tableroOk: TableroOut = {
   volumen: { pacientes: 1284, casos: 967, imagenes: 3421, inferencias: 1890, usuarios: 47 },
   actividad: [
-    { accion: 'AUTH.SESSION_START', total: 214, ultima: '2026-11-29T08:45:00Z' },
-    { accion: 'CLINICAL.RECORD_UPDATE', total: 96, ultima: '2026-11-29T08:12:00Z' },
-    { accion: 'ADMIN.RIGHTS_REQUEST_READ', total: 7, ultima: '2026-11-28T16:30:00Z' },
-    { accion: 'ACCION.DESCONOCIDA', total: 2, ultima: '2026-11-28T09:10:00Z' },
+    { accion: 'AUTH.SESSION_START', total: 214, ultima: hace(0, 1) },
+    { accion: 'CLINICAL.RECORD_UPDATE', total: 96, ultima: hace(0, 3) },
+    { accion: 'FILES.IMAGE_READ', total: 44, ultima: hace(1, 2) },
+    { accion: 'PATIENTS.PATIENT_READ', total: 39, ultima: hace(1, 5) },
+    { accion: 'ADMIN.USER_UPDATE', total: 18, ultima: hace(2, 1) },
+    { accion: 'INFERENCE.INFERENCE_READ', total: 12, ultima: hace(2, 4) },
+    { accion: 'RESEARCH.DATASET_READ', total: 9, ultima: hace(3, 3) },
+    { accion: 'ADMIN.RIGHTS_REQUEST_READ', total: 7, ultima: hace(4, 2) },
+    { accion: 'AUDIT.AUDIT_READ', total: 5, ultima: hace(5, 1) },
+    { accion: 'ACCION.DESCONOCIDA', total: 2, ultima: hace(6, 2) },
   ],
+  actividad_diaria: actividadDiaria,
   servicios: [
     { nombre: 'base_datos', estado: 'ok' },
     { nombre: 'servicio_ia', estado: 'degradado' },
@@ -32,10 +58,9 @@ export const tableroOk: TableroOut = {
 };
 
 /** Handler sintético del tablero administrativo para el arnés de flujos. */
-export function crearHandlerTablero(escenario: EscenarioApi) {
-  return http.get(/\/(?:api\/)?administrador\/tablero(?:\?.*)?$/, async () => {
-    if (escenario === 'cargando') await delay('infinite');
-    if (escenario === 'lento') await delay(1500);
+export function crearHandlerTablero(escenario: EscenarioApi = 'ok') {
+  return http.get(/\/administrador\/tablero(?:\?.*)?$/, async () => {
+    await delay(escenario === 'lento' ? 1500 : 250);
     if (escenario === 'noAutenticado' || escenario === 'sesionExpirada') {
       return HttpResponse.json(
         { error: { code: 'unauthenticated', message: 'No autenticado' }, request_id: 'demo' },
@@ -52,6 +77,7 @@ export function crearHandlerTablero(escenario: EscenarioApi) {
       return HttpResponse.json<TableroOut>({
         volumen: { pacientes: 0, casos: 0, imagenes: 0, inferencias: 0, usuarios: 0 },
         actividad: [],
+        actividad_diaria: actividadDiaria.map((dia) => ({ ...dia, total: 0 })),
         servicios: [],
       });
     }

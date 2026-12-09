@@ -9,6 +9,7 @@ const obtener = vi.mocked(obtenerTablero);
 const datos: TableroAdministrador = {
   volumen: { pacientes: 3, casos: 2, imagenes: 4, inferencias: 1, usuarios: 5 },
   actividad: [{ accion: 'AUTH.SESSION_START', total: 2, ultima: '2026-11-25T10:00:00Z' }],
+  actividad_diaria: [{ fecha: '2026-11-25', total: 2 }],
   servicios: [
     { nombre: 'base_datos', estado: 'ok' },
     { nombre: 'servicio_ia', estado: 'degradado' },
@@ -32,8 +33,8 @@ describe('tablero del administrador', () => {
     renderTablero();
 
     expect(screen.getByText('Cargando el tablero')).toBeInTheDocument();
-    expect(await screen.findByText('Inicio de sesión')).toBeInTheDocument();
-    expect(screen.getByText('AUTH.SESSION_START')).toBeInTheDocument();
+    expect(await screen.findByText('Sesión iniciada')).toBeInTheDocument();
+    expect(screen.queryByText('AUTH.SESSION_START')).toBeNull();
     expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('Servicio de IA')).toBeInTheDocument();
     expect(screen.getByText('Degradado')).toBeInTheDocument();
@@ -46,7 +47,7 @@ describe('tablero del administrador', () => {
     });
     obtener.mockResolvedValueOnce(datos).mockReturnValueOnce(pendiente);
     renderTablero();
-    await screen.findByText('Inicio de sesión');
+    await screen.findByText('Sesión iniciada');
 
     const actualizar = screen.getByRole('button', { name: 'Actualizar' });
     fireEvent.click(actualizar);
@@ -55,7 +56,7 @@ describe('tablero del administrador', () => {
     expect(actualizar).toBeDisabled();
     resolver(datos);
     await waitFor(() => expect(actualizar).toBeEnabled());
-    expect(screen.getByText('Inicio de sesión')).toBeInTheDocument();
+    expect(screen.getByText('Sesión iniciada')).toBeInTheDocument();
   });
 
   it('avisa del servicio caído y conserva el código desconocido', async () => {
@@ -68,14 +69,13 @@ describe('tablero del administrador', () => {
 
     expect(await screen.findByText('Servicio caído')).toBeInTheDocument();
     expect(screen.getByText('Base de datos está caído.')).toBeInTheDocument();
-    expect(screen.getByText('Otro evento')).toBeInTheDocument();
     expect(screen.getByText('ACCION.DESCONOCIDA')).toBeInTheDocument();
   });
 
   it('identifica los datos previos cuando falla una actualización', async () => {
     obtener.mockResolvedValueOnce(datos).mockRejectedValueOnce(new Error('fallo de red'));
     renderTablero();
-    await screen.findByText('Inicio de sesión');
+    await screen.findByText('Sesión iniciada');
 
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
 
@@ -84,7 +84,7 @@ describe('tablero del administrador', () => {
         'No se pudo actualizar. Se muestran los datos de la última carga satisfactoria.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Inicio de sesión')).toBeInTheDocument();
+    expect(screen.getByText('Sesión iniciada')).toBeInTheDocument();
   });
 
   it('no muestra aviso cuando todos los servicios están operativos', async () => {
@@ -104,7 +104,7 @@ describe('tablero del administrador', () => {
     renderTablero();
 
     expect(
-      await screen.findByText('No hay información de servicios disponible'),
+      await screen.findByText('No hay información de servicios disponible.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Servicio caído')).not.toBeInTheDocument();
   });
@@ -125,7 +125,7 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Fecha no disponible')).toBeInTheDocument();
+    expect(await screen.findByText('Última actividad no disponible')).toBeInTheDocument();
   });
 
   it('mapea las solicitudes de derechos sin traducir códigos desconocidos', async () => {
@@ -151,18 +151,18 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Consulta de solicitud de derechos')).toBeInTheDocument();
-    expect(screen.getByText('Creación de solicitud de derechos')).toBeInTheDocument();
-    expect(screen.getByText('Actualización de solicitud de derechos')).toBeInTheDocument();
-    expect(screen.getByText('ADMIN.RIGHTS_REQUEST_READ')).toBeInTheDocument();
+    expect(await screen.findByText('Consultó una solicitud de derechos')).toBeInTheDocument();
+    expect(screen.getByText('Registró una solicitud de derechos')).toBeInTheDocument();
+    expect(screen.getByText('Actualizó una solicitud de derechos')).toBeInTheDocument();
+    expect(screen.queryByText('ADMIN.RIGHTS_REQUEST_READ')).toBeNull();
   });
 
   it('enlaza a la auditoría autorizada', async () => {
     obtener.mockResolvedValue(datos);
     renderTablero();
 
-    const enlace = await screen.findByRole('link', { name: 'Ver auditoría' });
-    expect(enlace).toHaveAttribute('href', '/administrador/auditoria');
+    const enlace = await screen.findByRole('link', { name: 'Ver toda la auditoría' });
+    expect(enlace.getAttribute('href')).toContain('/administrador/auditoria?');
   });
 
   it('permite reintentar cuando falla la carga inicial', async () => {
@@ -172,6 +172,6 @@ describe('tablero del administrador', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(obtener).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('Inicio de sesión')).toBeInTheDocument();
+    expect(await screen.findByText('Sesión iniciada')).toBeInTheDocument();
   });
 });

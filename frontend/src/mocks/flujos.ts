@@ -1,5 +1,10 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crearHandlersDatos, errorApi, type ErrorResponse } from './handlers';
+import {
+  crearHandlersDatos,
+  errorApi,
+  type ErrorResponse,
+  type EscenarioApi,
+} from './handlers';
 
 /**
  * Handlers de flujo con sesión en memoria para historias interactivas de Storybook.
@@ -16,6 +21,8 @@ export interface OpcionesFlujo {
   rolActivo?: RolBackendFlujo;
   correo?: string;
   nombre?: string;
+  /** Escenario de datos para el modo demostración. */
+  escenario?: EscenarioApi;
 }
 
 interface SesionFlujo {
@@ -152,6 +159,6 @@ export function crearHandlersFlujo(opciones?: OpcionesFlujo): HttpHandler[] {
     logout,
     recuperacion,
     confirmarRecuperacion,
-    ...crearHandlersDatos('ok'),
+    ...crearHandlersDatos(opciones?.escenario ?? 'ok'),
   ];
 }

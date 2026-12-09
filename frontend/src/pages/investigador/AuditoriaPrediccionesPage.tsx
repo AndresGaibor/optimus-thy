@@ -31,7 +31,7 @@ export function AuditoriaPrediccionesPage() {
   }, []);
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Predicciones auditadas"
         description="Caso por caso: predicción del modelo, referencia clínica y diferencia."

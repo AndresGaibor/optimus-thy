@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -22,6 +24,71 @@ from app.models.usuarios import Usuario
 
 router = APIRouter(tags=["fichas"])
 
+#: Valores admitidos de TI-RADS y de Bethesda (HU-041).
+TIRADS_ADMITIDOS: tuple[str, ...] = ("TR1", "TR2", "TR3", "TR4", "TR5")
+BETHESDA_ADMITIDOS: tuple[str, ...] = ("I", "II", "III", "IV", "V", "VI")
+
+#: Variables demográficas (RF-CLI-01).
+SEXOS_ADMITIDOS: tuple[str, ...] = ("femenino", "masculino", "intersexual", "no_especificado")
+
+#: Características ecográficas ACR TI-RADS.
+COMPOSICIONES_ADMITIDAS: tuple[str, ...] = ("quistico", "esponjiforme", "mixto", "solido")
+ECOGENICIDADES_ADMITIDAS: tuple[str, ...] = (
+    "anecoico",
+    "hiperecoico",
+    "isoecoico",
+    "hipoecoico",
+    "muy_hipoecoico",
+)
+FORMAS_ADMITIDAS: tuple[str, ...] = ("mas_ancha_que_alta", "mas_alta_que_ancha")
+MARGENES_ADMITIDOS: tuple[str, ...] = (
+    "lisos",
+    "mal_definidos",
+    "lobulados",
+    "irregulares",
+    "extension_extratiroidea",
+)
+FOCOS_ADMITIDOS: tuple[str, ...] = (
+    "ninguno",
+    "puntiformes",
+    "macrocalcificaciones",
+    "calcificaciones_perifericas",
+)
+
+#: Resultado diagnóstico de referencia y estado de malignidad del nódulo.
+HISTOPATOLOGICOS_ADMITIDOS: tuple[str, ...] = ("benigno", "maligno", "no_concluyente")
+ESTADOS_MALIGNIDAD: tuple[str, ...] = ("benigno", "maligno")
+
+#: Puntos ACR TI-RADS por característica; los focos no se suman entre sí.
+PUNTOS_COMPOSICION: dict[str, int] = {
+    "quistico": 0,
+    "esponjiforme": 0,
+    "mixto": 1,
+    "solido": 2,
+}
+PUNTOS_ECOGENICIDAD: dict[str, int] = {
+    "anecoico": 0,
+    "hiperecoico": 1,
+    "isoecoico": 1,
+    "hipoecoico": 2,
+    "muy_hipoecoico": 3,
+}
+PUNTOS_FORMA: dict[str, int] = {"mas_ancha_que_alta": 0, "mas_alta_que_ancha": 3}
+PUNTOS_MARGENES: dict[str, int] = {
+    "lisos": 0,
+    "mal_definidos": 0,
+    "lobulados": 2,
+    "irregulares": 2,
+    "extension_extratiroidea": 3,
+}
+PUNTOS_FOCOS: dict[str, int] = {
+    "ninguno": 0,
+    "macrocalcificaciones": 2,
+    "calcificaciones_perifericas": 2,
+    "puntiformes": 3,
+}
+
+#: Campos que puede registrar o corregir un usuario en la ficha.
 CAMPOS_EDITABLES = (
     "tsh",
     "tsh_unidad",
@@ -34,12 +101,24 @@ CAMPOS_EDITABLES = (
     "t4_fecha",
     "tamano_nodulo_mm",
     "lateralidad",
+    "sexo",
+    "antecedente_familiar_cancer_tiroideo",
+    "composicion_nodulo",
+    "ecogenicidad",
+    "forma_nodulo",
+    "margenes_nodulo",
+    "focos_ecogenicos",
     "tirads",
     "bethesda",
+    "resultado_histopatologico",
+    "estado_malignidad",
     "cie10",
     "tipo_diagnostico",
     "tipo_consulta",
 )
+
+#: Campos del snapshot de versión: los editables más los derivados.
+CAMPOS_DE_FICHA = (*CAMPOS_EDITABLES, "edad_anios", "tirads_puntaje")
 
 
 class FichaCambio(BaseModel):
@@ -63,6 +142,48 @@ class FichaCambio(BaseModel):
     cie10: str | None = None
     tipo_diagnostico: str | None = None
     tipo_consulta: str | None = None
+    sexo: str | None = None
+    antecedente_familiar_cancer_tiroideo: bool | None = None
+    composicion_nodulo: str | None = None
+    ecogenicidad: str | None = None
+    forma_nodulo: str | None = None
+    margenes_nodulo: str | None = None
+    focos_ecogenicos: list[str] | None = None
+    resultado_histopatologico: str | None = None
+    estado_malignidad: str | None = None
+
+
+class FichaOut(BaseModel):
+    """Valores guardados de la ficha, con la edad y el puntaje derivados."""
+
+    caso_id: uuid.UUID
+    tsh: Decimal | None
+    tsh_unidad: str | None
+    tsh_fecha: date | None
+    t3: Decimal | None
+    t3_unidad: str | None
+    t3_fecha: date | None
+    t4: Decimal | None
+    t4_unidad: str | None
+    t4_fecha: date | None
+    tamano_nodulo_mm: Decimal | None
+    lateralidad: str | None
+    edad_anios: int | None
+    sexo: str | None
+    antecedente_familiar_cancer_tiroideo: bool | None
+    composicion_nodulo: str | None
+    ecogenicidad: str | None
+    forma_nodulo: str | None
+    margenes_nodulo: str | None
+    focos_ecogenicos: list[str] | None
+    tirads_puntaje: int | None
+    tirads: str | None
+    bethesda: str | None
+    resultado_histopatologico: str | None
+    estado_malignidad: str | None
+    cie10: str | None
+    tipo_diagnostico: str | None
+    tipo_consulta: str | None
 
 
 class FichaEstadoOut(BaseModel):
@@ -71,6 +192,7 @@ class FichaEstadoOut(BaseModel):
     cerrada_en: datetime | None
     cerrada_por_id: uuid.UUID | None
     cerrada_por_nombre: str | None
+    ficha: FichaOut | None
 
 
 class VersionFichaOut(BaseModel):
@@ -116,27 +238,166 @@ def _buscar_caso(
 def _texto(valor: object) -> str | None:
     if valor is None:
         return None
+    if isinstance(valor, bool):
+        return "Sí" if valor else "No"
+    if isinstance(valor, list):
+        return ", ".join(str(item) for item in valor) if valor else None
     if isinstance(valor, date):
         return valor.isoformat()
     return str(valor)
 
 
+def _normalizar(texto: str) -> str:
+    sin_acentos = "".join(
+        letra for letra in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(letra)
+    )
+    return re.sub(r"[\s-]+", "_", sin_acentos.strip().lower())
+
+
+def _opcion_admitida(
+    valor: object,
+    *,
+    campo: str,
+    admitidos: tuple[str, ...],
+    alias: dict[str, str] | None = None,
+) -> tuple[str | None, str | None]:
+    if valor is None or str(valor).strip() == "":
+        return None, None
+    indice = {_normalizar(item): item for item in admitidos}
+    normalizado = _normalizar(str(valor))
+    if alias and normalizado in alias:
+        normalizado = alias[normalizado]
+    if normalizado not in indice:
+        return None, (f"{campo}: «{valor}» no es válido; solo se admite {', '.join(admitidos)}.")
+    return indice[normalizado], None
+
+
+def _focos_admitidos(valor: object) -> tuple[list[str] | None, str | None]:
+    if valor is None:
+        return None, None
+    if not isinstance(valor, list):
+        return None, "focos ecogénicos: se espera una lista de hallazgos."
+    hallazgos: list[str] = []
+    for item in valor:
+        normalizado = _normalizar(str(item))
+        if normalizado not in FOCOS_ADMITIDOS:
+            return None, (
+                f"focos ecogénicos: «{item}» no es válido; solo se admite "
+                f"{', '.join(FOCOS_ADMITIDOS)}."
+            )
+        if normalizado not in hallazgos:
+            hallazgos.append(normalizado)
+    if not hallazgos:
+        return None, None
+    if "ninguno" in hallazgos and len(hallazgos) > 1:
+        return None, "focos ecogénicos: «ninguno» no puede combinarse con otros hallazgos."
+    return hallazgos, None
+
+
+def _puntaje_tirads(ficha: FichaClinica) -> int | None:
+    if (
+        ficha.composicion_nodulo is None
+        or ficha.ecogenicidad is None
+        or ficha.forma_nodulo is None
+        or ficha.margenes_nodulo is None
+        or not ficha.focos_ecogenicos
+    ):
+        return None
+    return (
+        PUNTOS_COMPOSICION[ficha.composicion_nodulo]
+        + PUNTOS_ECOGENICIDAD[ficha.ecogenicidad]
+        + PUNTOS_FORMA[ficha.forma_nodulo]
+        + PUNTOS_MARGENES[ficha.margenes_nodulo]
+        + max(PUNTOS_FOCOS[foco] for foco in ficha.focos_ecogenicos)
+    )
+
+
+def _edad_al_incluir(caso: Caso) -> int | None:
+    identidad = caso.paciente.identidad if caso.paciente is not None else None
+    if identidad is None or not identidad.fecha_nacimiento_cifrada:
+        return None
+    try:
+        nacimiento = date.fromisoformat(str(identidad.fecha_nacimiento_cifrada)[:10])
+    except ValueError:
+        return None
+    inclucion = caso.creado_en.date() if caso.creado_en else date.today()
+    edad = inclucion.year - nacimiento.year
+    if (inclucion.month, inclucion.day) < (nacimiento.month, nacimiento.day):
+        edad -= 1
+    if edad < 0 or edad > 120:
+        return None
+    return edad
+
+
+def _validar_malignidad(ficha: FichaClinica) -> str | None:
+    soporte_benigno = ficha.bethesda == "II" or ficha.resultado_histopatologico == "benigno"
+    soporte_maligno = ficha.bethesda in ("V", "VI") or ficha.resultado_histopatologico == "maligno"
+    if soporte_benigno and soporte_maligno:
+        return "estado de malignidad: las referencias diagnósticas se contradicen."
+    if ficha.estado_malignidad == "benigno" and not soporte_benigno:
+        return (
+            "estado de malignidad: se requiere Bethesda II o histopatología benigna para benigno; "
+            "Bethesda V o VI o histopatología maligna para maligno."
+        )
+    if ficha.estado_malignidad == "maligno" and not soporte_maligno:
+        return (
+            "estado de malignidad: se requiere Bethesda V o VI o histopatología maligna "
+            "para maligno."
+        )
+    return None
+
+
 def _instantanea(ficha: FichaClinica) -> dict[str, str | None]:
-    return {campo: _texto(getattr(ficha, campo)) for campo in CAMPOS_EDITABLES}
+    return {campo: _texto(getattr(ficha, campo)) for campo in CAMPOS_DE_FICHA}
+
+
+def _ficha_out(ficha: FichaClinica, caso: Caso) -> FichaOut:
+    edad = ficha.edad_anios if ficha.edad_anios is not None else _edad_al_incluir(caso)
+    return FichaOut(
+        caso_id=ficha.caso_id,
+        tsh=ficha.tsh,
+        tsh_unidad=ficha.tsh_unidad,
+        tsh_fecha=ficha.tsh_fecha,
+        t3=ficha.t3,
+        t3_unidad=ficha.t3_unidad,
+        t3_fecha=ficha.t3_fecha,
+        t4=ficha.t4,
+        t4_unidad=ficha.t4_unidad,
+        t4_fecha=ficha.t4_fecha,
+        tamano_nodulo_mm=ficha.tamano_nodulo_mm,
+        lateralidad=ficha.lateralidad,
+        edad_anios=edad,
+        sexo=ficha.sexo,
+        antecedente_familiar_cancer_tiroideo=ficha.antecedente_familiar_cancer_tiroideo,
+        composicion_nodulo=ficha.composicion_nodulo,
+        ecogenicidad=ficha.ecogenicidad,
+        forma_nodulo=ficha.forma_nodulo,
+        margenes_nodulo=ficha.margenes_nodulo,
+        focos_ecogenicos=list(ficha.focos_ecogenicos) if ficha.focos_ecogenicos else None,
+        tirads_puntaje=ficha.tirads_puntaje,
+        tirads=ficha.tirads,
+        bethesda=ficha.bethesda,
+        resultado_histopatologico=ficha.resultado_histopatologico,
+        estado_malignidad=ficha.estado_malignidad,
+        cie10=ficha.cie10,
+        tipo_diagnostico=ficha.tipo_diagnostico,
+        tipo_consulta=ficha.tipo_consulta,
+    )
 
 
 def _estado(
     db: Session,
-    caso_id: uuid.UUID,
+    caso: Caso,
     ficha: FichaClinica | None,
 ) -> FichaEstadoOut:
     cerrada_por = db.get(Usuario, ficha.cerrada_por_id) if ficha and ficha.cerrada_por_id else None
     return FichaEstadoOut(
-        caso_id=caso_id,
+        caso_id=caso.id,
         registrada=ficha is not None,
         cerrada_en=ficha.cerrada_en if ficha else None,
         cerrada_por_id=ficha.cerrada_por_id if ficha else None,
         cerrada_por_nombre=cerrada_por.nombre if cerrada_por else None,
+        ficha=_ficha_out(ficha, caso) if ficha is not None else None,
     )
 
 
@@ -170,7 +431,7 @@ def obtener_estado_ficha(
     if caso is None:
         return _error(request, status.HTTP_404_NOT_FOUND, "not_found", "No encontrado")
     ficha = db.query(FichaClinica).filter(FichaClinica.caso_id == caso_id).first()
-    estado = _estado(db, caso_id, ficha)
+    estado = _estado(db, caso, ficha)
     _registrar_lectura(db, request, actual, caso_id, int(ficha is not None))
     return estado
 
@@ -254,13 +515,69 @@ def actualizar_ficha(
     nueva = ficha is None
     if ficha is None:
         ficha = FichaClinica(caso_id=caso.id)
+
+    errores: list[str] = []
+    aplicables = dict(valores)
+    opciones: tuple[tuple[str, tuple[str, ...], str, dict[str, str] | None], ...] = (
+        ("sexo", SEXOS_ADMITIDOS, "sexo", {"f": "femenino", "m": "masculino"}),
+        ("composicion_nodulo", COMPOSICIONES_ADMITIDAS, "composición del nódulo", None),
+        ("ecogenicidad", ECOGENICIDADES_ADMITIDAS, "ecogenicidad", None),
+        ("forma_nodulo", FORMAS_ADMITIDAS, "forma del nódulo", None),
+        ("margenes_nodulo", MARGENES_ADMITIDOS, "márgenes del nódulo", None),
+        (
+            "resultado_histopatologico",
+            HISTOPATOLOGICOS_ADMITIDOS,
+            "resultado histopatológico",
+            None,
+        ),
+        ("estado_malignidad", ESTADOS_MALIGNIDAD, "estado de malignidad", None),
+        ("tirads", TIRADS_ADMITIDOS, "TI-RADS", None),
+        ("bethesda", BETHESDA_ADMITIDOS, "Bethesda", None),
+    )
+    for campo, admitidos, etiqueta, alias in opciones:
+        if campo not in aplicables:
+            continue
+        opcion, error = _opcion_admitida(
+            aplicables[campo], campo=etiqueta, admitidos=admitidos, alias=alias
+        )
+        if error is not None:
+            errores.append(error)
+        else:
+            aplicables[campo] = opcion
+    if "focos_ecogenicos" in aplicables:
+        hallazgos, error = _focos_admitidos(aplicables["focos_ecogenicos"])
+        if error is not None:
+            errores.append(error)
+        else:
+            aplicables["focos_ecogenicos"] = hallazgos
+    if errores:
+        return _error(
+            request,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "validation_error",
+            " ".join(errores),
+        )
+
     antes = _instantanea(ficha)
-    for campo, valor in valores.items():
+    for campo, valor in aplicables.items():
         setattr(ficha, campo, valor)
+    # La edad y el puntaje ACR son derivados: los calcula el servidor.
+    ficha.edad_anios = _edad_al_incluir(caso)
+    ficha.tirads_puntaje = _puntaje_tirads(ficha)
+    error_malignidad = _validar_malignidad(ficha)
+    if error_malignidad is not None:
+        return _error(
+            request,
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "validation_error",
+            error_malignidad,
+        )
     despues = _instantanea(ficha)
-    campos_cambiados = sorted(campo for campo in valores if antes[campo] != despues[campo])
+    campos_cambiados = sorted(
+        campo for campo in CAMPOS_DE_FICHA if antes.get(campo) != despues.get(campo)
+    )
     if not campos_cambiados:
-        return _estado(db, caso_id, None if nueva else ficha)
+        return _estado(db, caso, None if nueva else ficha)
 
     if nueva:
         db.add(ficha)
@@ -278,7 +595,7 @@ def actualizar_ficha(
             autor_id=actual.usuario.id,
         )
     )
-    estado = _estado(db, caso_id, ficha)
+    estado = _estado(db, caso, ficha)
     registrar(
         db,
         request,
@@ -314,7 +631,7 @@ def cerrar_ficha(
         ficha.cerrada_en = datetime.now(UTC)
         ficha.cerrada_por_id = actual.usuario.id
         db.flush()
-        estado = _estado(db, caso_id, ficha)
+        estado = _estado(db, caso, ficha)
         registrar(
             db,
             request,
@@ -326,7 +643,7 @@ def cerrar_ficha(
             detalles={"changed_fields": "cerrada_en+cerrada_por_id"},
         )
         return estado
-    return _estado(db, caso_id, ficha)
+    return _estado(db, caso, ficha)
 
 
 @router.post("/casos/{caso_id}/ficha/reabrir", response_model=FichaEstadoOut)
@@ -351,7 +668,7 @@ def reabrir_ficha(
         ficha.cerrada_en = None
         ficha.cerrada_por_id = None
         db.flush()
-        estado = _estado(db, caso_id, ficha)
+        estado = _estado(db, caso, ficha)
         registrar(
             db,
             request,
@@ -363,4 +680,4 @@ def reabrir_ficha(
             detalles={"changed_fields": "cerrada_en+cerrada_por_id"},
         )
         return estado
-    return _estado(db, caso_id, ficha)
+    return _estado(db, caso, ficha)

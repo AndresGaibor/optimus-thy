@@ -47,6 +47,7 @@ export function useModelosIA() {
           parametros.version,
           parametros.alProgreso,
           parametros.alEtapa,
+          parametros.alProgresoServidor,
         );
         registrar(modelo);
         return modelo;

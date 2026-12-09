@@ -156,6 +156,26 @@ def test_los_detalles_rechazan_texto_libre(sesion: Session, detalles: dict[str, 
         )
 
 
+def test_changed_fields_admite_la_lista_completa_de_campos(sesion: Session) -> None:
+    """La lista de campos cambiados conserva los nombres aunque supere el código corto."""
+    campos = "+".join(["antecedente_familiar_cancer_tiroideo", "composicion_nodulo", "sexo"])
+    evento = AuditService(sesion).record(
+        AuditAction.PATIENT_READ,
+        AuditModule.PATIENTS,
+        detalles={"changed_fields": campos},
+    )
+    assert evento.detalles["changed_fields"] == campos
+
+
+def test_changed_fields_no_admite_texto_ilimitado(sesion: Session) -> None:
+    with pytest.raises(AuditError):
+        AuditService(sesion).record(
+            AuditAction.PATIENT_READ,
+            AuditModule.PATIENTS,
+            detalles={"changed_fields": "x" * 600},
+        )
+
+
 def test_un_objeto_referenciado_necesita_su_tipo(sesion: Session) -> None:
     """No se guarda un UUID sin decir de qué es."""
     with pytest.raises(AuditError):

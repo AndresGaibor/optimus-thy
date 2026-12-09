@@ -25,7 +25,11 @@
     "e2e:flujos": "bun e2e/flujos.ts",
     "capturar:criticas": "bun e2e/capturar.ts --criticas --anchos 1440x900",
     "capturar:comparar": "bun e2e/capturar.ts --criticas --anchos 1440x900 --comparar",
-    "consulta": "bun scripts/storybook-consulta.ts"
+    "consulta": "bun scripts/storybook-consulta.ts",
+    "demo:msw": "VITE_MSW=demo vite --host 127.0.0.1 --port 6106 --strictPort",
+    "test:unit": "vitest run --project=app --exclude 'src/**/*.test.tsx'",
+    "test:integracion": "vitest run --project=app src/test --exclude 'src/test/**/*.test.ts'",
+    "test:afectados": "bun scripts/verificar-afectados.ts --run"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

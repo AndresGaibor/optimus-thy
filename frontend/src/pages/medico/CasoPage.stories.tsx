@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { delay, http, HttpResponse } from 'msw';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { crearHandlersFicha } from '../../mocks/ficha';
 import { crearHandlers } from '../../mocks/handlers';
 import { CasoPage } from './CasoPage';
 
@@ -98,6 +99,7 @@ const handlersCaso = (
   opciones: { conResultados?: boolean; normal?: boolean; sinConsentimiento?: boolean } = {},
 ) => [
   ...crearHandlers('ok'),
+  ...crearHandlersFicha('ok'),
   http.get(/\/casos\/[^/]+$/, () =>
     estado === 'error'
       ? HttpResponse.json({ error: { code: 'error', message: 'Error de prueba' } }, { status: 500 })
@@ -200,5 +202,16 @@ export const SinConsentimiento: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText('No vigente');
     await expect(canvas.queryByText('Vigente')).not.toBeInTheDocument();
+  },
+};
+
+export const FichaDelCaso: Story = {
+  parameters: { msw: { handlers: handlersCaso('lista', { conResultados: false }) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Caso CASO-0001');
+    await userEvent.click(canvas.getByRole('tab', { name: 'Ficha clínica' }));
+    await expect(await canvas.findByLabelText('Sexo')).toHaveValue('femenino');
+    await expect(canvas.getByLabelText('Edad al incluirse')).toHaveValue('46 años');
   },
 };

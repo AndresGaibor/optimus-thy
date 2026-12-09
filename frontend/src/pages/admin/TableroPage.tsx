@@ -35,7 +35,7 @@ export function TableroPage() {
     <section className="@container flex flex-col gap-6">
       <PageHeader
         title="Tablero del administrador"
-        description="Supervisa la actividad y el estado operativo del sistema."
+        description="Estado operativo y actividad de los últimos siete días."
         actions={
           <div className="flex items-center gap-3">
             {actualizadoEn ? (
@@ -75,7 +75,10 @@ export function TableroPage() {
           <TableroAviso servicios={tablero.servicios} />
           <TableroVolumen volumen={tablero.volumen} />
           <div className="grid items-start gap-4 @5xl:grid-cols-(--tablero-grid)">
-            <TableroActividad actividad={tablero.actividad} />
+            <TableroActividad
+              actividad={tablero.actividad}
+              actividadDiaria={tablero.actividad_diaria}
+            />
             <TableroServicios servicios={tablero.servicios} />
           </div>
         </>

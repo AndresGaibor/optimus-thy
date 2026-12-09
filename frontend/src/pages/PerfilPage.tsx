@@ -28,7 +28,7 @@ export function PerfilPage() {
   const rol = rolActivo ? ROLE_LABELS[rolActivo] : 'Sin rol activo';
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Mi perfil"
         description="Consulta los datos de tu cuenta y cambia tu contraseña."

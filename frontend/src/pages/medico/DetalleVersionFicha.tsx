@@ -13,11 +13,67 @@ const ETIQUETAS: Record<string, string> = {
   t4_fecha: 'Fecha de T4',
   tamano_nodulo_mm: 'Tamaño del nódulo (mm)',
   lateralidad: 'Lateralidad',
+  edad_anios: 'Edad al incluirse',
+  sexo: 'Sexo',
+  antecedente_familiar_cancer_tiroideo: 'Antecedente familiar de cáncer tiroideo',
+  composicion_nodulo: 'Composición del nódulo',
+  ecogenicidad: 'Ecogenicidad',
+  forma_nodulo: 'Forma del nódulo',
+  margenes_nodulo: 'Márgenes del nódulo',
+  focos_ecogenicos: 'Focos ecogénicos',
+  tirads_puntaje: 'Puntaje ACR TI-RADS',
   tirads: 'TIRADS',
   bethesda: 'Bethesda',
+  resultado_histopatologico: 'Resultado histopatológico',
+  estado_malignidad: 'Estado de malignidad',
   cie10: 'CIE-10',
   tipo_diagnostico: 'Tipo de diagnóstico',
   tipo_consulta: 'Tipo de consulta',
+};
+
+const VALORES_LEGIBLES: Record<string, Record<string, string>> = {
+  sexo: {
+    femenino: 'Femenino',
+    masculino: 'Masculino',
+    intersexual: 'Intersexual',
+    no_especificado: 'No especificado',
+  },
+  composicion_nodulo: {
+    quistico: 'Quístico',
+    esponjiforme: 'Espongiforme',
+    mixto: 'Mixto',
+    solido: 'Sólido',
+  },
+  ecogenicidad: {
+    anecoico: 'Anecoico',
+    hiperecoico: 'Hiperecoico',
+    isoecoico: 'Isoecoico',
+    hipoecoico: 'Hipoecoico',
+    muy_hipoecoico: 'Muy hipoecoico',
+  },
+  forma_nodulo: {
+    mas_ancha_que_alta: 'Más ancha que alta',
+    mas_alta_que_ancha: 'Más alta que ancha',
+  },
+  margenes_nodulo: {
+    lisos: 'Lisos',
+    mal_definidos: 'Mal definidos',
+    lobulados: 'Lobulados',
+    irregulares: 'Irregulares',
+    extension_extratiroidea: 'Extensión extratiroidea',
+  },
+  focos_ecogenicos: {
+    ninguno: 'Ninguno',
+    puntiformes: 'Focos puntiformes',
+    macrocalcificaciones: 'Macrocalcificaciones',
+    calcificaciones_perifericas: 'Calcificaciones periféricas',
+  },
+  resultado_histopatologico: {
+    benigno: 'Benigno',
+    maligno: 'Maligno',
+    no_concluyente: 'No concluyente',
+  },
+  estado_malignidad: { benigno: 'Benigno', maligno: 'Maligno' },
 };
 
 function valor(registro: Record<string, string | null> | null, campo: string): string {
@@ -25,8 +81,16 @@ function valor(registro: Record<string, string | null> | null, campo: string): s
     return 'No incluido';
   }
   const actual = registro[campo];
+  if (actual === undefined) return 'No incluido';
   if (actual === null) return 'Sin valor';
   if (actual === '') return 'Vacío';
+  const mapa = VALORES_LEGIBLES[campo];
+  if (mapa) {
+    return actual
+      .split(', ')
+      .map((parte) => mapa[parte] ?? parte)
+      .join(', ');
+  }
   return actual ?? 'No incluido';
 }
 

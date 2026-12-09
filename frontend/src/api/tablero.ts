@@ -9,6 +9,7 @@ export interface TableroAdministrador {
     usuarios: number;
   };
   actividad: { accion: string; total: number; ultima: string }[];
+  actividad_diaria: { fecha: string; total: number }[];
   servicios: {
     nombre: 'base_datos' | 'servicio_ia' | 'almacenamiento';
     estado: 'ok' | 'degradado' | 'caido';

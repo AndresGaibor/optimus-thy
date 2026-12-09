@@ -154,6 +154,7 @@ export function ModeloSubidaDialog({ abierto, onCerrar, alSubir }: ModeloSubidaD
             etapa={subida.etapa}
             fraccion={subida.fraccion}
             bytes={subida.bytes}
+            progresoServidor={subida.progresoServidor}
             total={subida.archivo.size}
           />
         ) : null}

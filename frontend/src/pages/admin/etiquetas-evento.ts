@@ -54,6 +54,20 @@ const ACCIONES: Record<string, string> = {
   PASSWORD_CHANGE: 'Cambió la contraseña',
 };
 
+/**
+ * El mismo nombre de acción puede significar recursos distintos según el módulo.
+ * Estas entradas tienen prioridad sobre la traducción por sufijo.
+ */
+const ETIQUETAS_COMPLETAS: Record<string, string> = {
+  'FILES.IMAGE_READ': 'Consultó una imagen',
+  'FILES.DOCUMENT_READ': 'Consultó un documento',
+  'PATIENTS.RECORD_READ': 'Consultó una ficha de paciente',
+  'CLINICAL.RECORD_READ': 'Consultó una ficha clínica',
+  'ADMIN.RECORD_READ': 'Consultó un registro administrativo',
+  'RESEARCH.RECORD_READ': 'Consultó un registro de investigación',
+  'RESEARCH.DATASET_READ': 'Consultó un conjunto de datos',
+};
+
 const MODULOS: Record<string, string> = {
   AUTH: 'Autenticación',
   PATIENTS: 'Pacientes',
@@ -78,7 +92,7 @@ export interface EtiquetaEvento {
 export function etiquetaEvento(codigo: string): EtiquetaEvento {
   const [modulo = '', ...resto] = codigo.split('.');
   const accion = resto.join('.') || modulo;
-  const titulo = ACCIONES[accion];
+  const titulo = ETIQUETAS_COMPLETAS[codigo] ?? ACCIONES[accion];
   return {
     titulo: titulo ?? codigo,
     codigo,
@@ -91,86 +105,109 @@ export interface GrupoEvento {
   opciones: { accion: string; titulo: string }[];
 }
 
-/** Acciones de la bitácora agrupadas para el selector de eventos. */
-const CATEGORIAS: { titulo: string; acciones: string[] }[] = [
+/** Acciones conocidas de la bitácora, con su código completo. */
+const CATEGORIAS: { titulo: string; codigos: string[] }[] = [
   {
     titulo: 'Sesión',
-    acciones: [
-      'SESSION_START',
-      'SESSION_END',
-      'LOGIN_FAILED',
-      'ROLE_SWITCH',
-      'AUTH_2FA_ENABLED',
-      'AUTH_2FA_DISABLED',
-      'AUTH_2FA_FAILED',
-      'PASSWORD_RESET',
-      'PASSWORD_CHANGE',
-      'ACCESS_DENIED',
+    codigos: [
+      'AUTH.SESSION_START',
+      'AUTH.SESSION_END',
+      'AUTH.LOGIN_FAILED',
+      'AUTH.ROLE_SWITCH',
+      'AUTH.AUTH_2FA_ENABLED',
+      'AUTH.AUTH_2FA_DISABLED',
+      'AUTH.AUTH_2FA_FAILED',
+      'AUTH.PASSWORD_RESET',
+      'AUTH.PASSWORD_CHANGE',
+      'AUTH.ACCESS_DENIED',
     ],
   },
   {
     titulo: 'Pacientes y casos',
-    acciones: [
-      'PATIENT_READ',
-      'PATIENT_CREATE',
-      'PATIENT_UPDATE',
-      'PATIENT_ARCHIVE',
-      'PATIENT_UNARCHIVE',
-      'RECORD_READ',
-      'RECORD_UPDATE',
-      'RECORD_CLOSE',
-      'RECORD_REOPEN',
-      'CASE_CREATE',
-      'CONSENT_CREATE',
-      'CONSENT_REVOKE',
+    codigos: [
+      'PATIENTS.PATIENT_READ',
+      'PATIENTS.PATIENT_CREATE',
+      'PATIENTS.PATIENT_UPDATE',
+      'PATIENTS.PATIENT_ARCHIVE',
+      'PATIENTS.PATIENT_UNARCHIVE',
+      'PATIENTS.RECORD_READ',
+      'PATIENTS.CASE_CREATE',
+      'PATIENTS.CONSENT_CREATE',
+      'PATIENTS.CONSENT_REVOKE',
+      'PATIENTS.PII_REVEAL',
+      'CLINICAL.RECORD_READ',
+      'CLINICAL.RECORD_UPDATE',
+      'CLINICAL.RECORD_CLOSE',
+      'CLINICAL.RECORD_REOPEN',
     ],
   },
   {
     titulo: 'Documentos e imágenes',
-    acciones: [
-      'DOCUMENT_READ',
-      'DOCUMENT_UPLOAD',
-      'IMAGE_READ',
-      'IMAGE_UPLOAD',
-      'REPORT_DOWNLOAD',
-      'EXPORT',
+    codigos: [
+      'FILES.DOCUMENT_READ',
+      'FILES.DOCUMENT_UPLOAD',
+      'FILES.IMAGE_READ',
+      'FILES.IMAGE_UPLOAD',
+      'FILES.REPORT_DOWNLOAD',
+      'EXPORT.EXPORT',
     ],
   },
   {
     titulo: 'Inferencias',
-    acciones: ['INFERENCE_REQUEST', 'INFERENCE_READ', 'INFERENCE_DECISION'],
+    codigos: [
+      'INFERENCE.INFERENCE_REQUEST',
+      'INFERENCE.INFERENCE_READ',
+      'INFERENCE.INFERENCE_DECISION',
+    ],
   },
   {
     titulo: 'Usuarios y roles',
-    acciones: [
-      'USER_CREATE',
-      'USER_UPDATE',
-      'USER_ROLE_CHANGE',
-      'INSTITUTION_CREATE',
-      'INSTITUTION_UPDATE',
-      'PERMISSION_CHANGE',
-      'PII_REVEAL',
+    codigos: [
+      'ADMIN.USER_CREATE',
+      'ADMIN.USER_UPDATE',
+      'ADMIN.USER_ROLE_CHANGE',
+      'ADMIN.INSTITUTION_CREATE',
+      'ADMIN.INSTITUTION_UPDATE',
+      'ADMIN.PERMISSION_CHANGE',
+      'ADMIN.SETTINGS_CHANGE',
+      'ADMIN.RECORD_READ',
+      'ADMIN.RIGHTS_REQUEST_READ',
+      'ADMIN.RIGHTS_REQUEST_CREATE',
+      'ADMIN.RIGHTS_REQUEST_UPDATE',
     ],
   },
   {
-    titulo: 'Investigación y derechos',
-    acciones: [
-      'DATASET_CREATE',
-      'DATASET_READ',
-      'DATASET_EXPORT',
-      'RIGHTS_REQUEST_READ',
-      'RIGHTS_REQUEST_CREATE',
-      'RIGHTS_REQUEST_UPDATE',
+    titulo: 'Investigación',
+    codigos: [
+      'RESEARCH.DATASET_CREATE',
+      'RESEARCH.DATASET_READ',
+      'RESEARCH.DATASET_EXPORT',
+      'RESEARCH.RECORD_READ',
+      'RESEARCH.INFERENCE_READ',
     ],
   },
-  { titulo: 'Sistema', acciones: ['SETTINGS_CHANGE', 'AUDIT_READ'] },
+  { titulo: 'Sistema', codigos: ['AUDIT.AUDIT_READ', 'AUDIT.ACCESS_DENIED'] },
 ];
+
+const ACCIONES_AMBIGUAS: Record<string, true> = {
+  RECORD_READ: true,
+  RECORD_UPDATE: true,
+  RECORD_CLOSE: true,
+  RECORD_REOPEN: true,
+};
+
+function tituloOpcion(codigo: string): string {
+  const etiqueta = etiquetaEvento(codigo);
+  const accion = codigo.split('.').slice(1).join('.');
+  return ACCIONES_AMBIGUAS[accion] && etiqueta.modulo && !ETIQUETAS_COMPLETAS[codigo]
+    ? `${etiqueta.titulo} · ${etiqueta.modulo}`
+    : etiqueta.titulo;
+}
 
 export const GRUPOS_EVENTO: GrupoEvento[] = CATEGORIAS.map((categoria) => ({
   titulo: categoria.titulo,
-  opciones: categoria.acciones
-    .filter((accion) => accion in ACCIONES)
-    .map((accion) => ({ accion, titulo: ACCIONES[accion] ?? accion }))
+  opciones: categoria.codigos
+    .map((codigo) => ({ accion: codigo, titulo: tituloOpcion(codigo) }))
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')),
 })).filter((grupo) => grupo.opciones.length > 0);
 

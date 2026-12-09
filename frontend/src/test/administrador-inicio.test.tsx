@@ -11,6 +11,7 @@ const obtener = vi.mocked(obtenerTablero);
 const tablero: TableroAdministrador = {
   volumen: { pacientes: 3, casos: 2, imagenes: 4, inferencias: 1, usuarios: 5 },
   actividad: [{ accion: 'AUTH.SESSION_START', total: 2, ultima: '2026-11-25T10:00:00Z' }],
+  actividad_diaria: [{ fecha: '2026-11-25', total: 2 }],
   servicios: [
     { nombre: 'base_datos', estado: 'ok' },
     { nombre: 'servicio_ia', estado: 'degradado' },

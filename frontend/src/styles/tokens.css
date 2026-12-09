@@ -304,7 +304,7 @@
   --control-radius: 0.375rem;
   --card-radius: 0.5rem;
   --panel-radius: 0.75rem;
-  --sidebar-width: 14.5rem;
+  --sidebar-width: 15rem;
   --content-max-width: 88rem;
   --auth-form-width: 26.25rem;
   --auth-hero-surface: #ccd9e3;
@@ -315,7 +315,7 @@
   --table-col-institucion: auto;
   --table-col-roles: auto;
   --table-col-estado: 5rem;
-  --table-col-acciones-usuarios: 8rem;
+  --table-col-acciones-usuarios: 4rem;
   --table-col-acciones: 8rem;
 }
 

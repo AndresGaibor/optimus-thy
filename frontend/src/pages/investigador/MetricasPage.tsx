@@ -46,7 +46,7 @@ export function MetricasPage() {
   const metricas = useMetricas(filtros, rangoInvalido);
 
   return (
-    <section className="mx-auto w-full max-w-(--content-max-width) space-y-6 px-4 py-6">
+    <section className="space-y-6">
       <PageHeader
         title="Acuerdo entre modelo y médico"
         description="Resumen de las decisiones médicas registradas para cada modelo."

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -75,6 +75,17 @@ class Caso(Base):
 class FichaClinica(Base):
     __tablename__ = "fichas_clinicas"
 
+    __table_args__ = (
+        sa.CheckConstraint(
+            "edad_anios IS NULL OR (edad_anios >= 0 AND edad_anios <= 120)",
+            name="edad_anios",
+        ),
+        sa.CheckConstraint(
+            "tirads_puntaje IS NULL OR (tirads_puntaje >= 0 AND tirads_puntaje <= 14)",
+            name="tirads_puntaje",
+        ),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         primary_key=True,
@@ -89,13 +100,13 @@ class FichaClinica(Base):
     )
     tsh: Mapped[Decimal | None] = mapped_column(sa.Numeric(10, 3))
     tsh_unidad: Mapped[str | None] = mapped_column(sa.String(16))
-    tsh_fecha: Mapped[sa.Date | None] = mapped_column(sa.Date)
+    tsh_fecha: Mapped[date | None] = mapped_column(sa.Date)
     t3: Mapped[Decimal | None] = mapped_column(sa.Numeric(10, 3))
     t3_unidad: Mapped[str | None] = mapped_column(sa.String(16))
-    t3_fecha: Mapped[sa.Date | None] = mapped_column(sa.Date)
+    t3_fecha: Mapped[date | None] = mapped_column(sa.Date)
     t4: Mapped[Decimal | None] = mapped_column(sa.Numeric(10, 3))
     t4_unidad: Mapped[str | None] = mapped_column(sa.String(16))
-    t4_fecha: Mapped[sa.Date | None] = mapped_column(sa.Date)
+    t4_fecha: Mapped[date | None] = mapped_column(sa.Date)
     tamano_nodulo_mm: Mapped[Decimal | None] = mapped_column(sa.Numeric(8, 2))
     lateralidad: Mapped[str | None] = mapped_column(sa.String(32))
     tirads: Mapped[str | None] = mapped_column(sa.String(16))
@@ -103,6 +114,17 @@ class FichaClinica(Base):
     cie10: Mapped[str | None] = mapped_column(sa.String(16))
     tipo_diagnostico: Mapped[str | None] = mapped_column(sa.String(64))
     tipo_consulta: Mapped[str | None] = mapped_column(sa.String(64))
+    edad_anios: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    sexo: Mapped[str | None] = mapped_column(sa.String(32))
+    antecedente_familiar_cancer_tiroideo: Mapped[bool | None] = mapped_column(sa.Boolean)
+    composicion_nodulo: Mapped[str | None] = mapped_column(sa.String(32))
+    ecogenicidad: Mapped[str | None] = mapped_column(sa.String(32))
+    forma_nodulo: Mapped[str | None] = mapped_column(sa.String(32))
+    margenes_nodulo: Mapped[str | None] = mapped_column(sa.String(32))
+    focos_ecogenicos: Mapped[list[str] | None] = mapped_column(JSONB)
+    tirads_puntaje: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    resultado_histopatologico: Mapped[str | None] = mapped_column(sa.String(32))
+    estado_malignidad: Mapped[str | None] = mapped_column(sa.String(16))
     creado_en: Mapped[datetime] = mapped_column(
         sa.TIMESTAMP(timezone=True), nullable=False, server_default=sa.func.now()
     )

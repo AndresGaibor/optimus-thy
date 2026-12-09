@@ -1,4 +1,4 @@
-import type { EtapaSubida } from '../../api/modelos';
+import type { EtapaSubida, ProgresoServidor } from '../../api/modelos';
 import { Progress, Spinner } from '../../design-system';
 import { tamanoEnMiB } from './modelosIA';
 
@@ -7,6 +7,7 @@ interface ProgresoSubidaProps {
   fraccion: number;
   bytes: number;
   total: number;
+  progresoServidor?: ProgresoServidor | null;
 }
 
 /**
@@ -25,7 +26,13 @@ interface ProgresoSubidaProps {
  * ## Responsive
  * Ocupa el ancho del diálogo y el texto envuelve sin desbordar en 360 px.
  */
-export function ProgresoSubida({ etapa, fraccion, bytes, total }: ProgresoSubidaProps) {
+export function ProgresoSubida({
+  etapa,
+  fraccion,
+  bytes,
+  total,
+  progresoServidor,
+}: ProgresoSubidaProps) {
   const porcentaje = Math.round(fraccion * 100);
   return (
     <div className="flex flex-col gap-2" aria-live="polite">
@@ -55,6 +62,15 @@ export function ProgresoSubida({ etapa, fraccion, bytes, total }: ProgresoSubida
             <p className="text-small text-muted-foreground">El archivo ya se transfirió.</p>
           </div>
         </div>
+      ) : null}
+
+      {etapa === 'procesando' && progresoServidor ? (
+        <>
+          <Progress label="Procesamiento del paquete" value={progresoServidor.porcentaje} />
+          <p className="text-sm text-muted-foreground">
+            {progresoServidor.porcentaje} % · {progresoServidor.detalle}
+          </p>
+        </>
       ) : null}
 
       <p className="text-small text-muted-foreground">
