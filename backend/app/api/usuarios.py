@@ -499,6 +499,7 @@ def tablero_administrador(
     request: Request,
     db: Annotated[Session, Depends(session_dep)],
     actual: Annotated[SesionActual, Depends(requiere_permiso("auditoria.leer"))],
+    dias: Annotated[int, Query(ge=1, le=90)] = 7,
 ) -> dict[str, Any]:
     """Resumen operativo de datos, actividad y servicios de la institución."""
     institucion_id = actual.usuario.institucion_id
@@ -523,7 +524,7 @@ def tablero_administrador(
         .scalar(),
     }
     hoy = datetime.now(UTC)
-    inicio_dia = (hoy - timedelta(days=6)).date()
+    inicio_dia = (hoy - timedelta(days=dias - 1)).date()
     desde = datetime(inicio_dia.year, inicio_dia.month, inicio_dia.day, tzinfo=UTC)
     filas = (
         db.query(
@@ -559,7 +560,7 @@ def tablero_administrador(
             "fecha": (inicio_dia + timedelta(days=indice)).isoformat(),
             "total": por_dia.get((inicio_dia + timedelta(days=indice)).isoformat(), 0),
         }
-        for indice in range(7)
+        for indice in range(dias)
     ]
 
     try:

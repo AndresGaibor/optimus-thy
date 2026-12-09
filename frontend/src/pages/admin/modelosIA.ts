@@ -36,10 +36,7 @@ export function fechaDeRegistro(valor: string): string {
   return fechaLarga(valor) ?? 'Fecha no disponible';
 }
 
-/** Versión con un único prefijo `v`, sin duplicarlo si la API ya lo trae. */
-export function versionMostrada(version: string): string {
-  return /^v/i.test(version) ? version : `v${version}`;
-}
+export { versionMostrada } from '../../lib/modelo';
 
 /** Mismo slug que usa el backend para comparar identificadores normalizados. */
 export function slugIdentificador(valor: string): string {

@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Errores } from '../api/errores';
 import { ErroresPage } from '../pages/investigador/ErroresPage';
 
@@ -48,7 +48,14 @@ const DATOS: Errores = {
   ],
 };
 
-let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+let fetchMock: Mock<typeof fetch>;
+
+const MODELO = {
+  id: '33333333-3333-3333-3333-333333333333',
+  nombre: 'Swin',
+  version: '1.2.0',
+  hash_pesos: 'b'.repeat(64),
+};
 
 function responder(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -57,15 +64,27 @@ function responder(cuerpo: unknown, status = 200): Response {
   });
 }
 
-function ultimaUrl(): URL {
-  const llamada = fetchMock.mock.calls.at(-1);
-  if (!llamada) throw new Error('No se hizo ninguna petición');
-  const [recurso] = llamada;
-  return new URL(recurso instanceof Request ? recurso.url : String(recurso), 'http://local');
+function esModelos(recurso: RequestInfo | URL): boolean {
+  return String(recurso instanceof Request ? recurso.url : recurso).includes(
+    '/investigacion/modelos',
+  );
+}
+
+function ultimaUrlErrores(): URL {
+  const llamadas = fetchMock.mock.calls
+    .map(([recurso]) => String(recurso instanceof Request ? recurso.url : recurso))
+    .filter((url) => url.includes('/investigacion/errores'));
+  const ultima = llamadas.at(-1);
+  if (!ultima) throw new Error('No se hizo ninguna petición de errores');
+  return new URL(ultima, 'http://local');
 }
 
 beforeEach(() => {
-  fetchMock = vi.fn<typeof fetch>().mockResolvedValue(responder(DATOS));
+  fetchMock = vi
+    .fn<typeof fetch>()
+    .mockImplementation((recurso) =>
+      Promise.resolve(responder(esModelos(recurso) ? [MODELO] : DATOS)),
+    );
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -81,7 +100,9 @@ describe('análisis de errores del investigador', () => {
 
     const tabla = await screen.findByRole('table', { name: /corregidas por el médico/i });
     expect(tabla).toBeVisible();
-    expect(screen.getByText('1 falsos positivos · 1 falsos negativos')).toBeInTheDocument();
+    expect(
+      screen.getByText('Totales del periodo: 1 falso positivo · 1 falso negativo'),
+    ).toBeInTheDocument();
     const filas = screen.getAllByRole('row').slice(1);
     expect(filas).toHaveLength(2);
     expect(filas[0]).toHaveTextContent('Falso positivo');
@@ -91,31 +112,71 @@ describe('análisis de errores del investigador', () => {
     expect(filas[1]).toHaveTextContent('—');
   });
 
-  it('pide solo los falsos negativos al cambiar el filtro', async () => {
+  it('envía fechas, modelo y tipo al servidor', async () => {
     const usuario = userEvent.setup();
     render(<ErroresPage />);
     await screen.findByRole('table', { name: /corregidas por el médico/i });
+    await screen.findByRole('option', { name: 'Swin v1.2.0' });
 
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2025-06-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2025-06-30' } });
+    await usuario.selectOptions(screen.getByLabelText('Modelo'), MODELO.id);
     await usuario.selectOptions(screen.getByLabelText('Tipo de error'), 'falso_negativo');
 
     await waitFor(() => {
-      expect(ultimaUrl().searchParams.get('tipo')).toBe('falso_negativo');
+      const url = ultimaUrlErrores();
+      expect(url.searchParams.get('tipo')).toBe('falso_negativo');
+      expect(url.searchParams.get('desde')).toBe('2025-06-01');
+      expect(url.searchParams.get('hasta')).toBe('2025-06-30');
+      expect(url.searchParams.get('modelo')).toBe(MODELO.id);
+      expect(url.searchParams.get('limite')).toBe('25');
+      expect(url.searchParams.get('desplazamiento')).toBe('0');
+    });
+  });
+
+  it('avanza de página con el desplazamiento del servidor', async () => {
+    const usuario = userEvent.setup();
+    fetchMock.mockImplementation((recurso) =>
+      Promise.resolve(
+        esModelos(recurso) ? responder([MODELO]) : responder({ ...DATOS, total: 60 }),
+      ),
+    );
+    render(<ErroresPage />);
+    await screen.findByRole('table', { name: /corregidas por el médico/i });
+
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    await waitFor(() => {
+      expect(ultimaUrlErrores().searchParams.get('desplazamiento')).toBe('25');
     });
   });
 
   it('muestra el estado vacío cuando no hay correcciones', async () => {
-    fetchMock.mockResolvedValue(
-      responder({ total: 0, falsos_positivos: 0, falsos_negativos: 0, items: [] }),
+    fetchMock.mockImplementation((recurso) =>
+      Promise.resolve(
+        esModelos(recurso)
+          ? responder([MODELO])
+          : responder({ total: 0, falsos_positivos: 0, falsos_negativos: 0, items: [] }),
+      ),
     );
 
     render(<ErroresPage />);
 
     expect(await screen.findByText('Sin errores registrados')).toBeInTheDocument();
+    expect(screen.getByText('0 errores')).toBeInTheDocument();
   });
 
   it('expone un error genérico y reintenta', async () => {
     const usuario = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(responder({ error: { code: 'boom' } }, 500));
+    let fallarErrores = true;
+    fetchMock.mockImplementation((recurso) => {
+      if (esModelos(recurso)) return Promise.resolve(responder([MODELO]));
+      if (fallarErrores) {
+        fallarErrores = false;
+        return Promise.resolve(responder({ error: { code: 'boom' } }, 500));
+      }
+      return Promise.resolve(responder(DATOS));
+    });
 
     render(<ErroresPage />);
 

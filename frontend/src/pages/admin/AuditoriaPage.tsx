@@ -170,8 +170,8 @@ export function AuditoriaPage() {
           !rangoInvalido ? (
             <div className="flex w-full flex-col gap-2 py-2">
               <p className="text-small text-muted-foreground">
-                Más reciente primero · {eventos.length} de {total} eventos visibles. La IP de
-                origen es la del cliente, no la del proxy.
+                Más reciente primero · {eventos.length} de {total} eventos visibles. La IP de origen
+                es la del cliente, no la del proxy.
               </p>
               <Pagination
                 total={total}

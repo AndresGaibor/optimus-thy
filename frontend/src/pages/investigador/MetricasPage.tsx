@@ -38,10 +38,16 @@ function EsqueletoMetricas() {
 
 /** Acuerdo del modelo con la decisión médica registrada, sin inferir validez clínica. */
 export function MetricasPage() {
-  const [filtros, setFiltros] = useState<Filtros>(() => ({
-    ...FILTROS_METRICAS_VACIOS,
-    cohorte_id: new URLSearchParams(window.location.search).get('cohorte_id') ?? '',
-  }));
+  const [filtros, setFiltros] = useState<Filtros>(() => {
+    const parametros = new URLSearchParams(window.location.search);
+    return {
+      ...FILTROS_METRICAS_VACIOS,
+      cohorte_id: parametros.get('cohorte_id') ?? '',
+    };
+  });
+  const [cohorteNombre] = useState(
+    () => new URLSearchParams(window.location.search).get('cohorte_nombre') ?? '',
+  );
   const rangoInvalido = Boolean(filtros.desde && filtros.hasta && filtros.desde > filtros.hasta);
   const metricas = useMetricas(filtros, rangoInvalido);
 
@@ -52,9 +58,16 @@ export function MetricasPage() {
         description="Resumen de las decisiones médicas registradas para cada modelo."
       />
 
+      {filtros.cohorte_id ? (
+        <Callout tone="info" title="Cohorte aplicada">
+          {cohorteNombre || 'Los totales se limitan a la cohorte seleccionada.'}
+        </Callout>
+      ) : null}
+
       <Callout tone="info" title="Alcance de la métrica">
-        Mide cuántas predicciones acepta el médico sobre el total; no es una validación clínica ni
-        una medida de sensibilidad o especificidad.
+        El acuerdo mide cuántas predicciones acepta el médico sobre el total. La curva ROC y la
+        distribución son exploratorias: se calculan con las decisiones registradas y no sustituyen
+        una validación clínica.
       </Callout>
 
       <FiltrosMetricas

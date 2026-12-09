@@ -132,7 +132,7 @@ export const TableHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLT
         ref={ref}
         scope={scope}
         className={cn(
-          'h-9 whitespace-nowrap bg-surface-subtle px-3 text-left align-middle text-small font-medium text-muted-foreground',
+          'h-9 whitespace-nowrap border-b border-border bg-surface-subtle px-3 text-left align-middle text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground',
           className,
         )}
         {...props}

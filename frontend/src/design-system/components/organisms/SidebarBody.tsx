@@ -56,15 +56,27 @@ function SidebarLink({
       {...(onNavigate ? { onClick: onNavigate } : {})}
       className={({ isActive }) =>
         cn(
-          'flex min-h-8.5 items-center gap-2 rounded-control px-2 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'group flex min-h-9 items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent',
           isActive
-            ? 'bg-selection font-semibold text-selection-foreground'
-            : 'font-normal text-muted-foreground hover:bg-border-subtle hover:text-foreground',
+            ? 'bg-sidebar-active font-semibold text-sidebar-active-fg'
+            : 'font-normal text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-fg',
         )
       }
     >
-      {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
-      {label}
+      {({ isActive }) => (
+        <>
+          {Icon ? (
+            <Icon
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0 transition-colors',
+                isActive ? 'text-sidebar-accent' : 'text-sidebar-muted group-hover:text-sidebar-fg',
+              )}
+            />
+          ) : null}
+          <span className="truncate">{label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
@@ -96,8 +108,8 @@ export function SidebarBody({
   onNavigate,
 }: SidebarBodyProps) {
   return (
-    <div className="flex h-full flex-col gap-4 px-3 pb-4 pt-4">
-      <div className="flex min-h-14 items-center border-b border-border px-2 pb-3">
+    <div className="flex h-full flex-col gap-4 px-3 pb-4 pt-5 text-sidebar-fg">
+      <div className="flex min-h-14 items-center border-b border-sidebar-border px-2 pb-4">
         {brand ?? <BrandMark subtitle={roleLabel} />}
       </div>
       <nav aria-label={navLabel} className="min-h-0 flex-1 overflow-y-auto">
@@ -107,7 +119,7 @@ export function SidebarBody({
             return (
               <li key={to || `nav-${index}`} className="flex flex-col gap-0.5">
                 {group !== undefined && group !== previousGroup ? (
-                  <span className="block px-2 pb-1 pt-4 text-caption font-medium text-muted-foreground">
+                  <span className="block px-2.5 pb-1 pt-4 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-sidebar-muted">
                     {group}
                   </span>
                 ) : null}
@@ -118,7 +130,7 @@ export function SidebarBody({
         </ul>
       </nav>
       {footerNavItems?.length ? (
-        <nav aria-label="Enlaces de cuenta">
+        <nav aria-label="Enlaces de cuenta" className="border-t border-sidebar-border pt-3">
           <ul className="flex flex-col gap-0.5">
             {footerNavItems.map((item) => (
               <li key={item.to}>
@@ -128,13 +140,13 @@ export function SidebarBody({
           </ul>
         </nav>
       ) : null}
-      <div className="flex flex-col gap-2 border-t border-border pt-4">
-        {sessionInfo ? <div className="text-sm text-muted-foreground">{sessionInfo}</div> : null}
+      <div className="flex flex-col gap-2 border-t border-sidebar-border pt-4">
+        {sessionInfo ? <div className="text-sm text-sidebar-muted">{sessionInfo}</div> : null}
         {onRoleChange ? (
           <button
             type="button"
             onClick={onRoleChange}
-            className="flex min-h-8.5 w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm font-normal text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-8.5 w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm font-normal text-sidebar-muted hover:bg-sidebar-active hover:text-sidebar-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <LogOut aria-hidden="true" className="size-4 shrink-0" />
             {roleChangeLabel}

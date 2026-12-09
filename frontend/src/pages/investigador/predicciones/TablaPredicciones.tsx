@@ -9,6 +9,7 @@ import {
 } from '../../../design-system/components/atoms/Table';
 import type { PrediccionAuditada } from '../../../api/predicciones';
 import { fechaHora } from '../../../lib/fecha';
+import { versionMostrada } from '../../../lib/modelo';
 import {
   etiquetaDiferencia,
   etiquetaResultado,
@@ -57,7 +58,7 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
               <TableCell className="whitespace-nowrap">
                 {prediccion.modelo.nombre}
                 <span className="block text-xs text-muted-foreground">
-                  v{prediccion.modelo.version}
+                  {versionMostrada(prediccion.modelo.version)}
                 </span>
               </TableCell>
               <TableCell>

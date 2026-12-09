@@ -56,9 +56,7 @@ export function RolesTabla({
     for (const permiso of permisos) {
       if (
         termino &&
-        !`${permiso.descripcion ?? ''} ${permiso.codigo}`
-          .toLocaleLowerCase('es')
-          .includes(termino)
+        !`${permiso.descripcion ?? ''} ${permiso.codigo}`.toLocaleLowerCase('es').includes(termino)
       ) {
         continue;
       }

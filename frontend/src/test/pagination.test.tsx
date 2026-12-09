@@ -58,4 +58,22 @@ describe('Pagination (HT-021)', () => {
     expect(screen.getByText('Mostrando 26–50 de 60 usuarios')).toBeInTheDocument();
     expect(screen.getByText('Página 2 de 3')).toBeInTheDocument();
   });
+
+  it('pluraliza palabras terminadas en -ión y en consonante', () => {
+    const { rerender } = render(
+      <Pagination
+        total={3}
+        limit={25}
+        offset={0}
+        onOffsetChange={() => {}}
+        itemLabel="predicción"
+      />,
+    );
+    expect(screen.getByText('3 predicciones')).toBeInTheDocument();
+
+    rerender(
+      <Pagination total={2} limit={25} offset={0} onOffsetChange={() => {}} itemLabel="error" />,
+    );
+    expect(screen.getByText('2 errores')).toBeInTheDocument();
+  });
 });

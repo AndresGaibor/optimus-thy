@@ -94,7 +94,7 @@ def _inferencia(
     )
     db.add(imagen)
     db.commit()
-    modelo = ModeloIA(nombre="Swin", version="1.2.0", hash_pesos=HUELLA_MODELO, activo=True)
+    modelo = ModeloIA(nombre="Swin", version="1.2.0", hash_pesos=HUELLA_MODELO, activo=False)
     db.add(modelo)
     db.commit()
     inferencia = Inferencia(
@@ -303,6 +303,23 @@ def _sembrar_errores(db, caso_id: str, medico) -> tuple[Inferencia, Inferencia]:
     )
     _inferencia(db, caso_id, resultado="maligno", decision="acepta", autor_id=medico)
     _inferencia(db, caso_id, resultado="sin_nodulo", decision="descarta", autor_id=medico)
+    # Correcciones que no cambian la malignidad: no son falsos positivos ni negativos.
+    _inferencia(
+        db,
+        caso_id,
+        resultado="benigno",
+        decision="corrige",
+        resultado_corregido="benigno",
+        autor_id=medico,
+    )
+    _inferencia(
+        db,
+        caso_id,
+        resultado="sin_nodulo",
+        decision="corrige",
+        resultado_corregido="benigno",
+        autor_id=medico,
+    )
     return falso_positivo, falso_negativo
 
 

@@ -4,7 +4,6 @@ import {
   Building2,
   ClipboardList,
   Database,
-  Download,
   Cpu,
   FileText,
   LayoutDashboard,
@@ -17,6 +16,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { Dialog } from '../design-system';
 import { Button } from '../design-system/components/atoms/Button';
 import { ProfileMenu } from '../design-system/components/molecules/ProfileMenu';
+import { ThemeToggle } from '../design-system/components/molecules/ThemeToggle';
 import {
   SidebarLayout,
   type SidebarNavItem,
@@ -52,12 +52,6 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
     },
     { to: '/investigador/metricas', label: 'Métricas', icon: Activity, group: 'Evaluación' },
     { to: '/investigador/errores', label: 'Errores', icon: AlertTriangle, group: 'Evaluación' },
-    {
-      to: '/investigador/exportaciones',
-      label: 'Exportaciones',
-      icon: Download,
-      group: 'Resultados',
-    },
   ],
   administrador: [
     { to: '/administrador/tablero', label: 'Tablero', icon: LayoutDashboard },
@@ -105,6 +99,7 @@ export function AppShell() {
       footerNavItems={[{ to: '/perfil', label: 'Mi perfil', icon: UserRound }]}
       navLabel="Navegación principal"
       roleLabel={ROLE_LABELS[rolActivo as RoleKey]}
+      sessionActions={<ThemeToggle />}
       sessionInfo={
         <ProfileMenu
           nombre={usuario.nombre ?? usuario.correo ?? 'Cuenta'}

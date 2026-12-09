@@ -132,7 +132,4 @@ export function formatearSegundos(milisegundos: number | null | undefined): stri
   return `${SEGUNDOS.format(milisegundos / 1000)} s`;
 }
 
-/** Versión de modelo con prefijo `v` único (`v1.0`). */
-export function formatearVersion(version: string): string {
-  return /^v/i.test(version) ? version : `v${version}`;
-}
+export { versionMostrada as formatearVersion } from '../../lib/modelo';

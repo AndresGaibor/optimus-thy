@@ -1,4 +1,6 @@
+import { Activity, FileText, ScanLine } from 'lucide-react';
 import type { CasoDetalle } from '../../api/casos';
+import { MetricCard, MetricStrip } from '../../design-system';
 
 interface CasoResumenProps {
   caso: CasoDetalle | null;
@@ -33,24 +35,25 @@ export function CasoResumen({
   const inferencias = cantidad(cantidadResultados, cargandoResultados, errorResultados);
 
   return (
-    <section
-      aria-label="Resumen del caso"
-      className="rounded-card border border-border bg-surface px-4 py-3"
-    >
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
-        <div className="flex flex-col gap-1 sm:px-4 sm:first:pl-0">
-          <dt className="text-small text-muted-foreground">Ecografías</dt>
-          <dd className="text-2xl font-semibold text-foreground">{imagenes.texto}</dd>
-        </div>
-        <div className="flex flex-col gap-1 sm:px-4">
-          <dt className="text-small text-muted-foreground">Documentos</dt>
-          <dd className="text-2xl font-semibold text-foreground">{documentos.texto}</dd>
-        </div>
-        <div className="flex flex-col gap-1 sm:px-4 sm:last:pr-0">
-          <dt className="text-small text-muted-foreground">Análisis realizados</dt>
-          <dd className="text-2xl font-semibold text-foreground">{inferencias.texto}</dd>
-        </div>
-      </dl>
-    </section>
+    <MetricStrip label="Resumen del caso">
+      <MetricCard
+        label="Ecografías"
+        value={imagenes.texto}
+        detail="Estudios cargados"
+        icon={<ScanLine aria-hidden="true" className="size-3.5" />}
+      />
+      <MetricCard
+        label="Documentos"
+        value={documentos.texto}
+        detail="Adjuntos clínicos"
+        icon={<FileText aria-hidden="true" className="size-3.5" />}
+      />
+      <MetricCard
+        label="Análisis realizados"
+        value={inferencias.texto}
+        detail="Inferencias del caso"
+        icon={<Activity aria-hidden="true" className="size-3.5" />}
+      />
+    </MetricStrip>
   );
 }

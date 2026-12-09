@@ -94,6 +94,14 @@ def test_volumen_refleja_recuentos_reales(client, db_session: Session, mundo, mo
         "inferencias": 1,
         "usuarios": 2,
     }
+    assert len(respuesta.json()["actividad_diaria"]) == 7
+
+    treinta = client.get("/administrador/tablero", params={"dias": 30})
+    assert treinta.status_code == 200
+    assert len(treinta.json()["actividad_diaria"]) == 30
+
+    assert client.get("/administrador/tablero", params={"dias": 0}).status_code == 422
+    assert client.get("/administrador/tablero", params={"dias": 91}).status_code == 422
 
 
 def test_actividad_agrega_eventos_recientes_por_accion(

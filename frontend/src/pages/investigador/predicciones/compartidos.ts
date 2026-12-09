@@ -7,6 +7,7 @@ export interface FiltrosPredicciones {
   resultado: string;
   decision: string;
   caso: string;
+  modelo: string;
 }
 
 export const FILTROS_VACIOS: FiltrosPredicciones = {
@@ -15,6 +16,7 @@ export const FILTROS_VACIOS: FiltrosPredicciones = {
   resultado: '',
   decision: '',
   caso: '',
+  modelo: '',
 };
 
 export const SIN_DATO = '—';
@@ -76,5 +78,6 @@ export function consultaDe(filtros: FiltrosPredicciones) {
     ...(filtros.resultado ? { resultado: filtros.resultado } : {}),
     ...(filtros.decision ? { decision: filtros.decision } : {}),
     ...(filtros.caso ? { caso: filtros.caso } : {}),
+    ...(filtros.modelo ? { modelo: filtros.modelo } : {}),
   };
 }

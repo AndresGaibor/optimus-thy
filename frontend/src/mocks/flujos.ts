@@ -1,10 +1,5 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import {
-  crearHandlersDatos,
-  errorApi,
-  type ErrorResponse,
-  type EscenarioApi,
-} from './handlers';
+import { crearHandlersDatos, errorApi, type ErrorResponse, type EscenarioApi } from './handlers';
 
 /**
  * Handlers de flujo con sesión en memoria para historias interactivas de Storybook.
@@ -51,6 +46,12 @@ const CUENTAS_DEMO: Record<string, CuentaDemo> = {
     nombre: 'Administración Demo',
     roles: ['admin'],
     rolActivo: 'admin',
+  },
+  'investigador@demo.test': {
+    correo: 'investigador@demo.test',
+    nombre: 'Investigación Demo',
+    roles: ['researcher'],
+    rolActivo: 'researcher',
   },
   'dual@demo.test': {
     correo: 'dual@demo.test',

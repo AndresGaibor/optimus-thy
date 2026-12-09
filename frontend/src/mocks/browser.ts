@@ -30,7 +30,8 @@ const NOMBRES: Record<RolBackendFlujo, string> = {
 function opcionesDesdeUrl(): OpcionesFlujo | undefined {
   const parametros = new URLSearchParams(window.location.search);
   const escenarioParam = parametros.get('escenario');
-  const escenario = escenarioParam && ESCENARIOS[escenarioParam] ? (escenarioParam as EscenarioApi) : undefined;
+  const escenario =
+    escenarioParam && ESCENARIOS[escenarioParam] ? (escenarioParam as EscenarioApi) : undefined;
   const rol = ROLES[parametros.get('rol') ?? ''];
 
   if (!rol) return escenario ? { escenario } : undefined;

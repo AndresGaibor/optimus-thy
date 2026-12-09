@@ -16,8 +16,11 @@ export interface TableroAdministrador {
   }[];
 }
 
-export async function obtenerTablero(): Promise<TableroAdministrador> {
-  const respuesta = await fetch(`${API_URL}/administrador/tablero`, { credentials: 'include' });
+export async function obtenerTablero(dias = 7): Promise<TableroAdministrador> {
+  const parametros = new URLSearchParams({ dias: String(dias) });
+  const respuesta = await fetch(`${API_URL}/administrador/tablero?${parametros.toString()}`, {
+    credentials: 'include',
+  });
   if (!respuesta.ok) throw new Error('No se pudo cargar el tablero.');
   return (await respuesta.json()) as TableroAdministrador;
 }

@@ -170,7 +170,7 @@ describe('navegación por rol', () => {
     expect(await screen.findByRole('heading', { name: 'Inferencia' })).toBeInTheDocument();
   });
 
-  it('el investigador ve Cohortes y Exportaciones', async () => {
+  it('el investigador ve Cohortes y no un placeholder de exportaciones', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -179,7 +179,7 @@ describe('navegación por rol', () => {
     montarApp('/');
     const nav = await screen.findByRole('navigation', { name: 'Navegación principal' });
     expect(nav).toHaveTextContent('Cohortes');
-    expect(nav).toHaveTextContent('Exportaciones');
+    expect(nav).not.toHaveTextContent('Exportaciones');
     expect(nav).not.toHaveTextContent('Usuarios');
   });
 

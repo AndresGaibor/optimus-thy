@@ -2561,6 +2561,37 @@
         }
       }
     },
+    "/investigacion/modelos": {
+      "get": {
+        "tags": [
+          "investigacion"
+        ],
+        "summary": "Listar Modelos Investigacion",
+        "description": "Modelos con inferencias en la institución, para los filtros de investigación.",
+        "operationId": "listar_modelos_investigacion_investigacion_modelos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModeloMetricasOut"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Modelos Investigacion Investigacion Modelos Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
     "/investigacion/metricas": {
       "get": {
         "tags": [
@@ -5594,6 +5625,29 @@
         ],
         "title": "DesactivarSegundoFactorRequest"
       },
+      "DistribucionOut": {
+        "properties": {
+          "rango": {
+            "type": "string",
+            "title": "Rango"
+          },
+          "negativos": {
+            "type": "integer",
+            "title": "Negativos"
+          },
+          "positivos": {
+            "type": "integer",
+            "title": "Positivos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rango",
+          "negativos",
+          "positivos"
+        ],
+        "title": "DistribucionOut"
+      },
       "ErrorDuplicado": {
         "properties": {
           "error": {
@@ -6854,6 +6908,16 @@
             },
             "type": "array",
             "title": "Por Resultado"
+          },
+          "roc": {
+            "$ref": "#/components/schemas/RocOut"
+          },
+          "distribucion": {
+            "items": {
+              "$ref": "#/components/schemas/DistribucionOut"
+            },
+            "type": "array",
+            "title": "Distribucion"
           }
         },
         "type": "object",
@@ -6865,7 +6929,9 @@
           "descarta",
           "pendiente",
           "acuerdo",
-          "por_resultado"
+          "por_resultado",
+          "roc",
+          "distribucion"
         ],
         "title": "MetricasModeloOut"
       },
@@ -7345,6 +7411,24 @@
         ],
         "title": "PruebaOut"
       },
+      "PuntoRocOut": {
+        "properties": {
+          "fpr": {
+            "type": "number",
+            "title": "Fpr"
+          },
+          "tpr": {
+            "type": "number",
+            "title": "Tpr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fpr",
+          "tpr"
+        ],
+        "title": "PuntoRocOut"
+      },
       "RecuperacionConfirmarRequest": {
         "properties": {
           "token": {
@@ -7406,6 +7490,34 @@
           "rol"
         ],
         "title": "ResponsableOut"
+      },
+      "RocOut": {
+        "properties": {
+          "auc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auc"
+          },
+          "puntos": {
+            "items": {
+              "$ref": "#/components/schemas/PuntoRocOut"
+            },
+            "type": "array",
+            "title": "Puntos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "auc",
+          "puntos"
+        ],
+        "title": "RocOut"
       },
       "RolActivoRequest": {
         "properties": {

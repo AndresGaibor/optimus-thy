@@ -40,9 +40,12 @@ const PENDIENTE: PrediccionAuditada = {
   diferencia: 'pendiente',
 };
 
+const MODELO = { id: 'modelo-1', nombre: 'Swin', version: '1.2.0', hash_pesos: 'b'.repeat(64) };
+
 interface FetchMock {
   mock: { calls: Array<[string, RequestInit]> };
   mockResolvedValueOnce: (valor: Response) => unknown;
+  mockImplementation: (fn: (recurso: string) => Promise<Response>) => unknown;
 }
 
 function responder(cuerpo: unknown, status = 200): Response {
@@ -52,11 +55,19 @@ function responder(cuerpo: unknown, status = 200): Response {
   });
 }
 
+function esModelos(recurso: RequestInfo | URL): boolean {
+  return String(recurso instanceof Request ? recurso.url : recurso).includes(
+    '/investigacion/modelos',
+  );
+}
+
 let fetchMock: FetchMock;
 
 beforeEach(() => {
-  fetchMock = vi.fn(() =>
-    Promise.resolve(responder({ total: 2, items: [CONFIRMADA, PENDIENTE] })),
+  fetchMock = vi.fn((recurso: RequestInfo | URL) =>
+    Promise.resolve(
+      responder(esModelos(recurso) ? [MODELO] : { total: 2, items: [CONFIRMADA, PENDIENTE] }),
+    ),
   ) as unknown as FetchMock;
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -111,20 +122,27 @@ describe('auditoría de predicciones', () => {
     expect(primera).toContain('limite=25');
     expect(primera).toContain('desplazamiento=0');
 
+    await screen.findByRole('option', { name: 'Swin v1.2.0' });
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-06-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-06-30' } });
     await usuario.selectOptions(screen.getByLabelText('Resultado'), 'maligno');
     await usuario.selectOptions(screen.getByLabelText('Diferencia'), 'pendiente');
+    await usuario.selectOptions(screen.getByLabelText('Modelo'), MODELO.id);
 
     await waitFor(() => expect(ultimaUrl()).toContain('desde=2026-06-01'));
     const url = ultimaUrl();
     expect(url).toContain('hasta=2026-06-30');
     expect(url).toContain('resultado=maligno');
     expect(url).toContain('decision=pendiente');
+    expect(url).toContain(`modelo=${MODELO.id}`);
   });
 
   it('muestra el estado vacío cuando no hay predicciones', async () => {
-    fetchMock.mockResolvedValueOnce(responder({ total: 0, items: [] }));
+    fetchMock.mockImplementation((recurso) =>
+      Promise.resolve(
+        esModelos(recurso) ? responder([MODELO]) : responder({ total: 0, items: [] }),
+      ),
+    );
 
     montar();
 
@@ -133,7 +151,15 @@ describe('auditoría de predicciones', () => {
   });
 
   it('muestra el error con reintento y recupera la lista', async () => {
-    fetchMock.mockResolvedValueOnce(responder({ error: { code: 'internal_error' } }, 500));
+    let fallarPredicciones = true;
+    fetchMock.mockImplementation((recurso) => {
+      if (esModelos(recurso)) return Promise.resolve(responder([MODELO]));
+      if (fallarPredicciones) {
+        fallarPredicciones = false;
+        return Promise.resolve(responder({ error: { code: 'internal_error' } }, 500));
+      }
+      return Promise.resolve(responder({ total: 2, items: [CONFIRMADA, PENDIENTE] }));
+    });
     const usuario = userEvent.setup();
 
     montar();

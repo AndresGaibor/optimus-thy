@@ -16,6 +16,13 @@ export interface PaginationProps {
   className?: string;
 }
 
+function pluralizar(sustantivo: string): string {
+  if (/i[oó]n$/i.test(sustantivo)) return `${sustantivo.slice(0, -2)}ones`;
+  if (/z$/i.test(sustantivo)) return `${sustantivo.slice(0, -1)}ces`;
+  if (/[aeiouáéíóú]$/i.test(sustantivo)) return `${sustantivo}s`;
+  return `${sustantivo}es`;
+}
+
 /** Paginación por desplazamiento: Anterior / Página X de Y / Siguiente. */
 /**
  * Permite recorrer resultados usando total, límite y desplazamiento.
@@ -45,7 +52,7 @@ export function Pagination({
   const puedeSiguiente = offset + limit < total;
   const desde = total === 0 ? 0 : offset + 1;
   const hasta = Math.min(offset + limit, total);
-  const sustantivo = `${itemLabel}${total === 1 ? '' : 's'}`;
+  const sustantivo = total === 1 ? itemLabel : pluralizar(itemLabel);
 
   return (
     <nav

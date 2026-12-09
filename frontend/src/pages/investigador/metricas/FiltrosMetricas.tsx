@@ -3,6 +3,7 @@ import { Input } from '../../../design-system/components/atoms/Input';
 import { Label } from '../../../design-system/components/atoms/Label';
 import { Select } from '../../../design-system/components/atoms/Select';
 import { FilterBar } from '../../../design-system/components/molecules/FilterBar';
+import { versionMostrada } from '../../../lib/modelo';
 import { FILTROS_METRICAS_VACIOS, type FiltrosMetricas } from './compartidos';
 
 interface FiltrosMetricasProps {
@@ -58,7 +59,7 @@ export function FiltrosMetricas({
             <option value="">Todos los modelos</option>
             {modelos.map((modelo) => (
               <option key={modelo.id} value={modelo.id}>
-                {modelo.nombre} v{modelo.version}
+                {modelo.nombre} {versionMostrada(modelo.version)}
               </option>
             ))}
           </Select>

@@ -30,10 +30,7 @@ export function UsuariosFiltros({
   onLimpiar,
 }: UsuariosFiltrosProps) {
   return (
-    <FilterBar
-      label="Filtros de usuarios"
-      {...(hayFiltrosActivos ? { onReset: onLimpiar } : {})}
-    >
+    <FilterBar label="Filtros de usuarios" {...(hayFiltrosActivos ? { onReset: onLimpiar } : {})}>
       <SearchInput
         label="Buscar usuario"
         value={busqueda}

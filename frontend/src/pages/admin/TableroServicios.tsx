@@ -24,7 +24,10 @@ export function TableroServicios({ servicios }: { servicios: TableroAdministrado
   const operativos = servicios.filter((servicio) => servicio.estado === 'ok').length;
 
   return (
-    <section aria-labelledby="servicios-titulo" className="rounded-card border border-border bg-surface">
+    <section
+      aria-labelledby="servicios-titulo"
+      className="rounded-card border border-border bg-surface"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border p-4">
         <h2 id="servicios-titulo" className="text-title text-foreground">
           Estado del sistema
@@ -49,7 +52,9 @@ export function TableroServicios({ servicios }: { servicios: TableroAdministrado
                 <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
                   {ETIQUETAS_SERVICIO[servicio.nombre]}
                 </span>
-                <span className={`flex items-center gap-1.5 text-small font-medium ${estado.clase}`}>
+                <span
+                  className={`flex items-center gap-1.5 text-small font-medium ${estado.clase}`}
+                >
                   <span aria-hidden="true" className={`size-1.5 rounded-full ${estado.punto}`} />
                   {estado.texto}
                 </span>

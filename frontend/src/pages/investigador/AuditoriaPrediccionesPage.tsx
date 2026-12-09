@@ -9,6 +9,7 @@ import { FILTROS_VACIOS, type FiltrosPredicciones as Filtros } from './prediccio
 import { FiltrosPredicciones } from './predicciones/FiltrosPredicciones';
 import { TablaPredicciones } from './predicciones/TablaPredicciones';
 import { usePredicciones } from './predicciones/usePredicciones';
+import { useModelosInvestigacion } from './modelos/useModelosInvestigacion';
 
 const LIMITE_POR_PAGINA = 25;
 
@@ -16,6 +17,7 @@ const LIMITE_POR_PAGINA = 25;
 export function AuditoriaPrediccionesPage() {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
   const [desplazamiento, setDesplazamiento] = useState(0);
+  const modelos = useModelosInvestigacion();
 
   const rangoInvalido = Boolean(filtros.desde && filtros.hasta && filtros.desde > filtros.hasta);
   const { items, total, cargando, error, recargar } = usePredicciones(
@@ -39,6 +41,7 @@ export function AuditoriaPrediccionesPage() {
 
       <FiltrosPredicciones
         filtros={filtros}
+        modelos={modelos}
         rangoInvalido={rangoInvalido}
         onCambio={cambiarFiltros}
       />

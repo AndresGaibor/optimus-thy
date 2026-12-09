@@ -77,6 +77,7 @@ export { ConfidenceBadge } from './components/molecules/ConfidenceBadge';
 export type { ConfidenceBadgeProps } from './components/molecules/ConfidenceBadge';
 export { EmptyState } from './components/molecules/EmptyState';
 export { Pagination } from './components/molecules/Pagination';
+export { ThemeToggle } from './components/molecules/ThemeToggle';
 export type { PaginationProps } from './components/molecules/Pagination';
 export type { EmptyStateProps } from './components/molecules/EmptyState';
 export { Field } from './components/molecules/Field';
@@ -145,3 +146,21 @@ export type {
   ProbabilityBin,
   ProbabilityDistributionProps,
 } from './components/organisms/ProbabilityDistribution';
+
+export { ChartSurface, EChart } from './components/charts/EChart';
+export type {
+  ChartOptionFactory,
+  ChartTheme,
+  EChartProps,
+  ChartSurfaceProps,
+} from './components/charts/EChart';
+export { DonutChart, HorizontalBarChart, TimeSeriesChart } from './components/charts/SeriesCharts';
+export type {
+  ChartPoint,
+  DonutChartProps,
+  DonutDatum,
+  HorizontalBarChartProps,
+  TimeSeriesChartProps,
+} from './components/charts/SeriesCharts';
+export { MetricCard, MetricStrip } from './components/charts/MetricCards';
+export type { MetricCardProps, MetricStripProps } from './components/charts/MetricCards';

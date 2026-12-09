@@ -110,12 +110,12 @@ export function SidebarLayout({
       <aside
         ref={desktopSidebarRef}
         tabIndex={-1}
-        className="hidden w-(--width-sidebar) shrink-0 border-r border-border bg-surface-sidebar lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto"
+        className="hidden w-(--width-sidebar) shrink-0 border-r border-sidebar-border bg-surface-sidebar text-sidebar-fg lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto"
       >
         <SidebarBody {...bodyProps} />
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-surface-sidebar px-4 py-2 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-sidebar-border bg-surface-sidebar px-4 py-2 text-sidebar-fg lg:hidden">
         <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogPrimitive.Trigger asChild>
             <Button variant="outline" size="icon" aria-label={menuLabel}>
@@ -136,12 +136,12 @@ export function SidebarLayout({
                   desktopSidebarRef.current?.querySelector<HTMLElement>('nav a[href]');
                 (firstNavLink ?? desktopSidebarRef.current)?.focus();
               }}
-              className="fixed inset-y-0 left-0 z-50 w-[min(20rem,85vw)] overflow-y-auto border-r border-border bg-surface-sidebar text-foreground shadow-xl focus:outline-none lg:hidden motion-reduce:transition-none"
+              className="fixed inset-y-0 left-0 z-50 w-[min(20rem,85vw)] overflow-y-auto border-r border-sidebar-border bg-surface-sidebar text-sidebar-fg shadow-xl focus:outline-none lg:hidden motion-reduce:transition-none"
             >
               <DialogPrimitive.Title className="sr-only">{navLabel}</DialogPrimitive.Title>
               <DialogPrimitive.Close
                 aria-label={closeMenuLabel}
-                className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-control text-muted-foreground hover:bg-border-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-control text-sidebar-muted hover:bg-sidebar-active hover:text-sidebar-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-accent"
               >
                 <X aria-hidden="true" className="size-4" />
               </DialogPrimitive.Close>
@@ -152,9 +152,7 @@ export function SidebarLayout({
         <div className="flex flex-col gap-1">
           {brand ?? <BrandMark />}
           {roleLabel ? (
-            <span className="pl-10 text-caption font-medium text-muted-foreground">
-              {roleLabel}
-            </span>
+            <span className="pl-10 text-caption font-medium text-sidebar-muted">{roleLabel}</span>
           ) : null}
         </div>
       </header>

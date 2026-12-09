@@ -23,6 +23,23 @@ const FILA: MetricasModelo = {
     { resultado: 'maligno', total: 1, acepta: 0, corrige: 1, descarta: 0, pendiente: 0 },
     { resultado: 'sin_nodulo', total: 1, acepta: 0, corrige: 0, descarta: 1, pendiente: 0 },
   ],
+  roc: {
+    auc: 0.75,
+    puntos: [
+      { fpr: 0, tpr: 0 },
+      { fpr: 0, tpr: 0.5 },
+      { fpr: 0.5, tpr: 0.5 },
+      { fpr: 0.5, tpr: 1 },
+      { fpr: 1, tpr: 1 },
+    ],
+  },
+  distribucion: [
+    { rango: '0.0-0.2', negativos: 0, positivos: 0 },
+    { rango: '0.2-0.4', negativos: 1, positivos: 1 },
+    { rango: '0.4-0.6', negativos: 0, positivos: 0 },
+    { rango: '0.6-0.8', negativos: 1, positivos: 0 },
+    { rango: '0.8-1.0', negativos: 0, positivos: 1 },
+  ],
 };
 
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -48,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.history.replaceState({}, '', '/');
 });
 
 describe('métricas de acuerdo del investigador', () => {
@@ -63,10 +81,37 @@ describe('métricas de acuerdo del investigador', () => {
     expect(screen.getByRole('status', { name: 'Cargando métricas' })).toBeInTheDocument();
     resolver?.(responder([FILA]));
 
-    const tabla = await screen.findByRole('table');
+    const tabla = await screen.findByRole('table', {
+      name: /Desglose por resultado del modelo Swin/i,
+    });
     expect(within(tabla).getByText('Total del modelo')).toBeInTheDocument();
-    expect(within(tabla).getByText('Sin nódulo')).toBeInTheDocument();
+    expect(within(tabla).getByText('Sin nódulos')).toBeInTheDocument();
     expect(tabla).toHaveTextContent(/25\s?%/);
+    expect(screen.getByText('Curva ROC exploratoria')).toBeInTheDocument();
+    expect(screen.getByText('AUC 0.75')).toBeInTheDocument();
+    expect(screen.getByText('Distribución de probabilidad')).toBeInTheDocument();
+  });
+
+  it('muestra la cohorte aplicada que llega en la URL', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/investigador/metricas?cohorte_id=cohorte-1&cohorte_nombre=Cohorte%20pedi%C3%A1trica',
+    );
+    render(<MetricasPage />);
+
+    expect(await screen.findByText('Cohorte aplicada')).toBeInTheDocument();
+    expect(screen.getByText('Cohorte pediátrica')).toBeInTheDocument();
+  });
+
+  it('no duplica la v cuando la versión del modelo ya la incluye', async () => {
+    fetchMock.mockResolvedValueOnce(
+      responder([{ ...FILA, modelo: { ...FILA.modelo, version: 'v1-prueba' } }]),
+    );
+    render(<MetricasPage />);
+
+    expect(await screen.findByText('v1-prueba')).toBeInTheDocument();
+    expect(screen.queryByText('vv1-prueba')).not.toBeInTheDocument();
   });
 
   it('muestra el estado vacío sin modelos', async () => {
@@ -97,7 +142,7 @@ describe('métricas de acuerdo del investigador', () => {
   it('envía filtros de fecha y modelo al servidor', async () => {
     const usuario = userEvent.setup();
     render(<MetricasPage />);
-    await screen.findByRole('table');
+    await screen.findByRole('table', { name: /Desglose por resultado/i });
 
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-01-01' } });
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-01-31' } });

@@ -13,6 +13,13 @@ export interface FiltrosMetricas {
 
 const ERROR_METRICAS = 'No se pudieron cargar las métricas. Reintenta la operación.';
 
+/** Modelos con inferencias en la institución, para los filtros de investigación. */
+export async function listarModelosInvestigacion(): Promise<ModeloMetricas[]> {
+  const { data, error } = await client.GET('/investigacion/modelos');
+  if (error || !data) throw new Error(ERROR_METRICAS);
+  return data;
+}
+
 /** Agregados de acuerdo con la decisión médica de la institución investigadora. */
 export async function listarMetricas(filtros: FiltrosMetricas = {}): Promise<MetricasModelo[]> {
   const query = {

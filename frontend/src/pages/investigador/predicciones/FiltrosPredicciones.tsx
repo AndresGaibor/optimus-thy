@@ -1,18 +1,22 @@
+import type { ModeloMetricas } from '../../../api/metricas';
 import { Input } from '../../../design-system/components/atoms/Input';
 import { Label } from '../../../design-system/components/atoms/Label';
 import { Select } from '../../../design-system/components/atoms/Select';
 import { FilterBar } from '../../../design-system/components/molecules/FilterBar';
+import { versionMostrada } from '../../../lib/modelo';
 import { DECISIONES, FILTROS_VACIOS, RESULTADOS, type FiltrosPredicciones } from './compartidos';
 
 export interface FiltrosPrediccionesProps {
   filtros: FiltrosPredicciones;
+  modelos: ModeloMetricas[];
   rangoInvalido: boolean;
   onCambio: (filtros: FiltrosPredicciones) => void;
 }
 
-/** Filtros de la auditoría; el servidor aplica fechas, resultado, diferencia y caso. */
+/** Filtros de la auditoría; el servidor aplica fechas, modelo, resultado, diferencia y caso. */
 export function FiltrosPredicciones({
   filtros,
+  modelos,
   rangoInvalido,
   onCambio,
 }: FiltrosPrediccionesProps) {
@@ -24,7 +28,7 @@ export function FiltrosPredicciones({
       label="Filtros de predicciones auditadas"
       {...(hayFiltros ? { onReset: () => onCambio(FILTROS_VACIOS) } : {})}
     >
-      <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
         <div className="flex flex-col gap-1">
           <Label htmlFor="predicciones-desde">Desde</Label>
           <Input
@@ -72,6 +76,21 @@ export function FiltrosPredicciones({
             {Object.entries(DECISIONES).map(([valor, texto]) => (
               <option key={valor} value={valor}>
                 {texto}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="predicciones-modelo">Modelo</Label>
+          <Select
+            id="predicciones-modelo"
+            value={filtros.modelo}
+            onChange={(evento) => cambiar({ modelo: evento.target.value })}
+          >
+            <option value="">Todos los modelos</option>
+            {modelos.map((modelo) => (
+              <option key={modelo.id} value={modelo.id}>
+                {modelo.nombre} {versionMostrada(modelo.version)}
               </option>
             ))}
           </Select>

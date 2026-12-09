@@ -30,7 +30,7 @@ export function etiquetaResultado(resultado: string): string {
     case 'maligno':
       return 'Maligno';
     case 'sin_nodulo':
-      return 'Sin nódulo';
+      return 'Sin nódulos';
     default:
       return resultado;
   }

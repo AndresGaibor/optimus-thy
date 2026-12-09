@@ -6,6 +6,12 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SessionProvider } from './session/SessionContext';
 import './styles/tokens.css';
 
+const temaGuardado = window.localStorage.getItem('optimus-tema');
+const prefiereOscuro = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+if (temaGuardado === 'oscuro' || (temaGuardado === null && prefiereOscuro)) {
+  document.documentElement.classList.add('dark');
+}
+
 async function arrancar(): Promise<void> {
   if (import.meta.env.DEV && import.meta.env.VITE_MSW === 'demo') {
     const { worker } = await import('./mocks/browser');

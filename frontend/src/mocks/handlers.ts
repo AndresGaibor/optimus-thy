@@ -4,6 +4,22 @@ import { crearHandlersModelos } from './modelos';
 import { crearHandlerTablero } from './tablero';
 import { eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
+import {
+  cohortesDemo,
+  datasetsDemo,
+  erroresDemo,
+  metricasDemo,
+  modelosInvestigacionDemo,
+} from './investigador';
+import {
+  casoDemo,
+  consentimientosDemo,
+  cronologiaDemo,
+  fichaDemo,
+  historialFichaDemo,
+  imagenesDemo,
+  inferenciasDemo,
+} from './medicos';
 
 /**
  * Handlers MSW con la forma real de contracts/openapi.json / backend.
@@ -290,6 +306,18 @@ const API = {
   instituciones: /\/(?:api\/)?instituciones(?:\?.*)?$/,
   resultados: /\/(?:api\/)?resultados(?:\?.*)?$/,
   auditoria: /\/(?:api\/)?auditoria(?:\?.*)?$/,
+  casoDemo: /\/(?:api\/)?casos\/demo(?:\?.*)?$/,
+  imagenesDemo: /\/(?:api\/)?casos\/demo\/imagenes(?:\?.*)?$/,
+  inferenciasDemo: /\/(?:api\/)?casos\/demo\/inferencias(?:\?.*)?$/,
+  consentimientosDemo: /\/(?:api\/)?casos\/demo\/consentimientos(?:\?.*)?$/,
+  fichaDemo: /\/(?:api\/)?casos\/demo\/ficha(?:\?.*)?$/,
+  historialFichaDemo: /\/(?:api\/)?casos\/demo\/ficha\/historial(?:\?.*)?$/,
+  cronologiaDemo: /\/(?:api\/)?casos\/demo\/cronologia(?:\?.*)?$/,
+  metricasInvestigacion: /\/(?:api\/)?investigacion\/metricas(?:\?.*)?$/,
+  modelosInvestigacion: /\/(?:api\/)?investigacion\/modelos(?:\?.*)?$/,
+  cohortes: /\/(?:api\/)?cohortes(?:\?.*)?$/,
+  datasetsInvestigacion: /\/(?:api\/)?investigacion\/datasets(?:\?.*)?$/,
+  erroresInvestigacion: /\/(?:api\/)?investigacion\/errores(?:\?.*)?$/,
 };
 
 // Handlers de datos (sin identidad). Reutilizable por flujos con sesión propia.
@@ -358,12 +386,94 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       });
     }),
     crearHandlerTablero(escenario),
+    http.get(API.metricasInvestigacion, async ({ request }) => {
+      await demorar();
+      const modelo = new URL(request.url).searchParams.get('modelo');
+      return HttpResponse.json(
+        modelo ? metricasDemo.filter((fila) => fila.modelo.id === modelo) : metricasDemo,
+      );
+    }),
+    http.get(API.modelosInvestigacion, async () => {
+      await demorar();
+      return HttpResponse.json(modelosInvestigacionDemo);
+    }),
+    http.get(API.cohortes, async () => {
+      await demorar();
+      return HttpResponse.json({ total: cohortesDemo.length, items: cohortesDemo });
+    }),
+    http.get(API.datasetsInvestigacion, async () => {
+      await demorar();
+      return HttpResponse.json(datasetsDemo);
+    }),
+    http.get(API.erroresInvestigacion, async ({ request }) => {
+      await demorar();
+      const parametros = new URL(request.url).searchParams;
+      const tipo = parametros.get('tipo') ?? 'todos';
+      const modelo = parametros.get('modelo');
+      const items = erroresDemo.items.filter(
+        (item) =>
+          (tipo === 'todos' || item.tipo === tipo) && (!modelo || item.modelo.id === modelo),
+      );
+      return HttpResponse.json({
+        total: items.length,
+        falsos_positivos: items.filter((item) => item.tipo === 'falso_positivo').length,
+        falsos_negativos: items.filter((item) => item.tipo === 'falso_negativo').length,
+        items,
+      });
+    }),
     http.get(API.resultados, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;
       await demorar();
       if (escenario === 'vacio') return HttpResponse.json(resultadosVacios);
       return HttpResponse.json(resultadosOk);
+    }),
+    http.get(API.casoDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      return HttpResponse.json(casoDemo);
+    }),
+    http.get(API.imagenesDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      if (escenario === 'vacio') return HttpResponse.json({ total: 0, items: [] });
+      return HttpResponse.json({ total: imagenesDemo.length, items: imagenesDemo });
+    }),
+    http.get(API.inferenciasDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      if (escenario === 'vacio') return HttpResponse.json({ total: 0, items: [] });
+      return HttpResponse.json({ total: inferenciasDemo.length, items: inferenciasDemo });
+    }),
+    http.get(API.consentimientosDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      return HttpResponse.json({
+        total: consentimientosDemo.length,
+        items: consentimientosDemo,
+      });
+    }),
+    http.get(API.historialFichaDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      return HttpResponse.json({ items: historialFichaDemo });
+    }),
+    http.get(API.fichaDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      return HttpResponse.json(fichaDemo);
+    }),
+    http.get(API.cronologiaDemo, async () => {
+      const error = respuestaError(escenario, 'Permiso insuficiente');
+      if (error) return error;
+      await demorar();
+      return HttpResponse.json({ items: cronologiaDemo });
     }),
     http.get<never, never, MatrizRolesResponse | ErrorResponse>(API.roles, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');

@@ -1,13 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Button,
-  Callout,
-  DataPanel,
-  EmptyState,
-  PageHeader,
-  Spinner,
-} from '../../design-system';
+import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
 import { FilterBar } from '../../design-system/components/molecules/FilterBar';
 import { SearchInput } from '../../design-system/components/molecules/SearchInput';
 import { Select } from '../../design-system/components/atoms/Select';
@@ -53,7 +46,8 @@ export function InstitucionesPage() {
         institucion.nombre.toLocaleLowerCase('es').includes(termino) ||
         institucion.codigo.toLocaleLowerCase('es').includes(termino);
       const coincideEstado =
-        filtroEstado === '' || (filtroEstado === 'activa' ? institucion.activa : !institucion.activa);
+        filtroEstado === '' ||
+        (filtroEstado === 'activa' ? institucion.activa : !institucion.activa);
       return coincideTexto && coincideEstado;
     });
   }, [instituciones, busqueda, filtroEstado]);

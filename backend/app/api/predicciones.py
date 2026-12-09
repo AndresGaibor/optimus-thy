@@ -350,31 +350,22 @@ def analizar_errores(
             )
         consulta = consulta.filter(ModeloIA.id == modelo_id)
 
-    falsos_positivos = _contar(db, consulta.filter(Inferencia.resultado == _MALIGNO))
-    falsos_negativos = _contar(db, consulta.filter(Inferencia.resultado != _MALIGNO))
+    filtro_falso_positivo = sa.and_(
+        Inferencia.resultado == _MALIGNO,
+        DecisionMedica.resultado_corregido != _MALIGNO,
+    )
+    filtro_falso_negativo = sa.and_(
+        Inferencia.resultado != _MALIGNO,
+        DecisionMedica.resultado_corregido == _MALIGNO,
+    )
+    falsos_positivos = _contar(db, consulta.filter(filtro_falso_positivo))
+    falsos_negativos = _contar(db, consulta.filter(filtro_falso_negativo))
     if tipo == "falso_positivo":
-        consulta = consulta.filter(
-            Inferencia.resultado == _MALIGNO,
-            DecisionMedica.resultado_corregido != _MALIGNO,
-        )
+        consulta = consulta.filter(filtro_falso_positivo)
     elif tipo == "falso_negativo":
-        consulta = consulta.filter(
-            Inferencia.resultado != _MALIGNO,
-            DecisionMedica.resultado_corregido == _MALIGNO,
-        )
+        consulta = consulta.filter(filtro_falso_negativo)
     else:
-        consulta = consulta.filter(
-            sa.or_(
-                sa.and_(
-                    Inferencia.resultado == _MALIGNO,
-                    DecisionMedica.resultado_corregido != _MALIGNO,
-                ),
-                sa.and_(
-                    Inferencia.resultado != _MALIGNO,
-                    DecisionMedica.resultado_corregido == _MALIGNO,
-                ),
-            )
-        )
+        consulta = consulta.filter(sa.or_(filtro_falso_positivo, filtro_falso_negativo))
 
     subconsulta = consulta.with_entities(Inferencia.id).distinct().subquery()
     total = db.query(sa.func.count()).select_from(subconsulta).scalar() or 0

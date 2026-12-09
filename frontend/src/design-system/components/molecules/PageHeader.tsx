@@ -31,11 +31,18 @@ export interface PageHeaderProps {
 export function PageHeader({ title, description, eyebrow, actions, className }: PageHeaderProps) {
   return (
     <header
-      className={cn('flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between', className)}
+      className={cn(
+        'flex flex-col gap-5 border-b border-border-subtle pb-5 sm:flex-row sm:items-start sm:justify-between',
+        className,
+      )}
     >
       <div className="flex min-w-0 flex-col gap-1">
-        {eyebrow ? <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p> : null}
-        <h1 className="text-headline text-foreground">{title}</h1>
+        {eyebrow ? (
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-primary">
+            {eyebrow}
+          </p>
+        ) : null}
+        <h1 className="text-headline tracking-[-0.015em] text-foreground">{title}</h1>
         {description ? (
           <p className="max-w-prose text-body text-muted-foreground">{description}</p>
         ) : null}

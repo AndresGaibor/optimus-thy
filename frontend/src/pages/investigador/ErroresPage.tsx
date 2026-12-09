@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { type ErrorPrediccion, type TipoError } from '../../api/errores';
-import { Badge } from '../../design-system/components/atoms/Badge';
+import { useCallback, useState } from 'react';
+import { type ErrorPrediccion, type FiltrosErrores as Filtros } from '../../api/errores';
 import { Button } from '../../design-system/components/atoms/Button';
 import {
   Card,
@@ -9,7 +8,6 @@ import {
   CardHeader,
   CardTitle,
 } from '../../design-system/components/atoms/Card';
-import { Select } from '../../design-system/components/atoms/Select';
 import {
   Table,
   TableBody,
@@ -20,18 +18,27 @@ import {
 } from '../../design-system/components/atoms/Table';
 import { Callout } from '../../design-system/components/molecules/Callout';
 import { EmptyState } from '../../design-system/components/molecules/EmptyState';
-import { Field } from '../../design-system/components/molecules/Field';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
-import { useErrores } from './errores/useErrores';
-import { etiquetaResultado } from './predicciones/compartidos';
+import { Pagination } from '../../design-system/components/molecules/Pagination';
+import { Badge } from '../../design-system/components/atoms/Badge';
 import { fechaHora } from '../../lib/fecha';
+import { versionMostrada } from '../../lib/modelo';
+import { FiltrosErrores } from './ErroresFiltros';
+import { useErrores } from './errores/useErrores';
+import { useModelosInvestigacion } from './modelos/useModelosInvestigacion';
+import { etiquetaResultado } from './predicciones/compartidos';
 
 const SIN_DATO = '—';
+const LIMITE_POR_PAGINA = 25;
 
 const ETIQUETA_TIPO: Record<ErrorPrediccion['tipo'], string> = {
   falso_positivo: 'Falso positivo',
   falso_negativo: 'Falso negativo',
 };
+
+function contador(cantidad: number, singular: string, plural: string): string {
+  return `${cantidad.toLocaleString('es-EC')} ${cantidad === 1 ? singular : plural}`;
+}
 
 function TonoTipo({ tipo }: { tipo: ErrorPrediccion['tipo'] }) {
   return (
@@ -45,15 +52,33 @@ function TonoTipo({ tipo }: { tipo: ErrorPrediccion['tipo'] }) {
  * ## Cuándo no usarlo
  * No sustituye a la auditoría de una predicción concreta ni a las métricas agregadas.
  * ## Anatomía
- * - Encabezado, filtro por tipo, contadores y tabla de predicciones corregidas.
+ * - Encabezado, filtros de fecha, tipo y modelo, contadores, tabla y paginación.
  * ## Accesibilidad
- * El filtro lleva etiqueta visible; el estado de carga se anuncia y los errores usan `role="alert"`.
+ * Los filtros llevan etiqueta visible; el estado de carga se anuncia y los errores usan `role="alert"`.
  * ## Responsive
- * La tabla se desplaza horizontalmente; los contadores se apilan en 360 px.
+ * La tabla se desplaza horizontalmente; los filtros y contadores se apilan en pantallas estrechas.
  */
 export function ErroresPage() {
-  const [tipo, setTipo] = useState<TipoError>('todos');
-  const { datos, cargando, error, recargar } = useErrores(tipo);
+  const [filtros, setFiltros] = useState<Filtros>({
+    tipo: 'todos',
+    desde: '',
+    hasta: '',
+    modelo: '',
+  });
+  const [desplazamiento, setDesplazamiento] = useState(0);
+  const modelos = useModelosInvestigacion();
+  const rangoInvalido = Boolean(filtros.desde && filtros.hasta && filtros.desde > filtros.hasta);
+  const { datos, total, cargando, error, recargar } = useErrores(
+    filtros,
+    LIMITE_POR_PAGINA,
+    desplazamiento,
+    rangoInvalido,
+  );
+
+  const cambiarFiltros = useCallback((siguientes: Filtros) => {
+    setFiltros(siguientes);
+    setDesplazamiento(0);
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -61,6 +86,20 @@ export function ErroresPage() {
         title="Análisis de errores"
         description="Predicciones que el médico corrigió: falsos positivos y falsos negativos."
       />
+
+      <FiltrosErrores
+        filtros={filtros}
+        modelos={modelos}
+        rangoInvalido={rangoInvalido}
+        onCambio={cambiarFiltros}
+      />
+
+      {rangoInvalido ? (
+        <Callout tone="warning" role="alert">
+          La fecha inicial no puede ser posterior a la final.
+        </Callout>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle as="h2" className="text-lg">
@@ -68,22 +107,14 @@ export function ErroresPage() {
           </CardTitle>
           {datos ? (
             <CardDescription>
-              {datos.falsos_positivos.toLocaleString('es-EC')} falsos positivos ·{' '}
-              {datos.falsos_negativos.toLocaleString('es-EC')} falsos negativos
+              Totales del periodo:{' '}
+              {contador(datos.falsos_positivos, 'falso positivo', 'falsos positivos')} ·{' '}
+              {contador(datos.falsos_negativos, 'falso negativo', 'falsos negativos')}
             </CardDescription>
           ) : null}
-          {!datos && !error ? (
+          {!datos && !error && !rangoInvalido ? (
             <CardDescription>Cargando el reparto de errores.</CardDescription>
           ) : null}
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <Field label="Tipo de error" className="w-52">
-              <Select value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoError)}>
-                <option value="todos">Todos</option>
-                <option value="falso_positivo">Falsos positivos</option>
-                <option value="falso_negativo">Falsos negativos</option>
-              </Select>
-            </Field>
-          </div>
         </CardHeader>
         <CardContent>
           {error ? (
@@ -128,12 +159,12 @@ export function ErroresPage() {
                       <TableCell className="text-xs">{item.caso_codigo}</TableCell>
                       <TableCell className="text-xs">{item.paciente_codigo}</TableCell>
                       <TableCell>
-                        {item.modelo.nombre} v{item.modelo.version}
+                        {item.modelo.nombre} {versionMostrada(item.modelo.version)}
                       </TableCell>
                       <TableCell>{etiquetaResultado(item.resultado).texto}</TableCell>
                       <TableCell>{etiquetaResultado(item.resultado_corregido).texto}</TableCell>
                       <TableCell className="tabular-nums">
-                        {item.confianza === null ? '—' : item.confianza.toFixed(2)}
+                        {item.confianza === null ? SIN_DATO : item.confianza.toFixed(2)}
                       </TableCell>
                       <TableCell className="tabular-nums">
                         {fechaHora(item.creado_en) ?? SIN_DATO}
@@ -146,6 +177,16 @@ export function ErroresPage() {
           )}
         </CardContent>
       </Card>
+
+      {!rangoInvalido && datos && !error ? (
+        <Pagination
+          total={total}
+          limit={LIMITE_POR_PAGINA}
+          offset={desplazamiento}
+          onOffsetChange={setDesplazamiento}
+          itemLabel="error"
+        />
+      ) : null}
     </div>
   );
 }

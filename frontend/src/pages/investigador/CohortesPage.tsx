@@ -120,7 +120,12 @@ export function CohortesPage() {
                         {fechaCorta(cohorte.creado_en) ?? '—'}
                       </p>
                     </div>
-                    <Button variant="secondary" size="sm" onClick={() => void borrar(cohorte)}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`Borrar cohorte ${cohorte.nombre}`}
+                      onClick={() => void borrar(cohorte)}
+                    >
                       Borrar
                     </Button>
                   </article>
@@ -143,7 +148,11 @@ export function CohortesPage() {
                 {seleccionada ? (
                   <Button asChild>
                     <Link
-                      to={`/investigador/metricas?cohorte_id=${encodeURIComponent(seleccionada)}`}
+                      to={`/investigador/metricas?cohorte_id=${encodeURIComponent(
+                        seleccionada,
+                      )}&cohorte_nombre=${encodeURIComponent(
+                        items.find((item) => item.id === seleccionada)?.nombre ?? '',
+                      )}`}
                     >
                       Ver métricas
                     </Link>

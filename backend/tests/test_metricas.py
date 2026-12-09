@@ -76,7 +76,7 @@ def _modelo(db, nombre: str, version: str = "1.0.0") -> ModeloIA:
         nombre=nombre,
         version=version,
         hash_pesos=uuid.uuid4().hex * 2,
-        activo=True,
+        activo=False,
     )
     db.add(modelo)
     db.commit()
@@ -90,8 +90,10 @@ def _inferencia(
     modelo: ModeloIA,
     *,
     resultado: str = "benigno",
+    confianza: float | None = 0.87,
     creado_en: datetime | None = None,
     decision: str | None = None,
+    resultado_corregido: str | None = None,
     autor_id: uuid.UUID,
 ) -> Inferencia:
     imagen = Imagen(
@@ -105,7 +107,7 @@ def _inferencia(
         imagen_id=imagen.id,
         modelo_ia_id=modelo.id,
         resultado=resultado,
-        confianza=0.87,
+        confianza=confianza,
         creado_en=creado_en or datetime.now(UTC),
     )
     db.add(inferencia)
@@ -117,6 +119,7 @@ def _inferencia(
                 inferencia_id=inferencia.id,
                 usuario_id=autor_id,
                 decision=decision,
+                resultado_corregido=resultado_corregido,
             )
         )
         db.commit()
@@ -264,3 +267,83 @@ def test_exige_permiso_de_investigacion(client, mundo) -> None:
 
     assert respuesta.status_code == 403
     assert respuesta.json()["error"]["code"] == "forbidden"
+
+
+def test_curva_roc_y_distribucion_salen_de_las_decisiones(client, mundo, db_session) -> None:
+    caso_id = _crear_caso(client, mundo["medico"].email, "0601234567")
+    modelo = _modelo(db_session, "Swin")
+    casos = (
+        ("maligno", 0.9, "acepta", None),
+        ("benigno", 0.8, "acepta", None),
+        ("maligno", 0.6, "corrige", "benigno"),
+        ("benigno", 0.7, "corrige", "maligno"),
+        ("sin_nodulo", 0.5, "acepta", None),
+    )
+    for resultado, confianza, decision, corregido in casos:
+        _inferencia(
+            db_session,
+            caso_id,
+            modelo,
+            resultado=resultado,
+            confianza=confianza,
+            decision=decision,
+            resultado_corregido=corregido,
+            autor_id=mundo["medico"].id,
+        )
+    _entrar(client, mundo["investigador"].email)
+
+    respuesta = _consultar(client)
+
+    assert respuesta.status_code == 200, respuesta.text
+    fila = next(item for item in respuesta.json() if item["modelo"]["id"] == str(modelo.id))
+    assert fila["roc"]["auc"] == 0.75
+    assert fila["roc"]["puntos"] == [
+        {"fpr": 0.0, "tpr": 0.0},
+        {"fpr": 0.0, "tpr": 0.5},
+        {"fpr": 0.5, "tpr": 0.5},
+        {"fpr": 0.5, "tpr": 1.0},
+        {"fpr": 1.0, "tpr": 1.0},
+    ]
+    bins = {bin["rango"]: bin for bin in fila["distribucion"]}
+    assert bins["0.2-0.4"] == {"rango": "0.2-0.4", "negativos": 1, "positivos": 1}
+    assert bins["0.6-0.8"] == {"rango": "0.6-0.8", "negativos": 1, "positivos": 0}
+    assert bins["0.8-1.0"] == {"rango": "0.8-1.0", "negativos": 0, "positivos": 1}
+    assert sum(bin["negativos"] + bin["positivos"] for bin in fila["distribucion"]) == 4
+
+
+def test_sin_referencia_no_hay_roc(client, mundo, db_session) -> None:
+    caso_id = _crear_caso(client, mundo["medico"].email, "0601234567")
+    modelo = _modelo(db_session, "Swin")
+    _inferencia(db_session, caso_id, modelo, autor_id=mundo["medico"].id)
+    _entrar(client, mundo["investigador"].email)
+
+    fila = next(
+        item for item in _consultar(client).json() if item["modelo"]["id"] == str(modelo.id)
+    )
+
+    assert fila["roc"] == {"auc": None, "puntos": []}
+    assert all(bin["negativos"] == 0 and bin["positivos"] == 0 for bin in fila["distribucion"])
+
+
+def test_modelos_investigables_solo_de_la_institucion(client, mundo, db_session) -> None:
+    caso_propio = _crear_caso(client, mundo["medico"].email, "0601234567")
+    caso_ajeno = _crear_caso(client, mundo["medico_solca"].email, "0601234568")
+    propio = _modelo(db_session, "Swin")
+    ajeno = _modelo(db_session, "ConvNeXt")
+    _inferencia(db_session, caso_propio, propio, autor_id=mundo["medico"].id)
+    _inferencia(db_session, caso_ajeno, ajeno, autor_id=mundo["medico_solca"].id)
+    _entrar(client, mundo["investigador"].email)
+
+    respuesta = client.get("/investigacion/modelos")
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert [modelo["id"] for modelo in respuesta.json()] == [str(propio.id)]
+    assert respuesta.json()[0]["nombre"] == "Swin"
+
+
+def test_modelos_investigables_exigen_permiso(client, mundo, db_session) -> None:
+    _entrar(client, mundo["medico"].email)
+
+    respuesta = client.get("/investigacion/modelos")
+
+    assert respuesta.status_code == 403

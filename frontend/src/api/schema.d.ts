@@ -669,6 +669,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/investigacion/modelos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Modelos Investigacion
+         * @description Modelos con inferencias en la institución, para los filtros de investigación.
+         */
+        get: operations["listar_modelos_investigacion_investigacion_modelos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/investigacion/metricas": {
         parameters: {
             query?: never;
@@ -1735,6 +1755,15 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** DistribucionOut */
+        DistribucionOut: {
+            /** Rango */
+            rango: string;
+            /** Negativos */
+            negativos: number;
+            /** Positivos */
+            positivos: number;
+        };
         /** ErrorDuplicado */
         ErrorDuplicado: {
             error: components["schemas"]["ErrorDuplicadoDetalle"];
@@ -2070,6 +2099,9 @@ export interface components {
             acuerdo: number | null;
             /** Por Resultado */
             por_resultado: components["schemas"]["ConteoResultadoOut"][];
+            roc: components["schemas"]["RocOut"];
+            /** Distribucion */
+            distribucion: components["schemas"]["DistribucionOut"][];
         };
         /** ModeloMetricasOut */
         ModeloMetricasOut: {
@@ -2232,6 +2264,13 @@ export interface components {
             /** Destinatario */
             destinatario: string;
         };
+        /** PuntoRocOut */
+        PuntoRocOut: {
+            /** Fpr */
+            fpr: number;
+            /** Tpr */
+            tpr: number;
+        };
         /** RecuperacionConfirmarRequest */
         RecuperacionConfirmarRequest: {
             /** Token */
@@ -2250,6 +2289,13 @@ export interface components {
             id: string;
             /** Rol */
             rol: string | null;
+        };
+        /** RocOut */
+        RocOut: {
+            /** Auc */
+            auc: number | null;
+            /** Puntos */
+            puntos: components["schemas"]["PuntoRocOut"][];
         };
         /** RolActivoRequest */
         RolActivoRequest: {
@@ -3758,6 +3804,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_modelos_investigacion_investigacion_modelos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeloMetricasOut"][];
                 };
             };
         };
