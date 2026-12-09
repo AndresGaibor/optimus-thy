@@ -37,13 +37,16 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
   }, [tab]);
 
   const cambiarTab = (valor: string) => {
-    const siguientes = new URLSearchParams(parametros);
-    if (valor === 'ecografias') siguientes.delete('tab');
-    else siguientes.set('tab', valor);
-    console.log('SONDA cambiarTab', valor, siguientes.toString());
-    setParametros(siguientes, { replace: true });
+    setParametros(
+      (previos) => {
+        const siguientes = new URLSearchParams(previos);
+        if (valor === 'ecografias') siguientes.delete('tab');
+        else siguientes.set('tab', valor);
+        return siguientes;
+      },
+      { replace: true },
+    );
   };
-  console.log('SONDA render', tab, parametros.toString());
 
   if (caso.cargandoCaso && caso.caso === null) {
     return <Spinner size="lg" label="Cargando el caso" />;
@@ -100,10 +103,15 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
             onAnalizar={(imagen) => void caso.analizar(imagen)}
             resultados={caso.resultados}
             onVerResultado={(id) => {
-              const siguientes = new URLSearchParams(parametros);
-              siguientes.set('tab', 'resultados');
-              siguientes.set('inferencia', id);
-              setParametros(siguientes, { replace: true });
+              setParametros(
+                (previos) => {
+                  const siguientes = new URLSearchParams(previos);
+                  siguientes.set('tab', 'resultados');
+                  siguientes.set('inferencia', id);
+                  return siguientes;
+                },
+                { replace: true },
+              );
             }}
             onRefrescar={async () => {
               await caso.cargarImagenes();
@@ -139,10 +147,16 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
               imagenes={caso.imagenes}
               inferenciaId={inferenciaId}
               onSeleccionarInferencia={(id) => {
-                const siguientes = new URLSearchParams(parametros);
-                siguientes.set('tab', 'resultados');
-                siguientes.set('inferencia', id);
-                setParametros(siguientes, { replace: true });
+                setParametros(
+                  (previos) => {
+                    if (normalizarTab(previos.get('tab')) !== 'resultados') return previos;
+                    const siguientes = new URLSearchParams(previos);
+                    siguientes.set('tab', 'resultados');
+                    siguientes.set('inferencia', id);
+                    return siguientes;
+                  },
+                  { replace: true },
+                );
               }}
               onRefrescar={async () => {
                 await caso.cargarResultados();
