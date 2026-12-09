@@ -19,6 +19,13 @@ const meta = {
     onCerrarSesion: fn(),
   },
   parameters: { layout: 'centered', a11y: { test: 'error' } },
+  decorators: [
+    (Story) => (
+      <div className="rounded-panel bg-surface-sidebar p-4">
+        <Story />
+      </div>
+    ),
+  ],
   tags: ['ai-generated'],
 } satisfies Meta<typeof ProfileMenu>;
 

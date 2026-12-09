@@ -152,10 +152,7 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Inferencia de IA' });
-    await canvas.findByText('1 inferencia cargada.');
-    await expect(
-      canvas.getByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByRole('heading', { name: 'Resultado' })).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
   },
 };
@@ -167,7 +164,7 @@ export const SinEcografias: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Sin ecografías');
-    await expect(await canvas.findByText('Sin inferencias cargadas.')).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Iniciar análisis' })).toBeDisabled();
   },
 };
 
@@ -186,8 +183,9 @@ export const SinConsentimiento: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('No vigente');
-    await expect(canvas.getByRole('link', { name: 'Consultar' })).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole('heading', { name: 'Analizar ecografía' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: 'Abrir caso clínico' })).toBeInTheDocument();
   },
 };

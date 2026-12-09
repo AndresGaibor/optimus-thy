@@ -26,7 +26,7 @@ export function InferenciaMiniatura({
       className="inferencia-thumb"
       data-seleccionada={seleccionada ? 'true' : 'false'}
       aria-pressed={seleccionada}
-      aria-label={`Seleccionar ecografía ${posicion}${fallo ? '. Vista no disponible' : ''}`}
+      aria-label={`Seleccionar ecografía ${posicion}${fallo ? '. Sin vista' : ''}`}
       aria-disabled={disabled || undefined}
       disabled={disabled}
       onClick={onSeleccionar}

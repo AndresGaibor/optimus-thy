@@ -7,6 +7,7 @@ import { CasoEncabezado } from './CasoEncabezado';
 import { CasoNavegacion } from './CasoNavegacion';
 import { normalizarTab } from './casoUtils';
 import { CasoResumen } from './CasoResumen';
+import { ConsentimientosCaso } from './ConsentimientosCaso';
 import { CronologiaCaso } from './CronologiaCaso';
 import { FichaCasoPanel } from './FichaCasoPanel';
 import { ResultadosDelCaso } from './ResultadosDelCaso';
@@ -144,6 +145,19 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
               }}
             />
           )}
+        </TabsContent>
+
+        <TabsContent value="consentimientos" className="mt-4">
+          <ConsentimientosCaso
+            casoId={casoId}
+            consentimientos={caso.consentimientos}
+            cargando={caso.cargandoConsentimientos}
+            error={caso.errorConsentimientos}
+            onReintentar={() => void caso.cargarConsentimientos()}
+            onCambio={async () => {
+              await Promise.all([caso.cargarConsentimientos(), caso.cargarCaso()]);
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="ficha" className="mt-4">

@@ -152,10 +152,10 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Caso CASO-0001');
-    await expect(
-      canvas.getByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
-    ).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
+    await expect(
+      await canvas.findByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
+    ).toBeInTheDocument();
     await expect(canvas.getAllByText('Benigno').length).toBeGreaterThan(0);
   },
 };
@@ -200,8 +200,12 @@ export const SinConsentimiento: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('No vigente');
-    await expect(canvas.queryByText('Vigente')).not.toBeInTheDocument();
+    await canvas.findByText('Caso CASO-0001', undefined, { timeout: 5000 });
+    await userEvent.click(canvas.getByRole('tab', { name: 'Consentimientos' }));
+    await canvas.findByText('Sin consentimientos registrados');
+    await expect(
+      canvas.getByText(/no analizarlas hasta registrar un consentimiento/i),
+    ).toBeInTheDocument();
   },
 };
 

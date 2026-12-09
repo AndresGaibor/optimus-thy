@@ -154,8 +154,10 @@ export const AdministradorTablero: Story = {
     await expect(
       await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
     ).toBeInTheDocument();
-    await expect(await canvas.findByText('Volumen de datos')).toBeInTheDocument();
-    await expect(await canvas.findByText('Estado de los servicios')).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole('group', { name: 'Volumen de datos de la institución' }),
+    ).toBeInTheDocument();
+    await expect(await canvas.findByText('Estado del sistema')).toBeInTheDocument();
   },
 };
 

@@ -50,7 +50,6 @@ function handlersModelos(
 ) {
   let estado = iniciales.map((modelo) => ({ ...modelo }));
   return [
-    ...crearHandlers('ok'),
     http.get(/\/modelos-ia$/, async () => {
       if (escenario === 'cargando') await delay('infinite');
       if (escenario === 'error')
@@ -84,6 +83,7 @@ function handlersModelos(
         { status: 201 },
       ),
     ),
+    ...crearHandlers('ok'),
   ];
 }
 

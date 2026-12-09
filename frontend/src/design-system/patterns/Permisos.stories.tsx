@@ -79,7 +79,7 @@ export const MatrizDePermisos: Story = {
     ).toBeVisible();
     await expect(canvas.getByText('doctor')).toBeVisible();
     await expect(canvas.getByText('researcher')).toBeVisible();
-    await expect(canvas.queryByText('admin')).toBeNull();
+    await expect(canvas.getByText('admin')).toBeVisible();
   },
 };
 

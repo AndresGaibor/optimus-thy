@@ -45,11 +45,11 @@ export const AccionesVisibles: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('ana.garcia@example.test');
-    await expect(canvas.getByRole('button', { name: /editar usuario ana\.garcia/i })).toBeVisible();
     const acciones = canvas.getByRole('button', { name: /acciones de ana\.garcia/i });
     await expect(acciones).toBeVisible();
     await userEvent.setup().click(acciones);
     const menu = within(canvasElement.ownerDocument.body);
+    await expect(menu.getByRole('menuitem', { name: /editar usuario ana\.garcia/i })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /gestionar roles de ana/i })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /copiar correo de ana/i })).toBeVisible();
     await expect(

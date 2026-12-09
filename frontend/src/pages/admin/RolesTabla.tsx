@@ -128,6 +128,7 @@ export function RolesTabla({
                         </Label>
                       ) : fijo ? (
                         <span
+                          role="img"
                           className="mx-auto flex min-h-7 min-w-7 items-center justify-center text-success"
                           aria-label={`Permiso fijo «${permiso.descripcion ?? permiso.codigo}» para ${etiquetaRol(rol)}`}
                         >
