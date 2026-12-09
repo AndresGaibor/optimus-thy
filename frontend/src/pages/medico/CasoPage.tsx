@@ -40,8 +40,10 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
     const siguientes = new URLSearchParams(parametros);
     if (valor === 'ecografias') siguientes.delete('tab');
     else siguientes.set('tab', valor);
+    console.log('SONDA cambiarTab', valor, siguientes.toString());
     setParametros(siguientes, { replace: true });
   };
+  console.log('SONDA render', tab, parametros.toString());
 
   if (caso.cargandoCaso && caso.caso === null) {
     return <Spinner size="lg" label="Cargando el caso" />;
