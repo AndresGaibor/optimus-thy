@@ -44,6 +44,23 @@ export const ConDetalleAbierto: Story = {
   },
 };
 
+export const ConCambioDeFicha: Story = {
+  parameters: { msw: { handlers: crearHandlers('cambio') } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('table', { name: 'Eventos de auditoría' }, { timeout: 8000 });
+    const [boton] = canvas.getAllByRole('button', {
+      name: /ver detalle de «modificó una ficha clínica»/i,
+    });
+    if (!boton) throw new Error('sin evento de ficha');
+    await userEvent.click(boton);
+    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
+    await expect(within(panel).getByText('CAS-2026-0042')).toBeVisible();
+    await expect(await within(panel).findByText('1.20', {}, { timeout: 8000 })).toBeVisible();
+    await expect(within(panel).getByText('2.40')).toBeVisible();
+  },
+};
+
 export const SinEventos: Story = {
   parameters: { msw: { handlers: crearHandlers('vacio') } },
   play: async ({ canvasElement }) => {

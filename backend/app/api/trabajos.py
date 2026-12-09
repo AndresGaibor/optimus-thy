@@ -11,6 +11,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.consentimientos import hay_consentimiento_vigente
+from app.audit.actions import AuditAction, AuditModule, AuditObjectType
+from app.audit.http import registrar
 from app.auth.deps import SesionActual, requiere_permiso
 from app.db import session_dep
 from app.jobs.queue import encolar, reintentar
@@ -142,6 +144,37 @@ def _vista(trabajo: Trabajo) -> dict[str, Any]:
     }
 
 
+def _imagen_id(payload: dict[str, Any]) -> UUID | None:
+    """Identificador de la imagen del payload; ``None`` si no es un UUID válido."""
+    valor = payload.get("imagen_id")
+    if not isinstance(valor, str):
+        return None
+    try:
+        return UUID(valor)
+    except ValueError:
+        return None
+
+
+def _registrar_solicitud(
+    db: Session, request: Request, actual: SesionActual, payload: dict[str, Any]
+) -> None:
+    """Registra la petición de inferencia sobre la imagen, sin datos clínicos."""
+    imagen_id = _imagen_id(payload)
+    if imagen_id is None:
+        return
+    registrar(
+        db,
+        request,
+        AuditAction.INFERENCE_REQUEST,
+        AuditModule.INFERENCE,
+        usuario=actual.usuario,
+        rol=actual.rol_activo.nombre if actual.rol_activo else None,
+        tipo_objeto=AuditObjectType.IMAGE,
+        objeto_id=imagen_id,
+        detalles={"resource_count": 1},
+    )
+
+
 @router.post("/trabajos", status_code=status.HTTP_202_ACCEPTED, response_model=None)
 def crear_trabajo(
     request: Request,
@@ -163,8 +196,10 @@ def crear_trabajo(
             return _sin_consentimiento(request)
         activo = _trabajo_activo(db, body.payload)
         if activo is not None:
+            _registrar_solicitud(db, request, actual, body.payload)
             return {"id": str(activo.id), "estado": activo.estado}
     trabajo = encolar(db, body.tipo, body.payload, creado_por=actual.usuario.id)
+    _registrar_solicitud(db, request, actual, body.payload)
     return {"id": str(trabajo.id), "estado": trabajo.estado}
 
 

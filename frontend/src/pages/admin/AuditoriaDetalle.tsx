@@ -1,10 +1,9 @@
-import { Copy } from 'lucide-react';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
-import { Badge, Button } from '../../design-system';
-import type { EventoAuditoria } from '../../api/auditoria';
+import { useEffect, useState } from 'react';
+import { Badge } from '../../design-system';
+import { obtenerCambioFicha, type CambioFicha, type EventoAuditoria } from '../../api/auditoria';
 import { fechaHora } from '../../lib/fecha';
 import { actividadEvento } from './etiquetas-actividad';
+import { Campo, IdentificadorCopiable, Seccion } from './AuditoriaDetalleCampos';
 import { nombreCampo, nombresCampos } from './etiquetas-detalle';
 import { etiquetaEvento, etiquetaRecurso } from './etiquetas-evento';
 
@@ -18,7 +17,33 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
   const etiqueta = etiquetaEvento(evento.accion);
   const actividad = actividadEvento(evento.accion);
   const usuario = evento.usuario_id ? (correos.get(evento.usuario_id) ?? evento.usuario_id) : '—';
-  const detalles = Object.entries(evento.detalles ?? {});
+  const recursos = evento.recursos ?? [];
+  const detalles = Object.entries(evento.detalles ?? {}).filter(
+    ([clave]) => clave !== 'resource_ids',
+  );
+  const hayVersion = Boolean(evento.detalles?.ficha_version_id);
+  const [cambio, setCambio] = useState<CambioFicha | null>(null);
+  const [estadoCambio, setEstadoCambio] = useState<'inactivo' | 'cargando' | 'listo' | 'error'>(
+    'inactivo',
+  );
+
+  useEffect(() => {
+    if (!hayVersion) return;
+    let cancelado = false;
+    setEstadoCambio('cargando');
+    obtenerCambioFicha(evento.id)
+      .then((datos) => {
+        if (cancelado) return;
+        setCambio(datos);
+        setEstadoCambio('listo');
+      })
+      .catch(() => {
+        if (!cancelado) setEstadoCambio('error');
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [evento.id, hayVersion]);
 
   return (
     <div className="space-y-5 text-sm">
@@ -49,7 +74,63 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
             )
           }
         />
+        {recursos.length > 0 ? (
+          <Campo
+            nombre={`Recursos (${recursos.length})`}
+            valor={
+              <ul className="space-y-2">
+                {recursos.map((recurso) => (
+                  <li key={recurso.id} className="flex flex-col gap-1">
+                    <span>{recurso.etiqueta ?? recurso.id}</span>
+                    <span className="text-small text-muted-foreground">
+                      {etiquetaRecurso(recurso.tipo)} ·{' '}
+                      <span className="font-mono">{recurso.id}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        ) : null}
       </Seccion>
+
+      {hayVersion ? (
+        <Seccion titulo="Cambios de la ficha">
+          {estadoCambio === 'cargando' ? (
+            <div className="py-2 text-muted-foreground">Cargando el antes y el después…</div>
+          ) : null}
+          {estadoCambio === 'error' ? (
+            <div className="py-2 text-muted-foreground">
+              El detalle clínico solo está disponible para roles con acceso a la ficha.
+            </div>
+          ) : null}
+          {cambio ? (
+            <>
+              <Campo nombre="Versión" valor={String(cambio.version)} />
+              {cambio.campos.map((campo) => (
+                <Campo
+                  key={campo.campo}
+                  nombre={nombreCampo(campo.campo)}
+                  valor={
+                    <span className="flex flex-col gap-1">
+                      <span>
+                        <span className="text-muted-foreground">Antes:</span> {campo.antes ?? '—'}
+                      </span>
+                      <span>
+                        <span className="text-muted-foreground">Después:</span>{' '}
+                        {campo.despues ?? '—'}
+                      </span>
+                    </span>
+                  }
+                />
+              ))}
+              {cambio.campos.length === 0 ? (
+                <div className="py-2 text-muted-foreground">Sin diferencias registradas.</div>
+              ) : null}
+            </>
+          ) : null}
+        </Seccion>
+      ) : null}
 
       <Seccion titulo="Origen y equipo">
         <Campo
@@ -90,62 +171,9 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
   );
 }
 
-function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section className="space-y-1">
-      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {titulo}
-      </h3>
-      <dl className="divide-y divide-border">{children}</dl>
-    </section>
-  );
-}
-
-function Campo({ nombre, valor }: { nombre: string; valor: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 py-2 sm:flex-row sm:gap-3">
-      <dt className="text-muted-foreground sm:w-40 sm:shrink-0">{nombre}</dt>
-      <dd className="min-w-0 break-words text-foreground">{valor}</dd>
-    </div>
-  );
-}
-
 function textoDetalle(valor: unknown): string {
   if (typeof valor === 'number') return valor.toLocaleString('es-EC');
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
   if (valor === null || valor === undefined) return '—';
   return String(valor);
-}
-
-/** Identificador completo del recurso con acción de copia; el panel lo muestra entero. */
-function IdentificadorCopiable({ valor }: { valor: string }) {
-  const [copiado, setCopiado] = useState(false);
-
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(valor);
-      setCopiado(true);
-    } catch {
-      setCopiado(false);
-    }
-    window.setTimeout(() => setCopiado(false), 2500);
-  };
-
-  return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
-      <code className="break-all font-mono text-small">{valor}</code>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-7 shrink-0"
-        onClick={() => void copiar()}
-        aria-label={`Copiar identificador ${valor}`}
-      >
-        <Copy aria-hidden="true" className="size-3.5" />
-      </Button>
-      <span role="status" className="sr-only">
-        {copiado ? 'Identificador copiado.' : ''}
-      </span>
-    </span>
-  );
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ interface FetchMock {
   mock: { calls: unknown[][] };
   mockResolvedValueOnce: (value: unknown) => unknown;
   mockResolvedValue: (value: unknown) => unknown;
+  mockImplementation: (implementacion: (url: string) => Promise<Response>) => unknown;
 }
 
 function responderJson(cuerpo: unknown, status = 200): Response {
@@ -112,6 +113,64 @@ describe('auditoría admin', () => {
     expect(panel).toHaveTextContent('Modelo');
     expect(panel).toHaveTextContent('optimus-thy');
     expect(panel).toHaveTextContent('Consulta');
+  });
+
+  it('muestra los recursos concretos y el antes/después de la ficha', async () => {
+    fetchMock.mockImplementation((entrada: string) => {
+      const url = String(entrada);
+      if (url.includes('/usuarios')) {
+        return Promise.resolve(responderJson({ total: 0, items: [] }));
+      }
+      if (url.includes('/cambio')) {
+        return Promise.resolve(
+          responderJson({
+            version: 2,
+            creado_en: '2026-06-10T15:20:00Z',
+            autor_id: 'u-ana',
+            campos: [{ campo: 'tsh', antes: '1.0', despues: '2.5' }],
+          }),
+        );
+      }
+      return Promise.resolve(
+        responderJson({
+          total: 1,
+          items: [
+            {
+              id: 99,
+              ocurrido_en: '2026-06-10T15:18:00Z',
+              usuario_id: 'u-ana',
+              accion: 'PATIENTS.RECORD_UPDATE',
+              entidad: 'CASE',
+              entidad_id: '11111111-2222-3333-4444-555555555555',
+              entidad_etiqueta: 'CAS-2026-0042',
+              direccion_ip: null,
+              user_agent: null,
+              detalles: { ficha_version_id: 'v-1', changed_fields: 'tsh' },
+              recursos: [
+                {
+                  id: '11111111-2222-3333-4444-555555555555',
+                  tipo: 'CASE',
+                  etiqueta: 'CAS-2026-0042',
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    });
+
+    const usuario = userEvent.setup();
+    await montarConEventos();
+    const [boton] = screen.getAllByRole('button', {
+      name: /ver detalle de «modificó una ficha clínica»/i,
+    });
+    if (!boton) throw new Error('sin evento de ficha');
+    await usuario.click(boton);
+
+    const panel = await screen.findByRole('dialog', { name: /detalle del evento/i });
+    expect(within(panel).getAllByText('CAS-2026-0042').length).toBeGreaterThan(1);
+    expect(await within(panel).findByText('1.0')).toBeInTheDocument();
+    expect(within(panel).getByText('2.5')).toBeInTheDocument();
   });
 
   it('permite limpiar los filtros aplicados', async () => {

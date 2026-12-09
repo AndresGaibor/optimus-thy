@@ -585,16 +585,16 @@ def actualizar_ficha(
     ultimo_numero = (
         db.query(func.max(FichaVersion.version)).filter(FichaVersion.caso_id == caso_id).scalar()
     )
-    db.add(
-        FichaVersion(
-            caso_id=caso_id,
-            ficha_clinica_id=ficha.id,
-            version=(ultimo_numero or 0) + 1,
-            snapshot=despues,
-            snapshot_anterior=antes,
-            autor_id=actual.usuario.id,
-        )
+    version = FichaVersion(
+        caso_id=caso_id,
+        ficha_clinica_id=ficha.id,
+        version=(ultimo_numero or 0) + 1,
+        snapshot=despues,
+        snapshot_anterior=antes,
+        autor_id=actual.usuario.id,
     )
+    db.add(version)
+    db.flush()
     estado = _estado(db, caso, ficha)
     registrar(
         db,
@@ -604,7 +604,10 @@ def actualizar_ficha(
         usuario=actual.usuario,
         tipo_objeto=AuditObjectType.CASE,
         objeto_id=caso_id,
-        detalles={"changed_fields": "+".join(campos_cambiados)},
+        detalles={
+            "changed_fields": "+".join(campos_cambiados),
+            "ficha_version_id": str(version.id),
+        },
     )
     return estado
 
@@ -640,7 +643,11 @@ def cerrar_ficha(
             usuario=actual.usuario,
             tipo_objeto=AuditObjectType.CASE,
             objeto_id=caso_id,
-            detalles={"changed_fields": "cerrada_en+cerrada_por_id"},
+            detalles={
+                "changed_fields": "cerrada_en+cerrada_por_id",
+                "from_status": "abierta",
+                "to_status": "cerrada",
+            },
         )
         return estado
     return _estado(db, caso, ficha)
@@ -677,7 +684,11 @@ def reabrir_ficha(
             usuario=actual.usuario,
             tipo_objeto=AuditObjectType.CASE,
             objeto_id=caso_id,
-            detalles={"changed_fields": "cerrada_en+cerrada_por_id"},
+            detalles={
+                "changed_fields": "cerrada_en+cerrada_por_id",
+                "from_status": "cerrada",
+                "to_status": "abierta",
+            },
         )
         return estado
     return _estado(db, caso, ficha)

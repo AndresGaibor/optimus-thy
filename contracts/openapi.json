@@ -490,6 +490,52 @@
         ]
       }
     },
+    "/auditoria/{evento_id}/cambio": {
+      "get": {
+        "tags": [
+          "auditoria"
+        ],
+        "summary": "Ver Cambio Ficha",
+        "description": "Diff antes/después de una versión de ficha, solo para quien puede leerla.\n\nLos valores clínicos no se copian a ``auditoria``: se leen de la versión que el\nevento referencia. El rol administrador no tiene ``ficha.leer`` y recibe 403.",
+        "operationId": "ver_cambio_ficha_auditoria__evento_id__cambio_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "evento_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Evento Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auditoria/exportar": {
       "get": {
         "tags": [

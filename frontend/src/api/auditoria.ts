@@ -19,6 +19,12 @@ export const RECURSOS_AUDITORIA = [
   'RIGHTS_REQUEST',
 ] as const;
 
+export interface RecursoAuditoria {
+  id: string;
+  tipo: string;
+  etiqueta: string | null;
+}
+
 export interface EventoAuditoria {
   id: number;
   ocurrido_en: string;
@@ -30,6 +36,20 @@ export interface EventoAuditoria {
   direccion_ip: string | null;
   user_agent: string | null;
   detalles: Record<string, unknown> | null;
+  recursos?: RecursoAuditoria[] | null;
+}
+
+export interface CampoCambio {
+  campo: string;
+  antes: string | null;
+  despues: string | null;
+}
+
+export interface CambioFicha {
+  version: number;
+  creado_en: string;
+  autor_id: string | null;
+  campos: CampoCambio[];
 }
 
 export interface FiltrosBitacora {
@@ -65,6 +85,15 @@ export async function listarBitacora(
   });
   if (error || !data) throw new Error('No se pudo cargar la bitácora.');
   return data as unknown as { total: number; items: EventoAuditoria[] };
+}
+
+/** Diff antes/después de una versión de ficha; exige además `ficha.leer` (403 si no). */
+export async function obtenerCambioFicha(eventoId: number): Promise<CambioFicha> {
+  const respuesta = await fetch(`${API_URL}/auditoria/${eventoId}/cambio`, {
+    credentials: 'include',
+  });
+  if (!respuesta.ok) throw new Error('No se pudo cargar el cambio de la ficha.');
+  return (await respuesta.json()) as CambioFicha;
 }
 
 /** Descarga la bitácora filtrada en CSV; la propia exportación queda registrada (HU-022). */

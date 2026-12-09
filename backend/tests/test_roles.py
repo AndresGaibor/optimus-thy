@@ -457,8 +457,17 @@ def test_el_alta_de_usuario_y_el_cambio_de_roles_quedan_en_la_bitacora(
         "ADMIN.USER_CREATE",
         "ADMIN.USER_ROLE_CHANGE",
     ]
-    assert eventos[0].detalles == {"role_code": "admin"}
-    assert eventos[1].detalles == {"resource_count": 2, "role_code": "admin"}
+    assert eventos[0].detalles == {
+        "role_code": "admin",
+        "created_fields": "email+nombre+roles",
+        "to_code": "doctor",
+    }
+    assert eventos[1].detalles == {
+        "resource_count": 2,
+        "role_code": "admin",
+        "from_code": "doctor",
+        "to_code": "doctor+researcher",
+    }
 
 
 def test_asegurar_catalogo_es_idempotente(db_session: Session) -> None:

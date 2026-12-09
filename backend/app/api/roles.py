@@ -97,10 +97,23 @@ def _matriz(db: Session) -> MatrizOut:
 
 
 def _registrar_cambio(
-    db: Session, request: Request, actual: SesionActual, objetivo: Rol, total: int
+    db: Session,
+    request: Request,
+    actual: SesionActual,
+    objetivo: Rol,
+    total: int,
+    antes: set[str],
+    despues: set[str],
 ) -> None:
     """Añade el evento sin confirmar: la transacción la cierra la ruta."""
     agente = request.headers.get("user-agent")
+    agregados = sorted(despues - antes)
+    retirados = sorted(antes - despues)
+    detalles: dict[str, str | int] = {"resource_count": total}
+    if agregados:
+        detalles["added_codes"] = "+".join(agregados)
+    if retirados:
+        detalles["removed_codes"] = "+".join(retirados)
     AuditService(db).record(
         AuditAction.PERMISSION_CHANGE,
         AuditModule.ADMIN,
@@ -110,7 +123,7 @@ def _registrar_cambio(
         objeto_id=objetivo.id,
         ip=_ip(request),
         agente_usuario=agente[:_MAX_AGENTE] if agente else None,
-        detalles={"resource_count": total},
+        detalles=detalles,
     )
 
 
@@ -174,6 +187,7 @@ def put_matriz_permisos(
         roles.append((clave, rol))
 
     # Control de concurrencia: el estado del que partió el cliente debe seguir vigente.
+    antes_por_rol: dict[UUID, set[str]] = {}
     for clave, rol in roles:
         actuales = {
             codigo
@@ -182,6 +196,7 @@ def put_matriz_permisos(
             .filter(RolPermiso.rol_id == rol.id)
             .all()
         }
+        antes_por_rol[rol.id] = actuales
         if actuales != _codigos(body.esperado[clave]):
             return _error(
                 request,
@@ -223,7 +238,7 @@ def put_matriz_permisos(
     for rol, permisos in permisos_por_rol:
         for permiso in permisos:
             db.add(RolPermiso(rol_id=rol.id, permiso_id=permiso.id))
-        _registrar_cambio(db, request, actual, rol, len(permisos))
+        _registrar_cambio(db, request, actual, rol, len(permisos), antes_por_rol[rol.id], codigos)
     db.commit()
 
     return _matriz(db)

@@ -57,7 +57,9 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
                     ? ` · ${evento.entidad_etiqueta}`
                     : evento.entidad_id
                       ? ` · ${evento.entidad_id.slice(0, 8)}`
-                      : ''}
+                      : evento.recursos?.length
+                        ? ` · ${evento.recursos.length} ${evento.recursos.length === 1 ? 'recurso' : 'recursos'}`
+                        : ''}
                 </span>
               </TableCell>
               <TableCell className="text-right">

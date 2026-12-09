@@ -106,6 +106,7 @@ def crear_institucion(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.INSTITUTION,
         objeto_id=institucion.id,
+        detalles={"created_fields": "codigo+nombre"},
     )
     return _to_out(db, institucion)
 
@@ -135,6 +136,9 @@ def patch_institucion(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
 
+    cambios: list[str] = []
+    from_status: str | None = None
+    to_status: str | None = None
     if body.codigo is not None:
         codigo = body.codigo.strip().lower()
         if _codigo_duplicado(db, codigo, excluir=institucion.id):
@@ -144,9 +148,13 @@ def patch_institucion(
                 "Ya existe una institución con ese código",
                 status.HTTP_409_CONFLICT,
             )
+        if codigo != institucion.codigo:
+            cambios.append("codigo")
         institucion.codigo = codigo
 
     if body.nombre is not None:
+        if body.nombre.strip() != institucion.nombre:
+            cambios.append("nombre")
         institucion.nombre = body.nombre.strip()
 
     if body.activa is not None:
@@ -159,12 +167,22 @@ def patch_institucion(
                     "La institución tiene usuarios activos; reasígnalos antes de desactivarla",
                     status.HTTP_409_CONFLICT,
                 )
+        if bool(body.activa) != bool(institucion.activa):
+            cambios.append("activa")
+            from_status = "activa" if institucion.activa else "inactiva"
+            to_status = "activa" if body.activa else "inactiva"
         institucion.activa = bool(body.activa)
 
     db.add(institucion)
     db.commit()
     db.refresh(institucion)
 
+    detalles: dict[str, str] = {}
+    if cambios:
+        detalles["changed_fields"] = "+".join(cambios)
+    if from_status is not None and to_status is not None:
+        detalles["from_status"] = from_status
+        detalles["to_status"] = to_status
     registrar(
         db,
         request,
@@ -174,5 +192,6 @@ def patch_institucion(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.INSTITUTION,
         objeto_id=institucion.id,
+        detalles=detalles or None,
     )
     return _to_out(db, institucion)

@@ -9,8 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.models.auditoria import Auditoria
+from app.models.fichas import Caso, FichaClinica, FichaVersion
 from app.models.instituciones import Institucion
-from app.models.usuarios import Rol, Usuario, UsuarioRol
+from app.models.pacientes import Paciente
+from app.models.usuarios import Permiso, Rol, RolPermiso, Usuario, UsuarioRol
 from app.security.passwords import hash_password
 
 CLAVE = "claveSegura-123"
@@ -67,16 +69,19 @@ def _evento(
     ocurrido_en: datetime | None = None,
     direccion_ip: str | None = None,
     user_agent: str | None = None,
+    entidad_id: str | None = "00000000-0000-0000-0000-000000000001",
+    detalles: dict[str, object] | None = None,
 ) -> Auditoria:
     fila = Auditoria(
         usuario_id=(usuario or mundo["admin"]).id,
         institucion_id=(institucion or mundo["institucion"]).id,
         accion=accion,
         entidad=entidad,
-        entidad_id="00000000-0000-0000-0000-000000000001",
+        entidad_id=entidad_id,
         ocurrido_en=ocurrido_en or datetime.now(UTC),
         direccion_ip=direccion_ip,
         user_agent=user_agent,
+        detalles=detalles,
     )
     db.add(fila)
     db.commit()
@@ -236,3 +241,92 @@ def test_el_listado_resuelve_el_nombre_del_recurso(client, mundo, db_session) ->
 
     assert usuario["entidad_etiqueta"] == "creado@t.com"
     assert inexistente["entidad_etiqueta"] is None
+
+
+def _paciente(db_session, mundo) -> Paciente:
+    paciente = Paciente(
+        institucion_id=mundo["institucion"].id,
+        seudonimo=f"PAC-{uuid.uuid4().hex[:8]}",
+    )
+    db_session.add(paciente)
+    db_session.commit()
+    db_session.refresh(paciente)
+    return paciente
+
+
+def _ficha_con_cambio(db_session, mundo) -> tuple[Caso, FichaVersion]:
+    paciente = _paciente(db_session, mundo)
+    caso = Caso(
+        institucion_id=mundo["institucion"].id,
+        paciente_id=paciente.id,
+        codigo_caso=f"CAS-{uuid.uuid4().hex[:8]}",
+    )
+    db_session.add(caso)
+    db_session.commit()
+    db_session.refresh(caso)
+    ficha = FichaClinica(caso_id=caso.id)
+    db_session.add(ficha)
+    db_session.commit()
+    db_session.refresh(ficha)
+    version = FichaVersion(
+        caso_id=caso.id,
+        ficha_clinica_id=ficha.id,
+        version=2,
+        snapshot_anterior={"tsh": "1.000"},
+        snapshot={"tsh": "2.500", "tirads": "TR4"},
+        autor_id=mundo["medico"].id,
+    )
+    db_session.add(version)
+    db_session.commit()
+    db_session.refresh(version)
+    return caso, version
+
+
+def test_el_listado_resuelve_los_recursos_concretos(client, mundo, db_session) -> None:
+    paciente = _paciente(db_session, mundo)
+    _evento(
+        db_session,
+        mundo,
+        accion="PATIENTS.PATIENT_READ",
+        entidad="PATIENT",
+        entidad_id=None,
+        detalles={"resource_count": 1, "resource_ids": str(paciente.id)},
+    )
+    _entrar(client, mundo["admin"].email)
+
+    items = client.get("/auditoria").json()["items"]
+    lectura = next(fila for fila in items if fila["accion"] == "PATIENTS.PATIENT_READ")
+
+    assert lectura["recursos"] == [
+        {"id": str(paciente.id), "tipo": "PATIENT", "etiqueta": paciente.seudonimo}
+    ]
+
+
+def test_el_diff_de_ficha_exige_permiso_clinico(client, mundo, db_session) -> None:
+    caso, version = _ficha_con_cambio(db_session, mundo)
+    evento = _evento(
+        db_session,
+        mundo,
+        accion="PATIENTS.RECORD_UPDATE",
+        entidad="CASE",
+        entidad_id=str(caso.id),
+        detalles={"ficha_version_id": str(version.id), "changed_fields": "tsh+tirads"},
+    )
+
+    _entrar(client, mundo["admin"].email)
+    assert client.get(f"/auditoria/{evento.id}/cambio").status_code == 403
+
+    rol = db_session.query(Rol).filter(Rol.nombre == "doctor").one()
+    permiso = db_session.query(Permiso).filter(Permiso.codigo == "auditoria.leer").one()
+    db_session.add(RolPermiso(rol_id=rol.id, permiso_id=permiso.id))
+    db_session.commit()
+
+    client.cookies.clear()
+    _entrar(client, mundo["medico"].email)
+    respuesta = client.get(f"/auditoria/{evento.id}/cambio")
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["version"] == 2
+    campos = {fila["campo"]: fila for fila in cuerpo["campos"]}
+    assert campos["tsh"] == {"campo": "tsh", "antes": "1.000", "despues": "2.500"}
+    assert campos["tirads"] == {"campo": "tirads", "antes": None, "despues": "TR4"}

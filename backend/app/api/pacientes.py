@@ -290,6 +290,7 @@ def crear_paciente(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.PATIENT,
         objeto_id=paciente.id,
+        detalles={"created_fields": "nombres+apellidos+documento+fecha_nacimiento"},
     )
     return _paciente_out(db, paciente)
 
@@ -403,6 +404,9 @@ def listar_pacientes(
         .limit(min(limite, _LIMITE_MAXIMO))
         .all()
     )
+    detalles: dict[str, str | int] = {"resource_count": len(filas)}
+    if filas:
+        detalles["resource_ids"] = "+".join(str(paciente.id) for paciente in filas)
     registrar(
         db,
         request,
@@ -411,7 +415,7 @@ def listar_pacientes(
         usuario=actual.usuario,
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.PATIENT,
-        detalles={"resource_count": len(filas)},
+        detalles=detalles,
     )
     return PacientesListOut(total=total, items=[_paciente_out(db, p) for p in filas])
 
@@ -449,6 +453,7 @@ def archivar_paciente(
         usuario=actual.usuario,
         tipo_objeto=AuditObjectType.PATIENT,
         objeto_id=paciente.id,
+        detalles={"from_status": "activo", "to_status": "archivado"},
     )
     return _paciente_out(db, paciente)
 
@@ -486,6 +491,7 @@ def desarchivar_paciente(
         usuario=actual.usuario,
         tipo_objeto=AuditObjectType.PATIENT,
         objeto_id=paciente.id,
+        detalles={"from_status": "archivado", "to_status": "activo"},
     )
     return _paciente_out(db, paciente)
 
@@ -714,6 +720,7 @@ def crear_caso(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.CASE,
         objeto_id=caso.id,
+        detalles={"created_fields": "codigo_caso"},
     )
     return _caso_out(caso, paciente)
 

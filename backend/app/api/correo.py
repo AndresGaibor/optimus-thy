@@ -181,22 +181,41 @@ def guardar_configuracion(
         return _error("seguridad_invalida", "Forma de cifrado no admitida.", 422)
     if not _CORREO.match(body.remitente):
         return _error("remitente_invalido", "El remitente no es un correo válido.", 422)
-    if body.activo and not body.password:
-        fila_previa = db.get(ConfiguracionCorreo, 1)
-        if fila_previa is None or fila_previa.password_cifrado is None:
-            return _error(
-                "password_requerida",
-                "Para activar el correo hace falta la contraseña del servidor.",
-                422,
-            )
+    previa = db.get(ConfiguracionCorreo, 1)
+    if body.activo and not body.password and (previa is None or previa.password_cifrado is None):
+        return _error(
+            "password_requerida",
+            "Para activar el correo hace falta la contraseña del servidor.",
+            422,
+        )
 
-    fila = db.get(ConfiguracionCorreo, 1) or ConfiguracionCorreo(id=1)
+    nombre_remitente = body.remitente_nombre.strip() if body.remitente_nombre else None
+    activo_antes = bool(previa.activo) if previa is not None else None
+    cambios: list[str] = []
+    if previa is None or previa.host != body.host.strip():
+        cambios.append("host")
+    if previa is None or previa.puerto != body.puerto:
+        cambios.append("puerto")
+    if previa is None or previa.seguridad != body.seguridad:
+        cambios.append("seguridad")
+    if previa is None or previa.usuario != body.usuario.strip():
+        cambios.append("usuario")
+    if previa is None or previa.remitente != body.remitente.strip():
+        cambios.append("remitente")
+    if previa is None or previa.remitente_nombre != nombre_remitente:
+        cambios.append("remitente_nombre")
+    if previa is None or bool(previa.activo) != bool(body.activo):
+        cambios.append("activo")
+    if body.password:
+        cambios.append("password")
+
+    fila = previa or ConfiguracionCorreo(id=1)
     fila.host = body.host.strip()
     fila.puerto = body.puerto
     fila.seguridad = body.seguridad
     fila.usuario = body.usuario.strip()
     fila.remitente = body.remitente.strip()
-    fila.remitente_nombre = body.remitente_nombre.strip() if body.remitente_nombre else None
+    fila.remitente_nombre = nombre_remitente
     fila.activo = body.activo
     if body.password:
         fila.password_cifrado = get_cipher().encrypt(body.password)
@@ -205,13 +224,21 @@ def guardar_configuracion(
     db.add(fila)
     db.commit()
     db.refresh(fila)
+    detalles: dict[str, str | int] = {
+        "setting_key": "smtp",
+        "to_status": "activo" if fila.activo else "inactivo",
+    }
+    if activo_antes is not None and activo_antes != bool(fila.activo):
+        detalles["from_status"] = "activo" if activo_antes else "inactivo"
+    if cambios:
+        detalles["changed_fields"] = "+".join(cambios)
     registrar(
         db,
         request,
         AuditAction.SETTINGS_CHANGE,
         AuditModule.ADMIN,
         usuario=actual.usuario,
-        detalles={"setting_key": "smtp", "to_status": "activo" if fila.activo else "inactivo"},
+        detalles=detalles,
     )
     return _salida(fila)
 
@@ -318,7 +345,10 @@ def guardar_plantilla(
         AuditAction.SETTINGS_CHANGE,
         AuditModule.ADMIN,
         usuario=actual.usuario,
-        detalles={"setting_key": f"plantilla_{clave}"},
+        detalles={
+            "setting_key": f"plantilla_{clave}",
+            "changed_fields": "asunto+html+modo+campos",
+        },
     )
     return _salida_plantilla(fila, guardada=True)
 
@@ -343,7 +373,11 @@ def restaurar_plantilla(
         AuditAction.SETTINGS_CHANGE,
         AuditModule.ADMIN,
         usuario=actual.usuario,
-        detalles={"setting_key": f"plantilla_{clave}", "to_status": "fabrica"},
+        detalles={
+            "setting_key": f"plantilla_{clave}",
+            "from_status": "guardada",
+            "to_status": "fabrica",
+        },
     )
     fabrica = PlantillaCorreo(
         clave=clave,

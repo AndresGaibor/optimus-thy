@@ -34,7 +34,7 @@ from app.models.consentimientos import Consentimiento
 from app.models.cumplimiento import SolicitudDerecho
 from app.models.datasets import Dataset
 from app.models.documentos import Documento
-from app.models.fichas import Caso, FichaClinica
+from app.models.fichas import Caso, FichaClinica, FichaVersion
 from app.models.imagenes import Imagen, Inferencia
 from app.models.instituciones import Institucion
 from app.models.pacientes import Paciente
@@ -75,6 +75,12 @@ _RECURSOS = (
 )
 
 
+class RecursoAuditoriaOut(BaseModel):
+    id: str
+    tipo: str
+    etiqueta: str | None
+
+
 class EventoAuditoriaOut(BaseModel):
     id: int
     ocurrido_en: datetime
@@ -86,6 +92,20 @@ class EventoAuditoriaOut(BaseModel):
     direccion_ip: str | None
     user_agent: str | None
     detalles: dict[str, Any] | None
+    recursos: list[RecursoAuditoriaOut] | None = None
+
+
+class CampoCambioOut(BaseModel):
+    campo: str
+    antes: str | None
+    despues: str | None
+
+
+class CambioFichaOut(BaseModel):
+    version: int
+    creado_en: datetime
+    autor_id: str | None
+    campos: list[CampoCambioOut]
 
 
 class BitacoraOut(BaseModel):
@@ -114,6 +134,10 @@ def _uuid(valor: str) -> uuid.UUID | None:
         return uuid.UUID(valor)
     except ValueError:
         return None
+
+
+def _texto_snapshot(valor: Any) -> str | None:
+    return None if valor is None else str(valor)
 
 
 def _validar_filtros(
@@ -211,6 +235,101 @@ def _completar(
             etiquetas[evento_id] = nombre
 
 
+def _etiquetas_de_ids(
+    db: Session, entidad: str, ids: list[uuid.UUID], institucion_id: uuid.UUID | None
+) -> dict[uuid.UUID, str | None]:
+    """Nombre legible de los recursos de un tipo, con el alcance de institución."""
+    if not ids:
+        return {}
+    if entidad == "USER":
+        consulta = db.query(Usuario.id, Usuario.email).filter(Usuario.id.in_(ids))
+        if institucion_id is not None:
+            consulta = consulta.filter(Usuario.institucion_id == institucion_id)
+        return dict(consulta.all())
+    if entidad == "ROLE":
+        return dict(db.query(Rol.id, Rol.nombre).filter(Rol.id.in_(ids)).all())
+    if entidad == "INSTITUTION":
+        return dict(
+            db.query(Institucion.id, Institucion.nombre).filter(Institucion.id.in_(ids)).all()
+        )
+    if entidad == "DATASET":
+        consulta = db.query(Dataset.id, Dataset.nombre).filter(Dataset.id.in_(ids))
+        if institucion_id is not None:
+            consulta = consulta.filter(Dataset.institucion_id == institucion_id)
+        return dict(consulta.all())
+    if entidad == "PATIENT":
+        consulta = db.query(Paciente.id, Paciente.seudonimo).filter(Paciente.id.in_(ids))
+        if institucion_id is not None:
+            consulta = consulta.filter(Paciente.institucion_id == institucion_id)
+        return dict(consulta.all())
+    if entidad == "CASE":
+        consulta = db.query(Caso.id, Caso.codigo_caso).filter(Caso.id.in_(ids))
+        if institucion_id is not None:
+            consulta = consulta.filter(Caso.institucion_id == institucion_id)
+        return dict(consulta.all())
+    if entidad == "DOCUMENT":
+        return dict(
+            db.query(Documento.id, Documento.nombre_original).filter(Documento.id.in_(ids)).all()
+        )
+    if entidad == "RECORD":
+        return dict(
+            db.query(FichaClinica.id, Caso.codigo_caso)
+            .join(Caso, Caso.id == FichaClinica.caso_id)
+            .filter(FichaClinica.id.in_(ids))
+            .all()
+        )
+    if entidad == "CONSENT":
+        return dict(
+            db.query(Consentimiento.id, Caso.codigo_caso)
+            .join(Caso, Caso.id == Consentimiento.caso_id)
+            .filter(Consentimiento.id.in_(ids))
+            .all()
+        )
+    if entidad == "IMAGE":
+        return dict(
+            db.query(Imagen.id, Caso.codigo_caso)
+            .join(Caso, Caso.id == Imagen.caso_id)
+            .filter(Imagen.id.in_(ids))
+            .all()
+        )
+    if entidad == "INFERENCE":
+        return dict(
+            db.query(Inferencia.id, Caso.codigo_caso)
+            .join(Imagen, Imagen.id == Inferencia.imagen_id)
+            .join(Caso, Caso.id == Imagen.caso_id)
+            .filter(Inferencia.id.in_(ids))
+            .all()
+        )
+    if entidad == "REPORT":
+        etiquetas: dict[uuid.UUID, str | None] = dict(
+            db.query(Caso.id, Caso.codigo_caso).filter(Caso.id.in_(ids)).all()
+        )
+        restantes = [identificador for identificador in ids if identificador not in etiquetas]
+        if restantes:
+            etiquetas.update(
+                dict(
+                    db.query(Inferencia.id, Caso.codigo_caso)
+                    .join(Imagen, Imagen.id == Inferencia.imagen_id)
+                    .join(Caso, Caso.id == Imagen.caso_id)
+                    .filter(Inferencia.id.in_(restantes))
+                    .all()
+                )
+            )
+        return etiquetas
+    if entidad == "RIGHTS_REQUEST":
+        return {
+            identificador: f"{tipo} · {referencia}"
+            for identificador, tipo, referencia in db.query(
+                SolicitudDerecho.id,
+                SolicitudDerecho.tipo,
+                SolicitudDerecho.referencia_titular,
+            )
+            .filter(SolicitudDerecho.id.in_(ids))
+            .all()
+        }
+    return {}
+
+
 def _etiquetas_recursos(
     db: Session, filas: list[Auditoria], institucion_id: uuid.UUID | None
 ) -> dict[int, str]:
@@ -220,165 +339,47 @@ def _etiquetas_recursos(
     con el mismo alcance de institución que el listado.
     """
     etiquetas: dict[int, str] = {}
-
-    eventos = _ids_de(filas, "USER")
-    if eventos:
-        consulta = db.query(Usuario.id, Usuario.email).filter(
-            Usuario.id.in_(list(eventos.values()))
-        )
-        if institucion_id is not None:
-            consulta = consulta.filter(Usuario.institucion_id == institucion_id)
-        _completar(etiquetas, eventos, dict(consulta.all()))
-
-    eventos = _ids_de(filas, "ROLE")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(db.query(Rol.id, Rol.nombre).filter(Rol.id.in_(list(eventos.values()))).all()),
-        )
-
-    eventos = _ids_de(filas, "INSTITUTION")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(
-                db.query(Institucion.id, Institucion.nombre)
-                .filter(Institucion.id.in_(list(eventos.values())))
-                .all()
-            ),
-        )
-
-    eventos = _ids_de(filas, "DATASET")
-    if eventos:
-        consulta = db.query(Dataset.id, Dataset.nombre).filter(
-            Dataset.id.in_(list(eventos.values()))
-        )
-        if institucion_id is not None:
-            consulta = consulta.filter(Dataset.institucion_id == institucion_id)
-        _completar(etiquetas, eventos, dict(consulta.all()))
-
-    eventos = _ids_de(filas, "PATIENT")
-    if eventos:
-        consulta = db.query(Paciente.id, Paciente.seudonimo).filter(
-            Paciente.id.in_(list(eventos.values()))
-        )
-        if institucion_id is not None:
-            consulta = consulta.filter(Paciente.institucion_id == institucion_id)
-        _completar(etiquetas, eventos, dict(consulta.all()))
-
-    eventos = _ids_de(filas, "CASE")
-    if eventos:
-        consulta = db.query(Caso.id, Caso.codigo_caso).filter(Caso.id.in_(list(eventos.values())))
-        if institucion_id is not None:
-            consulta = consulta.filter(Caso.institucion_id == institucion_id)
-        _completar(etiquetas, eventos, dict(consulta.all()))
-
-    eventos = _ids_de(filas, "DOCUMENT")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(
-                db.query(Documento.id, Documento.nombre_original)
-                .filter(Documento.id.in_(list(eventos.values())))
-                .all()
-            ),
-        )
-
-    eventos = _ids_de(filas, "RECORD")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(
-                db.query(FichaClinica.id, Caso.codigo_caso)
-                .join(Caso, Caso.id == FichaClinica.caso_id)
-                .filter(FichaClinica.id.in_(list(eventos.values())))
-                .all()
-            ),
-        )
-
-    eventos = _ids_de(filas, "CONSENT")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(
-                db.query(Consentimiento.id, Caso.codigo_caso)
-                .join(Caso, Caso.id == Consentimiento.caso_id)
-                .filter(Consentimiento.id.in_(list(eventos.values())))
-                .all()
-            ),
-        )
-
-    eventos = _ids_de(filas, "IMAGE")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(
-                db.query(Imagen.id, Caso.codigo_caso)
-                .join(Caso, Caso.id == Imagen.caso_id)
-                .filter(Imagen.id.in_(list(eventos.values())))
-                .all()
-            ),
-        )
-
-    eventos = _ids_de(filas, "INFERENCE")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            dict(
-                db.query(Inferencia.id, Caso.codigo_caso)
-                .join(Imagen, Imagen.id == Inferencia.imagen_id)
-                .join(Caso, Caso.id == Imagen.caso_id)
-                .filter(Inferencia.id.in_(list(eventos.values())))
-                .all()
-            ),
-        )
-
-    # El reporte puede referenciar un caso o una inferencia, según su tipo.
-    eventos = _ids_de(filas, "REPORT")
-    if eventos:
-        por_caso = dict(
-            db.query(Caso.id, Caso.codigo_caso).filter(Caso.id.in_(list(eventos.values()))).all()
-        )
-        _completar(etiquetas, eventos, por_caso)
-        restantes = {clave: valor for clave, valor in eventos.items() if clave not in etiquetas}
-        if restantes:
+    for entidad in _RECURSOS:
+        eventos = _ids_de(filas, entidad)
+        if eventos:
             _completar(
                 etiquetas,
-                restantes,
-                dict(
-                    db.query(Inferencia.id, Caso.codigo_caso)
-                    .join(Imagen, Imagen.id == Inferencia.imagen_id)
-                    .join(Caso, Caso.id == Imagen.caso_id)
-                    .filter(Inferencia.id.in_(list(restantes.values())))
-                    .all()
-                ),
+                eventos,
+                _etiquetas_de_ids(db, entidad, list(eventos.values()), institucion_id),
             )
-
-    eventos = _ids_de(filas, "RIGHTS_REQUEST")
-    if eventos:
-        _completar(
-            etiquetas,
-            eventos,
-            {
-                identificador: f"{tipo} · {referencia}"
-                for identificador, tipo, referencia in db.query(
-                    SolicitudDerecho.id,
-                    SolicitudDerecho.tipo,
-                    SolicitudDerecho.referencia_titular,
-                )
-                .filter(SolicitudDerecho.id.in_(list(eventos.values())))
-                .all()
-            },
-        )
-
     return etiquetas
+
+
+def _recursos_de_filas(
+    db: Session, filas: list[Auditoria], institucion_id: uuid.UUID | None
+) -> dict[int, list[RecursoAuditoriaOut]]:
+    """Recursos concretos de un evento de listado, con su nombre legible."""
+    por_evento: dict[int, tuple[str, list[uuid.UUID]]] = {}
+    por_entidad: dict[str, set[uuid.UUID]] = {}
+    for fila in filas:
+        valor = (fila.detalles or {}).get("resource_ids")
+        if not isinstance(valor, str) or not valor:
+            continue
+        ids = [ident for parte in valor.split("+") if (ident := _uuid(parte)) is not None]
+        if not ids:
+            continue
+        por_evento[fila.id] = (fila.entidad, ids)
+        por_entidad.setdefault(fila.entidad, set()).update(ids)
+    etiquetas = {
+        entidad: _etiquetas_de_ids(db, entidad, list(ids), institucion_id)
+        for entidad, ids in por_entidad.items()
+    }
+    return {
+        evento_id: [
+            RecursoAuditoriaOut(
+                id=str(identificador),
+                tipo=entidad,
+                etiqueta=etiquetas[entidad].get(identificador),
+            )
+            for identificador in ids
+        ]
+        for evento_id, (entidad, ids) in por_evento.items()
+    }
 
 
 @router.get("/auditoria", response_model=None)
@@ -416,6 +417,7 @@ def consultar_bitacora(
         .all()
     )
     etiquetas = _etiquetas_recursos(db, filas, actual.usuario.institucion_id)
+    recursos = _recursos_de_filas(db, filas, actual.usuario.institucion_id)
     items = [
         EventoAuditoriaOut(
             id=fila.id,
@@ -428,6 +430,7 @@ def consultar_bitacora(
             direccion_ip=fila.direccion_ip,
             user_agent=fila.user_agent,
             detalles=fila.detalles,
+            recursos=recursos.get(fila.id),
         )
         for fila in filas
     ]
@@ -470,6 +473,82 @@ def verificar_integridad(
     if ancla is None or ancla.registros != registros or ancla.hash_actual != hash_anterior:
         return IntegridadOut(valida=False, registros=registros, primer_fallo=None)
     return IntegridadOut(valida=True, registros=registros, primer_fallo=None)
+
+
+@router.get("/auditoria/{evento_id}/cambio", response_model=None)
+def ver_cambio_ficha(
+    evento_id: int,
+    request: Request,
+    db: Annotated[Session, Depends(session_dep)],
+    actual: Annotated[SesionActual, Depends(requiere_permiso("auditoria.leer"))],
+    _clinico: Annotated[SesionActual, Depends(requiere_permiso("ficha.leer"))],
+) -> CambioFichaOut | JSONResponse:
+    """Diff antes/después de una versión de ficha, solo para quien puede leerla.
+
+    Los valores clínicos no se copian a ``auditoria``: se leen de la versión que el
+    evento referencia. El rol administrador no tiene ``ficha.leer`` y recibe 403.
+    """
+    evento = (
+        db.query(Auditoria)
+        .filter(
+            Auditoria.id == evento_id,
+            Auditoria.institucion_id == actual.usuario.institucion_id,
+        )
+        .first()
+    )
+    if evento is None:
+        return _error(request, status.HTTP_404_NOT_FOUND, "not_found", "No encontrado")
+    referencia = (evento.detalles or {}).get("ficha_version_id")
+    version_id = _uuid(referencia) if isinstance(referencia, str) else None
+    caso_id = _uuid(evento.entidad_id) if evento.entidad_id else None
+    if version_id is None or caso_id is None:
+        return _error(
+            request,
+            status.HTTP_404_NOT_FOUND,
+            "sin_cambio",
+            "El evento no tiene un cambio de ficha asociado.",
+        )
+    version = (
+        db.query(FichaVersion)
+        .join(Caso, Caso.id == FichaVersion.caso_id)
+        .filter(
+            FichaVersion.id == version_id,
+            FichaVersion.caso_id == caso_id,
+            Caso.institucion_id == actual.usuario.institucion_id,
+        )
+        .first()
+    )
+    if version is None:
+        return _error(request, status.HTTP_404_NOT_FOUND, "not_found", "No encontrado")
+
+    antes = version.snapshot_anterior or {}
+    despues = version.snapshot or {}
+    campos = [
+        CampoCambioOut(
+            campo=campo,
+            antes=_texto_snapshot(antes.get(campo)),
+            despues=_texto_snapshot(despues.get(campo)),
+        )
+        for campo in sorted(set(antes) | set(despues))
+        if antes.get(campo) != despues.get(campo)
+    ]
+    registrar(
+        db,
+        request,
+        AuditAction.AUDIT_READ,
+        AuditModule.AUDIT,
+        usuario=actual.usuario,
+        rol=actual.rol_activo.nombre if actual.rol_activo else None,
+        tipo_objeto=AuditObjectType.AUDIT,
+        objeto_id=version_id,
+        detalles={"resource_count": 1},
+    )
+    return CambioFichaOut(
+        version=version.version,
+        creado_en=version.creado_en,
+        autor_id=str(version.autor_id) if version.autor_id else None,
+        campos=campos,
+    )
 
 
 @router.get("/auditoria/exportar", response_model=None)
