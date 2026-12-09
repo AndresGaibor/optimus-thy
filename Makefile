@@ -1,16 +1,29 @@
-.PHONY: up down check certificado-dev db-test respaldo-prueba comparar-academico tareas comentar help deploy-check deploy-status
+.PHONY: up down check certificado-dev db-test respaldo-prueba comparar-academico tareas comentar help deploy-check deploy-status instalar actualizar actualizar-check prueba-deploy
 
 
 ACADEMICO_DIR ?= /home/ubuntu/code/optimus-thy-academico
 
 help:
-	@printf '%s\n' 'Targets: up down check deploy-check deploy-status certificado-dev db-test respaldo-prueba comparar-academico tareas comentar'
+	@printf '%s\n' 'Targets: up down check deploy-check deploy-status instalar actualizar actualizar-check prueba-deploy certificado-dev db-test respaldo-prueba comparar-academico tareas comentar'
 
 deploy-check:
 	./deploy.sh check
 
 deploy-status:
 	./deploy.sh status
+
+instalar:
+	./instalar.sh
+
+actualizar:
+	./actualizar.sh
+
+actualizar-check:
+	./actualizar.sh --check --json
+
+prueba-deploy:
+	bash tests/deploy/probar-actualizacion.sh
+
 ACADEMICO_REF ?= HEAD
 
 up:

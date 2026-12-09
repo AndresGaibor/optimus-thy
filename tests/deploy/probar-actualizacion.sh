@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Prueba de la lógica de actualizar.sh sin Docker ni red.
+# Repositorio temporal, remoto bare y un deploy.sh falso que registra llamadas.
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+REPO="$TMP/repo"
+REMOTE="$TMP/origin.git"
+LLAMADAS="$REPO/llamadas.log"
+FALLOS=0
+
+fail() { printf 'FALLO: %s\n' "$*" >&2; FALLOS=$((FALLOS + 1)); }
+ok() { printf 'OK: %s\n' "$*"; }
+
+assert_resultado() {
+  local salida="$1" esperado="$2" caso="$3"
+  if python3 -c 'import json,sys; d=json.loads(sys.argv[1]); raise SystemExit(0 if d.get("result")==sys.argv[2] else 1)' \
+    "$salida" "$esperado"; then
+    ok "$caso: $esperado"
+  else
+    fail "$caso: se esperaba $esperado; salida=$salida"
+  fi
+}
+
+assert_llamadas() {
+  local esperado="$1" caso="$2" actual=0
+  [[ -f "$LLAMADAS" ]] && actual="$(wc -l <"$LLAMADAS")"
+  if [[ "$actual" -eq "$esperado" ]]; then
+    ok "$caso: $actual llamadas a deploy"
+  else
+    fail "$caso: se esperaban $esperado llamadas; hubo $actual"
+  fi
+}
+
+# --- Simulador del instalador -------------------------------------------
+salida_instalar="$("$ROOT/instalar.sh" --simular --perfil labturingserver --ip 100.64.0.1 2>&1)"
+if [[ "$salida_instalar" == *"PUBLIC_URL=https://100.64.0.1:18443"* && "$salida_instalar" == *"SIMULACIÓN"* ]]; then
+  ok "instalador: simulación sin efectos"
+else
+  fail "instalador: salida inesperada: $salida_instalar"
+fi
+
+# --- Repositorio temporal -----------------------------------------------
+mkdir -p "$REPO/deployments" "$REPO/logs"
+cp "$ROOT/actualizar.sh" "$REPO/actualizar.sh"
+chmod +x "$REPO/actualizar.sh"
+cat > "$REPO/deploy.sh" <<'SH'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+printf '%s\n' "$*" >> "$(dirname "$0")/llamadas.log"
+[[ "${FALLO_DEPLOY:-0}" == "1" ]] && exit 1
+ref=""
+while (($#)); do
+  case "$1" in
+    --ref) ref="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[[ -n "$ref" ]] || exit 2
+python3 - "$ref" <<'PY' > deployments/current.json
+import json, sys
+print(json.dumps({'release': sys.argv[1]}))
+PY
+SH
+chmod +x "$REPO/deploy.sh"
+printf 'BACKUP_KEY_FILE=%s/backup.key\n' "$TMP" > "$REPO/.env"
+printf 'clave-de-prueba\n' > "$TMP/backup.key"
+
+git init -q -b main "$REPO"
+git -C "$REPO" config user.email "prueba@example.com"
+git -C "$REPO" config user.name "Prueba"
+printf 'deployments/\nlogs/\nllamadas.log\n.env\n' > "$REPO/.gitignore"
+printf 'inicio\n' > "$REPO/app.txt"
+git -C "$REPO" add .gitignore app.txt
+git -C "$REPO" commit -qm "inicio"
+git init -q --bare "$REMOTE"
+git -C "$REPO" remote add origin "$REMOTE"
+git -C "$REPO" push -q -u origin main
+
+estado_actual() {
+  python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["release"])' "$REPO/deployments/current.json"
+}
+guardar_actual() {
+  printf '{"release":"%s"}\n' "$(git -C "$REPO" rev-parse HEAD)" > "$REPO/deployments/current.json"
+}
+commit_nuevo() {
+  local archivo="$1" texto="$2"
+  mkdir -p "$REPO/$(dirname "$archivo")"
+  printf '%s\n' "$texto" > "$REPO/$archivo"
+  git -C "$REPO" add -- "$archivo"
+  git -C "$REPO" commit -qm "$texto"
+  git -C "$REPO" push -q origin main
+}
+
+guardar_actual
+salida="$(cd "$REPO" && ./actualizar.sh --json --check)"
+assert_resultado "$salida" "al-dia" "sin cambios"
+assert_llamadas 0 "sin cambios"
+
+commit_nuevo "docs/nota.md" "solo documentación"
+salida="$(cd "$REPO" && ./actualizar.sh --json --si)"
+assert_resultado "$salida" "omitido-docs" "solo documentación"
+assert_llamadas 0 "solo documentación"
+
+commit_nuevo "app.txt" "cambio normal"
+salida="$(cd "$REPO" && ./actualizar.sh --json --check)"
+assert_resultado "$salida" "pendiente" "check no despliega"
+assert_llamadas 0 "check no despliega"
+salida="$(cd "$REPO" && ./actualizar.sh --json --si)"
+assert_resultado "$salida" "desplegado" "cambio normal"
+assert_llamadas 1 "cambio normal"
+if [[ "$(estado_actual)" == "$(git -C "$REPO" rev-parse origin/main)" ]]; then
+  ok "release actualizado"
+else
+  fail "release no actualizado"
+fi
+
+commit_nuevo "backend/alembic/versions/0002_prueba.py" "migración"
+salida="$(cd "$REPO" && ./actualizar.sh --json)"
+assert_resultado "$salida" "pendiente-migraciones" "migración sin --si"
+assert_llamadas 1 "migración sin --si"
+salida="$(cd "$REPO" && ./actualizar.sh --json --si)"
+assert_resultado "$salida" "desplegado" "migración con --si"
+assert_llamadas 2 "migración con --si"
+
+commit_nuevo "app.txt" "cambio con clave ausente"
+mv "$TMP/backup.key" "$TMP/backup.key.guardada"
+salida="$(cd "$REPO" && ./actualizar.sh --json --si)"
+assert_resultado "$salida" "bloqueado" "clave de respaldo ausente"
+assert_llamadas 2 "clave de respaldo ausente"
+mv "$TMP/backup.key.guardada" "$TMP/backup.key"
+
+commit_nuevo "app.txt" "cambio que falla al desplegar"
+estado_antes="$(estado_actual)"
+set +e
+salida="$(cd "$REPO" && FALLO_DEPLOY=1 ./actualizar.sh --json --si)"
+codigo=$?
+set -e
+assert_resultado "$salida" "error" "fallo de deploy"
+assert_llamadas 3 "fallo de deploy"
+if [[ "$codigo" -eq 1 ]]; then
+  ok "fallo de deploy: exit 1"
+else
+  fail "fallo de deploy: exit $codigo"
+fi
+if [[ "$(estado_actual)" == "$estado_antes" ]]; then
+  ok "fallo de deploy: release anterior intacto"
+else
+  fail "fallo de deploy: cambió el release"
+fi
+
+# Historia reescrita: el release activo no desciende de origin/main.
+huerfano="$(git -C "$REPO" commit-tree "$(git -C "$REPO" rev-parse 'HEAD^{tree}')" -m "huérfano")"
+printf '{"release":"%s"}\n' "$huerfano" > "$REPO/deployments/current.json"
+salida="$(cd "$REPO" && ./actualizar.sh --json --check)"
+assert_resultado "$salida" "bloqueado" "historia reescrita"
+assert_llamadas 3 "historia reescrita"
+
+if ((FALLOS > 0)); then
+  printf 'FALLARON %d comprobaciones\n' "$FALLOS" >&2
+  exit 1
+fi
+printf 'OK\n'

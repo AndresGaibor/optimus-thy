@@ -88,10 +88,10 @@ verify_compose_target() {
   export RELEASE="${RELEASE:-preflight}"
   export RELEASE_DIR="${RELEASE_DIR:-$APP_DIR}"
   compose_json="$(compose config --format json)" || die "docker compose config falló al verificar el target"
-  python3 - "$compose_json" "$COMPOSE_PROJECT_NAME" "$COMPOSE_NETWORK" "$IMAGE_PREFIX" "$TAILSCALE_IP" "${HTTPS_PORT:-18443}" <<'PY'
+  python3 - "$compose_json" "$COMPOSE_PROJECT_NAME" "$COMPOSE_NETWORK" "$IMAGE_PREFIX" "$TAILSCALE_IP" "${HTTPS_PORT:-18443}" "${S3_PUBLIC_PORT:-9100}" <<'PY'
 import json, sys
 config = json.loads(sys.argv[1])
-project, network, prefix, edge_ip, edge_port = sys.argv[2:]
+project, network, prefix, edge_ip, edge_port, s3_port = sys.argv[2:]
 if config.get('name') != project:
     raise SystemExit(f"compose name={config.get('name')!r} no coincide con COMPOSE_PROJECT_NAME={project!r}")
 networks = config.get('networks') or {}
@@ -99,19 +99,24 @@ default = networks.get('default') or {}
 if default.get('name') != network:
     raise SystemExit(f"network default.name={default.get('name')!r} no coincide con COMPOSE_NETWORK={network!r}")
 services = config.get('services') or {}
-for service in ('backend', 'frontend', 'ia'):
+for service in ('backend', 'frontend', 'ia', 'ocr'):
     image = (services.get(service) or {}).get('image') or ''
     expected = f"{prefix}-{service}:"
     if not image.startswith(expected):
         raise SystemExit(f"imagen de {service}={image!r} no empieza por {expected!r}")
+backend_image = (services.get('backend') or {}).get('image') or ''
+worker_image = (services.get('worker') or {}).get('image') or ''
+if not backend_image or worker_image != backend_image:
+    raise SystemExit(f"worker debe usar la imagen de backend; worker={worker_image!r} backend={backend_image!r}")
 published = []
 for name, service in services.items():
     for port in (service.get('ports') or []):
         host_ip = str(port.get('host_ip') or port.get('hostIp') or '')
         pub = str(port.get('published') or port.get('target') or '')
         published.append((name, host_ip, pub))
-if len(published) != 1 or published[0] != ('edge', edge_ip, edge_port):
-    raise SystemExit(f"solo edge puede publicar {edge_ip}:{edge_port}; publicado={published!r}")
+expected_ports = {('edge', edge_ip, edge_port), ('storage', '127.0.0.1', s3_port)}
+if set(published) != expected_ports or len(published) != len(expected_ports):
+    raise SystemExit(f"solo edge y storage loopback pueden publicar; esperado={sorted(expected_ports)!r} publicado={published!r}")
 PY
 }
 

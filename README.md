@@ -36,6 +36,18 @@ Cada servicio expone un chequeo de salud; `docker compose ps` muestra su estado.
 
 Este repositorio (`optimus-thy-operativo`) es el de entrega/producción. El repositorio académico conserva la tesis, los requisitos, el backlog y la evidencia; las correcciones nacidas en producción se preparan como PR separado contra el académico.
 
+Instalación de un servidor Debian/Ubuntu en un comando:
+
+```bash
+git clone https://github.com/AndresGaibor/optimus-thy.git /opt/apps/optimus-thy
+cd /opt/apps/optimus-thy
+sudo ./instalar.sh --perfil labturingserver --ip <ip-tailscale>
+```
+
+El instalador deja Docker, secretos, certificado, primer release y los timers de respaldo y
+actualización cada 5 minutos. No aplica migraciones Alembic sin `./actualizar.sh --si`.
+Guía completa: [docs/operacion/instalacion.md](docs/operacion/instalacion.md).
+
 - Índice operativo (entornos, runbooks y checklists): [docs/operacion/README.md](docs/operacion/README.md)
 - Runbook del servidor nuevo (labturingserver, Docker Compose + Tailscale): [docs/operacion/labturingserver.md](docs/operacion/labturingserver.md)
 - Runbook de tiroides2 (instalación existente, Cloudflare/nginx 5033): [docs/operacion/despliegue-tiroides2.md](docs/operacion/despliegue-tiroides2.md)

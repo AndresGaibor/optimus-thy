@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Valida el overlay de producción y los puertos publicados sin secretos reales.
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+
+cat > "$TMP" <<'EOF'
+DEPLOY_ENV=production
+COMPOSE_PROJECT_NAME=optimus-thy
+IMAGE_PREFIX=optimus-thy
+COMPOSE_NETWORK=optimus-thy-net
+POSTGRES_USER=optimus
+POSTGRES_PASSWORD=prueba
+POSTGRES_DB=optimus
+DATABASE_URL=postgresql+psycopg://optimus:prueba@postgres:5432/optimus
+PII_ENCRYPTION_KEY=prueba
+S3_ACCESS_KEY=prueba
+S3_SECRET_KEY=prueba
+S3_BUCKET=optimus
+S3_PUBLIC_PORT=9100
+ALLOWED_ORIGINS=https://127.0.0.1:18443
+SESSION_COOKIE_SECURE=true
+ENVIRONMENT=production
+TAILSCALE_IP=127.0.0.1
+HTTPS_PORT=18443
+PUBLIC_URL=https://127.0.0.1:18443
+IA_MODELOS_DIR=./var/modelos
+EOF
+chmod 600 "$TMP"
+
+APP_DIR="$ROOT" RELEASE_DIR="$ROOT" RELEASE=test ENV_FILE="$TMP" \
+  COMPOSE_SERVER="$ROOT/compose.server.example.yaml" \
+  bash -c 'source "$1/infra/deploy/lib.sh"; load_env; verify_compose_target' _ "$ROOT"
+
+servicios="$(APP_DIR="$ROOT" RELEASE_DIR="$ROOT" RELEASE=test \
+  docker compose -p optimus-thy --project-directory "$ROOT" --env-file "$TMP" \
+  -f "$ROOT/docker-compose.yml" -f "$ROOT/compose.server.example.yaml" config --services)"
+for esperado in postgres storage backend worker frontend ocr ia edge; do
+  grep -Fxq "$esperado" <<<"$servicios" || { printf 'FALTA servicio: %s\n' "$esperado" >&2; exit 1; }
+done
+
+printf 'OK\n'

@@ -2,7 +2,15 @@
 
 > **Alcance exclusivo:** este runbook aplica solo a `labturingserver`, con Docker Compose, `APP_DIR=/opt/apps/optimus-thy`, HTTPS en `18443` y exposición por Tailscale. Estos valores proceden del encargo y están **pendientes de verificar en servidor**; no se inspeccionó el host por SSH. No usar este procedimiento en tiroides2.
 
-Unidades de respaldo del host nuevo: `infra/systemd/labturingserver/optimus-thy-respaldo.service` y `optimus-thy-respaldo.timer`. Las unidades `infra/systemd/*.service` ubicadas directamente en la raíz corresponden al host tiroides2 y **no deben instalarse tal cual** en labturingserver.
+La vía normal para un host nuevo es `sudo ./instalar.sh --perfil labturingserver --ip <ip-tailscale>`;
+deja Docker, secretos, certificado, overlay, primer release y los timers de respaldo y
+actualización. Ver [instalacion.md](instalacion.md). Este runbook queda para adopción de una
+instalación existente con datos y para operación manual.
+
+Unidades del host nuevo en `infra/systemd/labturingserver/`: respaldo y actualización. Llevan
+tokens (`@APP_DIR@`, `@APP_USER@`, `@APP_HOME@`) que `instalar.sh` resuelve; no se copian tal
+cual. Las unidades `infra/systemd/*.service` de la raíz corresponden a tiroides2 y **no deben
+instalarse** en labturingserver.
 
 ## Referencias
 
@@ -52,24 +60,22 @@ La salida no incluye credenciales. Revisar que identifica el entorno y los recur
 
 No ejecutar `docker compose down -v`; no recrear ni sustituir `postgres` o `storage`; no cambiar ni reemplazar `.env`. No tocar datos ni borrar contenedores ante errores. Si cualquier guard o verificación falla, detenerse y seguir el procedimiento aprobado de recuperación.
 
-### Respaldo diario en labturingserver (systemd)
+### Respaldo diario y actualización automática en labturingserver (systemd)
 
-Unidades de referencia en `infra/systemd/labturingserver/` (servicio `Type=oneshot` + timer diario 03:00, `RandomizedDelaySec=10min`, `Persistent=true`, `After/Requires=docker.service`). **No prometen estar instaladas**; la instalación y el estado real son **pendientes de verificar en servidor**.
+Unidades de referencia en `infra/systemd/labturingserver/`: respaldo diario 03:00
+(`RandomizedDelaySec=10min`, `Persistent=true`, `After/Requires=docker.service`) y actualización
+cada 5 minutos. Llevan tokens; `instalar.sh` las resuelve, instala y habilita. La instalación y el
+estado real son **pendientes de verificar en servidor**.
 
-1. Instalar como unidades de **sistema** en `/etc/systemd/system/` (no unidades de usuario):
-   ```bash
-   sudo install -m 0644 infra/systemd/labturingserver/optimus-thy-respaldo.service /etc/systemd/system/
-   sudo install -m 0644 infra/systemd/labturingserver/optimus-thy-respaldo.timer /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now optimus-thy-respaldo.timer
-   ```
+1. Vía normal: `sudo ./instalar.sh --perfil labturingserver --ip <ip-tailscale>`.
 2. Clave de cifrado **fuera del repo**: `/etc/optimus-thy/backup.key`, modo `600`/`400`, custodia separada (ver [custodia](custodia-respaldos.md)). Directorio: `/var/backups/optimus-thy`.
 3. Credenciales externas de copia S3 (`BACKUP_S3_*`) **solo** en `/etc/optimus-thy/respaldo.env`, modo `600`, **nunca** en el unit (el unit usa `EnvironmentFile=-/etc/optimus-thy/respaldo.env`):
    ```bash
    sudo install -d -m 0700 /etc/optimus-thy
    sudo install -m 0600 /dev/null /etc/optimus-thy/respaldo.env   # editar valores reales
    ```
-4. Dependencias: `gpg` instalado y acceso a Docker. Verificar ejecución manual (`systemctl start optimus-thy-respaldo.service`) y `journalctl`/timer antes de dar por operativo (**pendiente de verificar en servidor**).
+4. Dependencias: `gpg`, Docker y usuario en el grupo `docker` (`instalar.sh` lo añade). Verificar ejecución manual (`systemctl start optimus-thy-respaldo.service`) y `journalctl`/timer antes de dar por operativo (**pendiente de verificar en servidor**).
+5. Actualización: `systemctl list-timers optimus-thy-actualizar.timer`, `./actualizar.sh --check --json` y `journalctl -u optimus-thy-actualizar`. Las migraciones quedan pendientes hasta `./actualizar.sh --si`.
 
 ## Identidad obligatoria de entorno
 

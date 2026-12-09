@@ -1,0 +1,21 @@
+[Unit]
+Description=OPTIMUS-THY actualización automática desde origin/main (labturingserver)
+Documentation=file://@APP_DIR@/docs/operacion/instalacion.md
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@APP_USER@
+Group=@APP_USER@
+WorkingDirectory=@APP_DIR@
+Environment=HOME=@APP_HOME@
+ExecStart=@APP_DIR@/actualizar.sh --json
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=@APP_DIR@ /var/backups/optimus-thy
+TimeoutStartSec=2h

@@ -13,6 +13,7 @@
 
 | Documento | Propósito | Estado |
 |---|---|---|
+| [instalacion.md](instalacion.md) | Instalación de un servidor desde cero y actualización automática desde `main`. | vigente |
 | [labturingserver.md](labturingserver.md) | Adopción inicial, despliegue, rollback, identidad y E2E del host nuevo. | vigente; datos de servidor pendientes de verificar |
 | [despliegue-tiroides2.md](despliegue-tiroides2.md) | Operación y corte del entorno antiguo tiroides2. | vigente para ese entorno |
 | [recuperacion.md](recuperacion.md) | Recuperación de base, archivos, secretos y servidor limpio. | referencia operativa; ensayos pendientes |
@@ -27,6 +28,7 @@
 ## Primera actualización
 
 1. Leer este índice y confirmar el entorno destino.
-2. Para labturingserver, revisar [labturingserver.md](labturingserver.md), [checklist-release.md](checklist-release.md) y [matriz-verificacion.md](matriz-verificacion.md).
-3. Revisar [recuperacion.md](recuperacion.md) y [custodia-respaldos.md](custodia-respaldos.md) antes de cualquier operación con datos o claves.
-4. Si el destino es tiroides2, usar exclusivamente [despliegue-tiroides2.md](despliegue-tiroides2.md).
+2. Para un servidor nuevo, seguir [instalacion.md](instalacion.md); el instalador deja Docker, secretos, certificado, primer release y los timers.
+3. Para labturingserver, revisar [labturingserver.md](labturingserver.md), [checklist-release.md](checklist-release.md) y [matriz-verificacion.md](matriz-verificacion.md).
+4. Revisar [recuperacion.md](recuperacion.md) y [custodia-respaldos.md](custodia-respaldos.md) antes de cualquier operación con datos o claves.
+5. Si el destino es tiroides2, usar exclusivamente [despliegue-tiroides2.md](despliegue-tiroides2.md).
