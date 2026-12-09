@@ -56,23 +56,28 @@ def _rutas() -> list[APIRoute]:
     return encontradas
 
 
-def _permiso_de(ruta: APIRoute) -> str | None:
-    for llamada in _dependencias(ruta.dependant):
-        permiso = getattr(llamada, "permiso", None)
-        if permiso:
-            return str(permiso)
-    return None
+def _permisos_de(ruta: APIRoute) -> frozenset[str]:
+    """Todos los permisos exigidos; una ruta puede encadenar más de uno."""
+    return frozenset(
+        str(permiso)
+        for llamada in _dependencias(ruta.dependant)
+        if (permiso := getattr(llamada, "permiso", None))
+    )
 
 
 def _con_sesion(ruta: APIRoute) -> bool:
     return any(c is sesion_actual for c in _dependencias(ruta.dependant))
 
 
-RUTAS_PROTEGIDAS = [
-    (m, r.path, _permiso_de(r))
+CASOS_RUTAS = [
+    (m, r.path, _permisos_de(r))
     for r in _rutas()
     if r.path not in PUBLICAS | SOLO_SESION
     for m in sorted(r.methods - {"HEAD", "OPTIONS"})
+]
+RUTAS_PROTEGIDAS = [
+    pytest.param(m, ruta, requeridos, id=f"{m} {ruta} [{'+'.join(sorted(requeridos))}]")
+    for m, ruta, requeridos in CASOS_RUTAS
 ]
 
 
@@ -87,7 +92,7 @@ def test_ninguna_ruta_queda_sin_proteger():
     sin_proteger = [
         f"{r.path}"
         for r in _rutas()
-        if r.path not in PUBLICAS and not _con_sesion(r) and _permiso_de(r) is None
+        if r.path not in PUBLICAS and not _con_sesion(r) and not _permisos_de(r)
     ]
     assert sin_proteger == [], f"Rutas sin sesión ni permiso: {sin_proteger}"
     for r in _rutas():
@@ -96,8 +101,8 @@ def test_ninguna_ruta_queda_sin_proteger():
 
 
 def test_las_rutas_usan_permisos_del_catalogo():
-    usados = {p for _m, _r, p in RUTAS_PROTEGIDAS}
-    assert None not in usados
+    usados = {p for _m, _r, permisos in CASOS_RUTAS for p in permisos}
+    assert usados
     # El catálogo trae también permisos clínicos de rutas que aún no existen.
     assert usados <= set(PERMISOS)
 
@@ -146,21 +151,21 @@ def _denegaciones(db_session) -> int:
     return db_session.query(Auditoria).filter(Auditoria.accion == "AUTH.ACCESS_DENIED").count()
 
 
-@pytest.mark.parametrize(("metodo", "ruta", "permiso"), RUTAS_PROTEGIDAS)
-def test_sin_sesion_cada_ruta_responde_401(client, metodo, ruta, permiso):
+@pytest.mark.parametrize(("metodo", "ruta", "permisos"), RUTAS_PROTEGIDAS)
+def test_sin_sesion_cada_ruta_responde_401(client, metodo, ruta, permisos):
     assert _llamar(client, metodo, ruta).status_code == 401
 
 
 @pytest.mark.parametrize("rol", sorted(MATRIZ))
-@pytest.mark.parametrize(("metodo", "ruta", "permiso"), RUTAS_PROTEGIDAS)
-def test_cada_ruta_con_cada_rol(client, db_session, usuarios_por_rol, rol, metodo, ruta, permiso):
+@pytest.mark.parametrize(("metodo", "ruta", "permisos"), RUTAS_PROTEGIDAS)
+def test_cada_ruta_con_cada_rol(client, db_session, usuarios_por_rol, rol, metodo, ruta, permisos):
     login = client.post("/auth/login", json={"correo": usuarios_por_rol[rol], "password": CLAVE})
     assert login.status_code == 200
     antes = _denegaciones(db_session)
 
     respuesta = _llamar(client, metodo, ruta)
 
-    if permiso in MATRIZ[rol]:
+    if permisos <= MATRIZ[rol]:
         assert respuesta.status_code not in (401, 403), respuesta.text
         assert _denegaciones(db_session) == antes
     else:

@@ -106,7 +106,11 @@ def test_cambiar_un_ajuste_queda_en_la_bitacora_sin_el_secreto(db_session, clien
         .first()
     )
     assert evento is not None
-    assert evento.detalles == {"setting_key": "smtp", "to_status": "activo"}
+    assert evento.detalles["setting_key"] == "smtp"
+    assert evento.detalles["to_status"] == "activo"
+    assert evento.detalles["changed_fields"] == (
+        "host+puerto+seguridad+usuario+remitente+remitente_nombre+activo+password"
+    )
     assert SECRETO not in str(evento.detalles)
     assert SECRETO not in (evento.user_agent or "")
 
