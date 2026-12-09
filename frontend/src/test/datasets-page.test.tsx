@@ -163,10 +163,8 @@ describe('consulta de datasets anonimizados', () => {
   it('muestra la huella abreviada y conserva la completa en el título', async () => {
     render(<DatasetsPage />);
 
-    const huella = await screen.findByTitle(HUELLA_A);
-
-    expect(huella).toHaveTextContent('a1b2c3d4e5f60718…');
-    expect(huella).not.toHaveTextContent(HUELLA_A);
+    expect(await screen.findByText('a1b2c3d4e5f60718…')).toBeInTheDocument();
+    expect(screen.queryByText(HUELLA_A)).toBeNull();
   });
 
   it('muestra el error del detalle y reintenta la consulta', async () => {

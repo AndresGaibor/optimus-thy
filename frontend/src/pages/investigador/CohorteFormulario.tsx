@@ -1,13 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Input,
-  Label,
-} from '../../design-system';
+import { Button, Input } from '../../design-system';
+import { Callout } from '../../design-system/components/molecules/Callout';
+import { Field } from '../../design-system/components/molecules/Field';
 import type { FiltrosCohorte } from '../../api/cohortes';
 
 interface FormularioCohorte {
@@ -64,12 +58,14 @@ function validar(formulario: FormularioCohorte): { filtros?: FiltrosCohorte; err
 
 interface Props {
   onCrear: (nombre: string, filtros: FiltrosCohorte) => Promise<string | null>;
+  onCancelar?: () => void;
 }
 
-/** Formulario de filtros clínicos para guardar una cohorte reutilizable. */
-export function CohorteFormulario({ onCrear }: Props) {
+/** Filtros clínicos que se guardan como cohorte reutilizable. */
+export function CohorteFormulario({ onCrear, onCancelar }: Props) {
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
   const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
 
   function cambiar(campo: keyof FormularioCohorte, valor: string) {
     setFormulario((actual) => ({ ...actual, [campo]: valor }));
@@ -88,109 +84,101 @@ export function CohorteFormulario({ onCrear }: Props) {
       setError(resultado.error ?? 'Revisa los filtros de la cohorte.');
       return;
     }
+    setGuardando(true);
     const fallo = await onCrear(nombre, resultado.filtros);
-    if (fallo) {
-      setError(fallo);
-      return;
-    }
-    setFormulario(FORMULARIO_VACIO);
+    setGuardando(false);
+    if (fallo) setError(fallo);
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nueva cohorte</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={(evento) => void enviar(evento)}>
-          <div>
-            <Label htmlFor="cohorte-nombre">Nombre</Label>
+    <form className="space-y-5" onSubmit={(evento) => void enviar(evento)}>
+      <Field label="Nombre" hint="Se muestra en el listado y en las métricas.">
+        <Input
+          maxLength={120}
+          value={formulario.nombre}
+          onChange={(e) => cambiar('nombre', e.target.value)}
+          required
+        />
+      </Field>
+
+      <fieldset className="space-y-4">
+        <legend className="text-sm font-semibold text-foreground">Criterios clínicos</legend>
+        <p className="text-sm text-muted-foreground">
+          Todos los criterios son opcionales. La cohorte queda limitada a tu institución.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Edad mínima">
             <Input
-              id="cohorte-nombre"
-              maxLength={120}
-              value={formulario.nombre}
-              onChange={(e) => cambiar('nombre', e.target.value)}
-              required
+              type="number"
+              min={0}
+              max={120}
+              value={formulario.edad_min}
+              onChange={(e) => cambiar('edad_min', e.target.value)}
             />
-          </div>
-          <fieldset className="grid gap-4 md:grid-cols-2">
-            <legend className="mb-3 text-sm font-medium">Filtros clínicos</legend>
-            <div>
-              <Label htmlFor="edad-min">Edad mínima</Label>
-              <Input
-                id="edad-min"
-                type="number"
-                min={0}
-                max={120}
-                value={formulario.edad_min}
-                onChange={(e) => cambiar('edad_min', e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="edad-max">Edad máxima</Label>
-              <Input
-                id="edad-max"
-                type="number"
-                min={0}
-                max={120}
-                value={formulario.edad_max}
-                onChange={(e) => cambiar('edad_max', e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="tirads">TIRADS</Label>
-              <Input
-                id="tirads"
-                maxLength={16}
-                value={formulario.tirads}
-                onChange={(e) => cambiar('tirads', e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="bethesda">Bethesda</Label>
-              <Input
-                id="bethesda"
-                maxLength={16}
-                value={formulario.bethesda}
-                onChange={(e) => cambiar('bethesda', e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="diagnostico">Tipo de diagnóstico</Label>
-              <Input
-                id="diagnostico"
-                maxLength={64}
-                value={formulario.tipo_diagnostico}
-                onChange={(e) => cambiar('tipo_diagnostico', e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="desde">Desde</Label>
-              <Input
-                id="desde"
-                type="date"
-                value={formulario.desde}
-                onChange={(e) => cambiar('desde', e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="hasta">Hasta</Label>
-              <Input
-                id="hasta"
-                type="date"
-                value={formulario.hasta}
-                onChange={(e) => cambiar('hasta', e.target.value)}
-              />
-            </div>
-          </fieldset>
-          {error ? (
-            <p className="text-sm text-danger" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <Button type="submit">Guardar cohorte</Button>
-        </form>
-      </CardContent>
-    </Card>
+          </Field>
+          <Field label="Edad máxima">
+            <Input
+              type="number"
+              min={0}
+              max={120}
+              value={formulario.edad_max}
+              onChange={(e) => cambiar('edad_max', e.target.value)}
+            />
+          </Field>
+          <Field label="TI-RADS">
+            <Input
+              maxLength={16}
+              value={formulario.tirads}
+              onChange={(e) => cambiar('tirads', e.target.value)}
+            />
+          </Field>
+          <Field label="Bethesda">
+            <Input
+              maxLength={16}
+              value={formulario.bethesda}
+              onChange={(e) => cambiar('bethesda', e.target.value)}
+            />
+          </Field>
+          <Field label="Tipo de diagnóstico">
+            <Input
+              maxLength={64}
+              value={formulario.tipo_diagnostico}
+              onChange={(e) => cambiar('tipo_diagnostico', e.target.value)}
+            />
+          </Field>
+          <Field label="Desde">
+            <Input
+              type="date"
+              value={formulario.desde}
+              onChange={(e) => cambiar('desde', e.target.value)}
+            />
+          </Field>
+          <Field label="Hasta">
+            <Input
+              type="date"
+              value={formulario.hasta}
+              onChange={(e) => cambiar('hasta', e.target.value)}
+            />
+          </Field>
+        </div>
+      </fieldset>
+
+      {error ? (
+        <Callout tone="danger" role="alert">
+          {error}
+        </Callout>
+      ) : null}
+
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancelar ? (
+          <Button type="button" variant="secondary" onClick={onCancelar} disabled={guardando}>
+            Cancelar
+          </Button>
+        ) : null}
+        <Button type="submit" loading={guardando}>
+          Guardar cohorte
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -1,3 +1,4 @@
+import { Eye } from 'lucide-react';
 import { Button } from '../../design-system/components/atoms/Button';
 import {
   Table,
@@ -26,12 +27,11 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
     <Table caption="Eventos de auditoría">
       <TableHeader>
         <TableRow>
-          <TableHead className="whitespace-nowrap">Fecha y hora</TableHead>
-          <TableHead>Usuario</TableHead>
-          <TableHead>Evento</TableHead>
+          <TableHead className="w-44 whitespace-nowrap">Fecha y hora</TableHead>
+          <TableHead className="w-64">Usuario</TableHead>
+          <TableHead className="w-72">Evento</TableHead>
           <TableHead>Recurso</TableHead>
-          <TableHead className="whitespace-nowrap">IP de origen</TableHead>
-          <TableHead className="w-px">
+          <TableHead className="w-28 text-right">
             <span className="sr-only">Acciones</span>
           </TableHead>
         </TableRow>
@@ -60,17 +60,15 @@ export function AuditoriaTabla({ eventos, correos, onVerDetalle }: AuditoriaTabl
                       : ''}
                 </span>
               </TableCell>
-              <TableCell className="whitespace-nowrap tabular-nums">
-                {evento.direccion_ip ?? '—'}
-              </TableCell>
-              <TableCell className="w-px whitespace-nowrap text-right">
+              <TableCell className="text-right">
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="icon"
+                  className="size-8"
                   aria-label={`Ver detalle de «${etiqueta.titulo}» del ${fecha}`}
                   onClick={() => onVerDetalle(evento)}
                 >
-                  Ver detalle
+                  <Eye aria-hidden="true" className="size-4" />
                 </Button>
               </TableCell>
             </TableRow>

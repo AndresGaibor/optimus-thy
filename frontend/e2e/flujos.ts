@@ -214,8 +214,9 @@ async function flujoMedico(browser: Browser): Promise<void> {
     await page.getByRole('heading', { name: `Caso ${datos.caso.codigo}` }).waitFor();
     await page.getByRole('button', { name: 'Analizar', exact: true }).click();
     await page.getByRole('tab', { name: 'Resultados' }).click();
+    await page.getByRole('heading', { name: 'Resultados del caso' }).waitFor();
     await page
-      .getByText(/Confianza\s72/)
+      .getByText(/Confianza del detector/)
       .first()
       .waitFor({ timeout: 15_000 });
     await page
@@ -238,7 +239,7 @@ async function flujoInvestigador(browser: Browser): Promise<void> {
     await page.getByLabel(/^Contraseña/).fill('clave-sintetica');
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await page.getByRole('link', { name: 'Métricas' }).click();
-    await page.getByRole('heading', { name: 'Acuerdo entre modelo y médico' }).waitFor();
+    await page.getByRole('heading', { name: 'Comparación entre modelos' }).waitFor();
     await page.getByRole('heading', { name: datos.metricas.modelo.nombre }).waitFor();
     await page.getByRole('link', { name: 'Datasets' }).click();
     await page.getByRole('heading', { name: 'Datasets anonimizados' }).waitFor();

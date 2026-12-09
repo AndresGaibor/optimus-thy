@@ -1,8 +1,9 @@
-import type { CasoAnonimizado } from '../../../api/datasets';
+import type { CasoAnonimizado, Dataset, DatasetResumen } from '../../../api/datasets';
+import type { BadgeTone } from '../../../design-system/tones';
 
 export const SIN_DATO = '—';
 
-/** Huella completa en el título; en la tarjeta basta el prefijo para comparar. */
+/** Huella abreviada: la completa no se publica en la interfaz. */
 export function huellaCorta(huella: string): string {
   return huella.length > 16 ? `${huella.slice(0, 16)}…` : huella;
 }
@@ -54,4 +55,97 @@ export function valorCaso(fila: CasoAnonimizado, clave: keyof CasoAnonimizado): 
       return typeof valor === 'string' ? texto(valor) : SIN_DATO;
     }
   }
+}
+
+function cadenaDe(criterios: Record<string, unknown>, claves: string[]): string | null {
+  for (const clave of claves) {
+    const valor = criterios[clave];
+    if (typeof valor === 'string' && valor.trim()) return valor.trim();
+  }
+  return null;
+}
+
+function criteriosLegibles(criterios: Record<string, unknown>): string[] {
+  const conocidas: Record<string, true> = {
+    institucion: true,
+    origen: true,
+    fuente: true,
+    cohorte: true,
+    cohorte_nombre: true,
+    periodo: true,
+    variables: true,
+  };
+  return Object.entries(criterios)
+    .filter(([clave, valor]) => !conocidas[clave] && valor !== null && valor !== '')
+    .map(([clave, valor]) => `${clave}: ${String(valor)}`);
+}
+
+/** Variables con al menos un valor publicado en las filas. */
+export function variablesDe(filas: CasoAnonimizado[]): string[] {
+  return COLUMNAS_CASO.filter(({ clave }) =>
+    filas.some((fila) => {
+      const valor = fila[clave];
+      return typeof valor === 'string' ? valor.trim().length > 0 : valor !== null;
+    }),
+  ).map(({ titulo }) => titulo);
+}
+
+export interface EstadoDataset {
+  texto: string;
+  tono: BadgeTone;
+  detalle: string;
+}
+
+/** Estado derivado de los mínimos de publicación; no inventa un campo del contrato. */
+export function estadoDe(dataset: DatasetResumen): EstadoDataset {
+  if (dataset.total_casos === 0) {
+    return {
+      texto: 'Sin filas',
+      tono: 'neutral',
+      detalle: 'El conjunto no publica filas anonimizadas.',
+    };
+  }
+  if (dataset.total_casos < dataset.k || dataset.k_efectivo < dataset.k) {
+    return {
+      texto: 'Revisar k',
+      tono: 'warning',
+      detalle: `El mínimo declarado es k = ${dataset.k} y el efectivo es ${dataset.k_efectivo}.`,
+    };
+  }
+  return {
+    texto: 'Publicado',
+    tono: 'success',
+    detalle: `Cumple k = ${dataset.k}; k efectivo = ${dataset.k_efectivo}.`,
+  };
+}
+
+export interface MetadatosDataset {
+  origen: string;
+  cohorte: string;
+  periodo: string;
+  criterios: string[];
+  variables: string[] | null;
+  estado: EstadoDataset;
+}
+
+/** Metadatos legibles a partir de los criterios agregados del dataset. */
+export function metadatosDe(dataset: DatasetResumen): MetadatosDataset {
+  const variablesCriterio = dataset.criterios.variables;
+  const variables = Array.isArray(variablesCriterio)
+    ? variablesCriterio.filter((valor): valor is string => typeof valor === 'string')
+    : null;
+  return {
+    origen: cadenaDe(dataset.criterios, ['institucion', 'origen', 'fuente']) ?? 'No declarado',
+    cohorte: cadenaDe(dataset.criterios, ['cohorte', 'cohorte_nombre']) ?? 'No vinculada',
+    periodo: cadenaDe(dataset.criterios, ['periodo']) ?? SIN_DATO,
+    criterios: criteriosLegibles(dataset.criterios),
+    variables,
+    estado: estadoDe(dataset),
+  };
+}
+
+/** Resumen de un dataset ya abierto, con variables deducidas de sus filas. */
+export function metadatosDetalle(dataset: Dataset): MetadatosDataset {
+  const metadatos = metadatosDe(dataset);
+  return { ...metadatos, variables: metadatos.variables ?? variablesDe(dataset.items) };
 }

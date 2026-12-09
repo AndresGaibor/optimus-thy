@@ -36,7 +36,7 @@ export function UsuariosFiltros({
         value={busqueda}
         onChange={(evento) => onBusqueda(evento.target.value)}
         placeholder="Nombre o correo electrónico"
-        containerClassName="sm:w-80"
+        containerClassName="min-w-0 flex-1 sm:max-w-sm"
         onClear={() => onBusqueda('')}
       />
       <Select
@@ -44,7 +44,7 @@ export function UsuariosFiltros({
         aria-label="Institución"
         value={filtroInstitucion}
         onChange={(evento) => onInstitucion(evento.target.value)}
-        className="sm:w-56"
+        containerClassName="w-full sm:w-52"
       >
         <option value="">Todas las instituciones</option>
         {instituciones.map((institucion) => (
@@ -58,7 +58,7 @@ export function UsuariosFiltros({
         aria-label="Estado"
         value={filtroEstado}
         onChange={(evento) => onEstado(evento.target.value as FiltroEstado)}
-        className="sm:w-36"
+        containerClassName="w-full sm:w-36"
       >
         <option value="">Todos los estados</option>
         <option value="activo">Activos</option>

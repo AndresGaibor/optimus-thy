@@ -3,8 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Callout, PageHeader, Spinner } from '../../design-system';
 import { obtenerTablero, type TableroAdministrador } from '../../api/tablero';
 import { horaCorta } from '../../lib/fecha';
-import { TableroActividad } from './TableroActividad';
-import { TableroAviso } from './TableroAviso';
+import { TableroActividad, TableroModulos, TableroRanking } from './TableroActividad';
 import { TableroServicios } from './TableroServicios';
 import { TableroVolumen } from './TableroVolumen';
 
@@ -17,19 +16,23 @@ export function TableroPage() {
   const [error, setError] = useState(false);
   const [actualizadoEn, setActualizadoEn] = useState<Date | null>(null);
   const [dias, setDias] = useState<Periodo>(7);
+  const escenario = new URLSearchParams(window.location.search).get('escenario');
 
-  const cargar = useCallback(async (periodo: Periodo = 7) => {
-    setCargando(true);
-    setError(false);
-    try {
-      setTablero(await obtenerTablero(periodo));
-      setActualizadoEn(new Date());
-    } catch {
-      setError(true);
-    } finally {
-      setCargando(false);
-    }
-  }, []);
+  const cargar = useCallback(
+    async (periodo: Periodo = 7) => {
+      setCargando(true);
+      setError(false);
+      try {
+        setTablero(await obtenerTablero(periodo, escenario));
+        setActualizadoEn(new Date());
+      } catch {
+        setError(true);
+      } finally {
+        setCargando(false);
+      }
+    },
+    [escenario],
+  );
 
   useEffect(() => {
     void cargar(dias);
@@ -38,8 +41,8 @@ export function TableroPage() {
   return (
     <section className="@container flex flex-col gap-6">
       <PageHeader
-        title="Tablero del administrador"
-        description={`Estado operativo y actividad de los últimos ${dias} días.`}
+        title="Tablero"
+        description={`Actividad de los últimos ${dias} días.`}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <div
@@ -95,15 +98,27 @@ export function TableroPage() {
 
       {tablero ? (
         <>
-          <TableroAviso servicios={tablero.servicios} />
           <TableroVolumen volumen={tablero.volumen} />
-          <div className="grid items-start gap-4 @5xl:grid-cols-(--tablero-grid)">
-            <TableroActividad
-              actividad={tablero.actividad}
-              actividadDiaria={tablero.actividad_diaria}
-              dias={dias}
-            />
-            <TableroServicios servicios={tablero.servicios} />
+          <div className="grid items-start gap-4 @5xl:grid-cols-12">
+            <div className="min-w-0 @5xl:col-span-8">
+              <TableroActividad
+                actividad={tablero.actividad}
+                actividadDiaria={tablero.actividad_diaria}
+                totalEventos={tablero.total_eventos}
+                dias={dias}
+              />
+            </div>
+            <div className="min-w-0 @5xl:col-span-4">
+              <TableroServicios servicios={tablero.servicios} />
+            </div>
+          </div>
+          <div className="grid items-start gap-4 @5xl:grid-cols-12">
+            <div className="min-w-0 @5xl:col-span-6">
+              <TableroRanking actividad={tablero.actividad} dias={dias} />
+            </div>
+            <div className="min-w-0 @5xl:col-span-6">
+              <TableroModulos actividadModulo={tablero.actividad_modulo} />
+            </div>
           </div>
         </>
       ) : null}

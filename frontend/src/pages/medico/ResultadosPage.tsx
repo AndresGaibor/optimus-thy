@@ -79,6 +79,11 @@ export function ResultadosPage() {
         description="Consulta las inferencias registradas y accede a sus resultados y conclusiones médicas."
       />
       <h2 className="sr-only">Listado de resultados</h2>
+      <p className="text-small text-muted-foreground">
+        La confianza del detector indica la certeza del modelo sobre su clase; no es una
+        probabilidad de malignidad. Las probabilidades por nódulo y el estado de revisión aparecen
+        en el detalle de cada resultado.
+      </p>
 
       {avisoConclusion ? (
         <Callout tone="success" title="Conclusión registrada" role="status">

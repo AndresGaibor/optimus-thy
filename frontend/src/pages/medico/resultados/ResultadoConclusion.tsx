@@ -57,6 +57,14 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
     [decision, recargar],
   );
 
+  const revision = cargando
+    ? { texto: 'Revisión: consultando…', tono: 'neutral' as const }
+    : error
+      ? { texto: 'Revisión sin verificar', tono: 'neutral' as const }
+      : decision
+        ? { texto: 'Revisado', tono: 'success' as const }
+        : { texto: 'Revisión pendiente', tono: 'warning' as const };
+
   return (
     <section
       aria-labelledby="conclusion-medica"
@@ -64,9 +72,12 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h3 id="conclusion-medica" className="text-lg font-semibold text-foreground">
-            Conclusión médica
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="conclusion-medica" className="text-lg font-semibold text-foreground">
+              Conclusión médica
+            </h3>
+            <Badge tone={revision.tono}>{revision.texto}</Badge>
+          </div>
           <p className="text-small text-muted-foreground">
             Registra tu criterio clínico; no depende del resultado del modelo.
           </p>
@@ -113,7 +124,7 @@ export function ResultadoConclusion({ inferencia, casoId }: ResultadoConclusionP
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            No hay una conclusión registrada para esta inferencia.
+            Revisión pendiente: esta inferencia todavía no tiene una conclusión médica registrada.
           </p>
           <div>
             <Button onClick={() => abrir(null)}>Registrar conclusión</Button>

@@ -41,7 +41,7 @@ export function FilterBar({
       role="group"
       aria-label={label}
       className={cn(
-        'flex flex-col gap-3 rounded-card border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end',
+        'flex flex-col gap-3 rounded-card border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2.5',
         className,
       )}
     >

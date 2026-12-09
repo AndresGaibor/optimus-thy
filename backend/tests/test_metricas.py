@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.models.imagenes import DecisionMedica, Imagen, Inferencia, ModeloIA
+from app.models.imagenes import DecisionMedica, Imagen, Inferencia, ModeloIA, Nodulo
 from app.models.instituciones import Institucion
 from app.models.usuarios import Rol, Usuario, UsuarioRol
 from app.security.passwords import hash_password
@@ -95,6 +95,7 @@ def _inferencia(
     decision: str | None = None,
     resultado_corregido: str | None = None,
     autor_id: uuid.UUID,
+    probabilidades_maligno: list[float | None] | None = None,
 ) -> Inferencia:
     imagen = Imagen(
         caso_id=uuid.UUID(caso_id),
@@ -113,6 +114,25 @@ def _inferencia(
     db.add(inferencia)
     db.commit()
     db.refresh(inferencia)
+
+    if probabilidades_maligno is None:
+        if resultado in ("benigno", "maligno") and confianza is not None:
+            probabilidad = confianza if resultado == "maligno" else 1.0 - confianza
+            probabilidades_maligno = [probabilidad]
+        else:
+            probabilidades_maligno = []
+    for indice, probabilidad in enumerate(probabilidades_maligno, start=1):
+        db.add(
+            Nodulo(
+                inferencia_id=inferencia.id,
+                indice=indice,
+                clase=resultado if resultado != "sin_nodulo" else None,
+                probabilidad_benigno=None if probabilidad is None else round(1.0 - probabilidad, 6),
+                probabilidad_maligno=None if probabilidad is None else round(probabilidad, 6),
+            )
+        )
+    db.commit()
+
     if decision is not None:
         db.add(
             DecisionMedica(
@@ -296,14 +316,16 @@ def test_curva_roc_y_distribucion_salen_de_las_decisiones(client, mundo, db_sess
 
     assert respuesta.status_code == 200, respuesta.text
     fila = next(item for item in respuesta.json() if item["modelo"]["id"] == str(modelo.id))
-    assert fila["roc"]["auc"] == 0.75
-    assert fila["roc"]["puntos"] == [
-        {"fpr": 0.0, "tpr": 0.0},
-        {"fpr": 0.0, "tpr": 0.5},
-        {"fpr": 0.5, "tpr": 0.5},
-        {"fpr": 0.5, "tpr": 1.0},
-        {"fpr": 1.0, "tpr": 1.0},
-    ]
+    assert fila["roc"] == {"auc": None, "puntos": []}
+    assert "referencia diagnóstica independiente" in fila["roc_motivo"]
+    assert fila["muestra"] == {
+        "unidad": "inferencia",
+        "total": 4,
+        "positivos": 2,
+        "negativos": 2,
+        "excluidos": 0,
+        "referencia": "decision_medica",
+    }
     bins = {bin["rango"]: bin for bin in fila["distribucion"]}
     assert bins["0.2-0.4"] == {"rango": "0.2-0.4", "negativos": 1, "positivos": 1}
     assert bins["0.6-0.8"] == {"rango": "0.6-0.8", "negativos": 1, "positivos": 0}
@@ -322,6 +344,7 @@ def test_sin_referencia_no_hay_roc(client, mundo, db_session) -> None:
     )
 
     assert fila["roc"] == {"auc": None, "puntos": []}
+    assert fila["muestra"]["excluidos"] == 1
     assert all(bin["negativos"] == 0 and bin["positivos"] == 0 for bin in fila["distribucion"])
 
 
@@ -347,3 +370,44 @@ def test_modelos_investigables_exigen_permiso(client, mundo, db_session) -> None
     respuesta = client.get("/investigacion/modelos")
 
     assert respuesta.status_code == 403
+
+
+def test_usa_el_maximo_de_probabilidad_maligna_por_inferencia(client, mundo, db_session) -> None:
+    caso_id = _crear_caso(client, mundo["medico"].email, "0601234567")
+    modelo = _modelo(db_session, "Swin")
+    _inferencia(
+        db_session,
+        caso_id,
+        modelo,
+        resultado="benigno",
+        confianza=0.55,
+        decision="acepta",
+        autor_id=mundo["medico"].id,
+        probabilidades_maligno=[0.1, 0.92],
+    )
+    _inferencia(
+        db_session,
+        caso_id,
+        modelo,
+        resultado="maligno",
+        confianza=0.8,
+        decision="acepta",
+        autor_id=mundo["medico"].id,
+        probabilidades_maligno=[None],
+    )
+    _entrar(client, mundo["investigador"].email)
+
+    fila = next(
+        item for item in _consultar(client).json() if item["modelo"]["id"] == str(modelo.id)
+    )
+    bins = {bin["rango"]: bin for bin in fila["distribucion"]}
+
+    assert bins["0.8-1.0"] == {"rango": "0.8-1.0", "negativos": 1, "positivos": 0}
+    assert fila["muestra"] == {
+        "unidad": "inferencia",
+        "total": 2,
+        "positivos": 0,
+        "negativos": 1,
+        "excluidos": 1,
+        "referencia": "decision_medica",
+    }

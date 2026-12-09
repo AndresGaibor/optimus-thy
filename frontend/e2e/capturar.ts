@@ -193,7 +193,7 @@ async function intento(browser: Browser, item: Item, res: Res): Promise<Informe>
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     await preparar(page);
     const texto = await page.evaluate(() => document.body.innerText.trim().length);
-    await page.screenshot({ path: archivo, fullPage: false });
+    await page.screenshot({ path: archivo, fullPage: process.env.CAPTURA_COMPLETA === '1' });
     const dims = dimPng(readFileSync(archivo));
     const inf: Informe = { id, archivo, dimensiones: dims, texto, errores, ruido };
     if (texto === 0) inf.fallo = 'captura en blanco';

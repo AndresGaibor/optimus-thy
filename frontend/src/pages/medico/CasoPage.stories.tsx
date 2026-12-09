@@ -84,6 +84,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const INFERENCIA_NORMAL = { ...INFERENCIA, resultado: 'sin_nodulo', nodulos: [] };
+const DECISION = {
+  decision: 'acepta',
+  observaciones: 'Revisión sintética de la historia del caso.',
+  creado_en: '2026-05-10T09:15:00Z',
+  autor: { id: 'usuario-demo', rol: 'medico' },
+};
+
 const CONSENTIMIENTO = {
   id: 'consentimiento-demo',
   caso_id: 'caso-demo',
@@ -116,6 +123,19 @@ const handlersCaso = (
       total: 1,
       items: [opciones.normal ? INFERENCIA_NORMAL : INFERENCIA],
     });
+  }),
+  http.get(/\/casos\/[^/]+\/inferencias\/[^/]+\/decision$/, ({ request }) => {
+    const inferenciaId = new URL(request.url).pathname.split('/').at(-2);
+    if (inferenciaId === INFERENCIA.id) return HttpResponse.json(DECISION);
+    return HttpResponse.json(
+      {
+        error: {
+          code: 'decision_no_encontrada',
+          message: 'La inferencia no tiene una decisión registrada.',
+        },
+      },
+      { status: 404 },
+    );
   }),
   http.get(/\/casos\/[^/]+\/consentimientos$/, () =>
     HttpResponse.json({

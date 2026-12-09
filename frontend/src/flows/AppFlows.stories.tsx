@@ -101,7 +101,7 @@ export const AdministradorUsuariosYRoles: Story = {
       await userEvent.type(canvas.getByLabelText(/^contraseña/i), 'clave-demo');
       await userEvent.click(canvas.getByRole('button', { name: 'Iniciar sesión' }));
       await expect(
-        await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
+        await canvas.findByRole('heading', { name: 'Tablero', level: 1 }, { timeout: 5000 }),
       ).toBeInTheDocument();
     });
 
@@ -152,10 +152,12 @@ export const AdministradorTablero: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
+      await canvas.findByRole('heading', { name: 'Tablero', level: 1 }, { timeout: 5000 }),
     ).toBeInTheDocument();
     await expect(
-      await canvas.findByRole('group', { name: 'Volumen de datos de la institución' }),
+      await canvas.findByRole('group', {
+        name: 'Totales acumulados de la institución; no dependen del período consultado',
+      }),
     ).toBeInTheDocument();
     await expect(await canvas.findByText('Estado del sistema')).toBeInTheDocument();
   },
@@ -340,7 +342,7 @@ export const CambioDeRolActivo: Story = {
       await userEvent.click(canvas.getByRole('button', { name: /persona demo multirrol/i }));
       await userEvent.click(canvas.getByRole('button', { name: /^administrador$/i }));
       await expect(
-        await canvas.findByRole('heading', { name: 'Tablero del administrador' }),
+        await canvas.findByRole('heading', { name: 'Tablero', level: 1 }, { timeout: 5000 }),
       ).toBeInTheDocument();
     });
   },

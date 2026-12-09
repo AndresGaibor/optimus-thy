@@ -4,7 +4,7 @@ import { Label } from '../../../design-system/components/atoms/Label';
 import { Select } from '../../../design-system/components/atoms/Select';
 import { FilterBar } from '../../../design-system/components/molecules/FilterBar';
 import { versionMostrada } from '../../../lib/modelo';
-import { DECISIONES, FILTROS_VACIOS, RESULTADOS, type FiltrosPredicciones } from './compartidos';
+import { FILTROS_VACIOS, RESULTADOS, type FiltrosPredicciones } from './compartidos';
 
 export interface FiltrosPrediccionesProps {
   filtros: FiltrosPredicciones;
@@ -73,11 +73,9 @@ export function FiltrosPredicciones({
           >
             <option value="">Todas las referencias</option>
             <option value="pendiente">Sin referencia (pendiente)</option>
-            {Object.entries(DECISIONES).map(([valor, texto]) => (
-              <option key={valor} value={valor}>
-                {texto}
-              </option>
-            ))}
+            <option value="acepta">Acepta (coincide)</option>
+            <option value="corrige">Corrige (difiere)</option>
+            <option value="descarta">Descarta (difiere)</option>
           </Select>
         </div>
         <div className="flex flex-col gap-1">

@@ -8,7 +8,59 @@ interface PropsDemografia extends PropsCamposFicha {
   cambiarAntecedente: (valor: '' | 'si' | 'no') => void;
 }
 
-/** Datos demográficos y de laboratorio de la ficha. */
+interface FilaLaboratorioProps {
+  nombre: string;
+  valor: string;
+  unidad: string;
+  fecha: string;
+  deshabilitado: boolean;
+  hoy: string;
+  onCambiar: (valor: string, campo: 'valor' | 'unidad' | 'fecha') => void;
+}
+
+function FilaLaboratorio({
+  nombre,
+  valor,
+  unidad,
+  fecha,
+  deshabilitado,
+  hoy,
+  onCambiar,
+}: FilaLaboratorioProps) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      <Field label={nombre}>
+        <Input
+          type="number"
+          inputMode="decimal"
+          step="0.001"
+          min="0"
+          value={valor}
+          onChange={(evento) => onCambiar(evento.target.value, 'valor')}
+          disabled={deshabilitado}
+        />
+      </Field>
+      <Field label={`Unidad de ${nombre}`}>
+        <Input
+          value={unidad}
+          onChange={(evento) => onCambiar(evento.target.value, 'unidad')}
+          disabled={deshabilitado}
+        />
+      </Field>
+      <Field label={`Fecha de ${nombre}`} hint="Fecha de la toma; no puede ser futura.">
+        <Input
+          type="date"
+          max={hoy}
+          value={fecha}
+          onChange={(evento) => onCambiar(evento.target.value, 'fecha')}
+          disabled={deshabilitado}
+        />
+      </Field>
+    </div>
+  );
+}
+
+/** Identificación del paciente y laboratorio tiroideo de la ficha. */
 export function SeccionDemografiaLaboratorio({
   valores,
   deshabilitado,
@@ -16,10 +68,14 @@ export function SeccionDemografiaLaboratorio({
   ficha,
   cambiarAntecedente,
 }: PropsDemografia) {
+  const hoy = new Date().toISOString().slice(0, 10);
+
   return (
     <>
       <fieldset className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4">
-        <legend className="px-2 text-base font-semibold text-foreground">Datos demográficos</legend>
+        <legend className="px-2 text-base font-semibold text-foreground">
+          Identificación y antecedentes
+        </legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Edad al incluirse"
@@ -58,62 +114,56 @@ export function SeccionDemografiaLaboratorio({
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4">
-        <legend className="px-2 text-base font-semibold text-foreground">Laboratorio</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="TSH basal">
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.001"
-              min="0"
-              value={valores.tsh}
-              onChange={(evento) => cambiarTexto('tsh', evento.target.value)}
-              disabled={deshabilitado}
-            />
-          </Field>
-          <Field label="Unidad de TSH">
-            <Input
-              value={valores.tsh_unidad}
-              onChange={(evento) => cambiarTexto('tsh_unidad', evento.target.value)}
-              disabled={deshabilitado}
-            />
-          </Field>
-          <Field label="T3">
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.001"
-              min="0"
-              value={valores.t3}
-              onChange={(evento) => cambiarTexto('t3', evento.target.value)}
-              disabled={deshabilitado}
-            />
-          </Field>
-          <Field label="Unidad de T3">
-            <Input
-              value={valores.t3_unidad}
-              onChange={(evento) => cambiarTexto('t3_unidad', evento.target.value)}
-              disabled={deshabilitado}
-            />
-          </Field>
-          <Field label="T4">
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.001"
-              min="0"
-              value={valores.t4}
-              onChange={(evento) => cambiarTexto('t4', evento.target.value)}
-              disabled={deshabilitado}
-            />
-          </Field>
-          <Field label="Unidad de T4">
-            <Input
-              value={valores.t4_unidad}
-              onChange={(evento) => cambiarTexto('t4_unidad', evento.target.value)}
-              disabled={deshabilitado}
-            />
-          </Field>
+        <legend className="px-2 text-base font-semibold text-foreground">
+          Laboratorio tiroideo
+        </legend>
+        <p className="text-small text-muted-foreground">
+          Registra valor, unidad y fecha de cada toma. Deja «Sin registrar» cuando el dato sea
+          desconocido o no aplique.
+        </p>
+        <div className="flex flex-col gap-5">
+          <FilaLaboratorio
+            nombre="TSH basal"
+            valor={valores.tsh}
+            unidad={valores.tsh_unidad}
+            fecha={valores.tsh_fecha}
+            deshabilitado={deshabilitado}
+            hoy={hoy}
+            onCambiar={(valor, campo) =>
+              cambiarTexto(
+                campo === 'valor' ? 'tsh' : campo === 'unidad' ? 'tsh_unidad' : 'tsh_fecha',
+                valor,
+              )
+            }
+          />
+          <FilaLaboratorio
+            nombre="T3"
+            valor={valores.t3}
+            unidad={valores.t3_unidad}
+            fecha={valores.t3_fecha}
+            deshabilitado={deshabilitado}
+            hoy={hoy}
+            onCambiar={(valor, campo) =>
+              cambiarTexto(
+                campo === 'valor' ? 't3' : campo === 'unidad' ? 't3_unidad' : 't3_fecha',
+                valor,
+              )
+            }
+          />
+          <FilaLaboratorio
+            nombre="T4"
+            valor={valores.t4}
+            unidad={valores.t4_unidad}
+            fecha={valores.t4_fecha}
+            deshabilitado={deshabilitado}
+            hoy={hoy}
+            onCambiar={(valor, campo) =>
+              cambiarTexto(
+                campo === 'valor' ? 't4' : campo === 'unidad' ? 't4_unidad' : 't4_fecha',
+                valor,
+              )
+            }
+          />
         </div>
       </fieldset>
     </>

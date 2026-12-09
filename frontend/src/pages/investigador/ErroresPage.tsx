@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
-import { type ErrorPrediccion, type FiltrosErrores as Filtros } from '../../api/errores';
+import { useCallback, useMemo, useState } from 'react';
+import { type FiltrosErrores as Filtros } from '../../api/errores';
 import { Button } from '../../design-system/components/atoms/Button';
+import { Spinner } from '../../design-system/components/atoms/Spinner';
 import {
   Card,
   CardContent,
@@ -8,55 +9,33 @@ import {
   CardHeader,
   CardTitle,
 } from '../../design-system/components/atoms/Card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../design-system/components/atoms/Table';
 import { Callout } from '../../design-system/components/molecules/Callout';
 import { EmptyState } from '../../design-system/components/molecules/EmptyState';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
 import { Pagination } from '../../design-system/components/molecules/Pagination';
-import { Badge } from '../../design-system/components/atoms/Badge';
-import { fechaHora } from '../../lib/fecha';
-import { versionMostrada } from '../../lib/modelo';
 import { FiltrosErrores } from './ErroresFiltros';
+import { PanelAnalitico } from './errores/PanelAnalitico';
+import { TablaErrores } from './errores/TablaErrores';
+import { calcularAgregados } from './errores/agregados';
+import { useAgregadosErrores } from './errores/useAgregadosErrores';
 import { useErrores } from './errores/useErrores';
 import { useModelosInvestigacion } from './modelos/useModelosInvestigacion';
-import { etiquetaResultado } from './predicciones/compartidos';
+import { formatearNumero } from './formato';
 
-const SIN_DATO = '—';
 const LIMITE_POR_PAGINA = 25;
-
-const ETIQUETA_TIPO: Record<ErrorPrediccion['tipo'], string> = {
-  falso_positivo: 'Falso positivo',
-  falso_negativo: 'Falso negativo',
-};
-
-function contador(cantidad: number, singular: string, plural: string): string {
-  return `${cantidad.toLocaleString('es-EC')} ${cantidad === 1 ? singular : plural}`;
-}
-
-function TonoTipo({ tipo }: { tipo: ErrorPrediccion['tipo'] }) {
-  return (
-    <Badge tone={tipo === 'falso_positivo' ? 'warning' : 'danger'}>{ETIQUETA_TIPO[tipo]}</Badge>
-  );
-}
 
 /**
  * ## Cuándo usarlo
- * Para revisar dónde falla el modelo, separando falsos positivos y negativos.
+ * Para revisar dónde falla el modelo, con indicadores y distribuciones del período.
  * ## Cuándo no usarlo
- * No sustituye a la auditoría de una predicción concreta ni a las métricas agregadas.
+ * No sustituye a la auditoría de una predicción concreta ni a las métricas por modelo.
  * ## Anatomía
- * - Encabezado, filtros de fecha, tipo y modelo, contadores, tabla y paginación.
+ * Encabezado, filtros, banda de indicadores, distribuciones, tabla de casos y paginación.
  * ## Accesibilidad
- * Los filtros llevan etiqueta visible; el estado de carga se anuncia y los errores usan `role="alert"`.
+ * Filtros con etiqueta, estado de carga anunciado y errores con `role="alert"`; las barras
+ * llevan nombre y valor, y las tablas conservan encabezados.
  * ## Responsive
- * La tabla se desplaza horizontalmente; los filtros y contadores se apilan en pantallas estrechas.
+ * Los indicadores se apilan; las distribuciones pasan a una columna y la tabla se desplaza.
  */
 export function ErroresPage() {
   const [filtros, setFiltros] = useState<Filtros>({
@@ -74,6 +53,10 @@ export function ErroresPage() {
     desplazamiento,
     rangoInvalido,
   );
+  const itemsCompletos =
+    datos && datos.total > 0 && datos.total <= datos.items.length ? datos.items : null;
+  const agregados = useAgregadosErrores(filtros, total, itemsCompletos, rangoInvalido);
+  const resumen = useMemo(() => calcularAgregados(agregados.items), [agregados.items]);
 
   const cambiarFiltros = useCallback((siguientes: Filtros) => {
     setFiltros(siguientes);
@@ -81,10 +64,10 @@ export function ErroresPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-6">
       <PageHeader
         title="Análisis de errores"
-        description="Predicciones que el médico corrigió: falsos positivos y falsos negativos."
+        description="Falsos positivos y negativos del período, con su distribución y evolución."
       />
 
       <FiltrosErrores
@@ -100,93 +83,73 @@ export function ErroresPage() {
         </Callout>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2" className="text-lg">
-            Correcciones registradas
-          </CardTitle>
-          {datos ? (
-            <CardDescription>
-              Totales del periodo:{' '}
-              {contador(datos.falsos_positivos, 'falso positivo', 'falsos positivos')} ·{' '}
-              {contador(datos.falsos_negativos, 'falso negativo', 'falsos negativos')}
-            </CardDescription>
-          ) : null}
-          {!datos && !error && !rangoInvalido ? (
-            <CardDescription>Cargando el reparto de errores.</CardDescription>
-          ) : null}
-        </CardHeader>
-        <CardContent>
-          {error ? (
-            <Callout tone="danger" role="alert">
-              {error}
-              <div className="mt-3">
-                <Button variant="secondary" size="sm" onClick={recargar}>
-                  Reintentar
-                </Button>
-              </div>
-            </Callout>
-          ) : cargando ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Cargando errores…
-            </p>
-          ) : !datos || datos.items.length === 0 ? (
-            <EmptyState
-              title="Sin errores registrados"
-              description="Las predicciones corregidas por un médico aparecerán aquí."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table caption="Predicciones corregidas por el médico">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Caso</TableHead>
-                    <TableHead>Paciente</TableHead>
-                    <TableHead>Modelo</TableHead>
-                    <TableHead>Predicción</TableHead>
-                    <TableHead>Corrección</TableHead>
-                    <TableHead>Confianza</TableHead>
-                    <TableHead>Fecha</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {datos.items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <TonoTipo tipo={item.tipo} />
-                      </TableCell>
-                      <TableCell className="text-xs">{item.caso_codigo}</TableCell>
-                      <TableCell className="text-xs">{item.paciente_codigo}</TableCell>
-                      <TableCell>
-                        {item.modelo.nombre} {versionMostrada(item.modelo.version)}
-                      </TableCell>
-                      <TableCell>{etiquetaResultado(item.resultado).texto}</TableCell>
-                      <TableCell>{etiquetaResultado(item.resultado_corregido).texto}</TableCell>
-                      <TableCell className="tabular-nums">
-                        {item.confianza === null ? SIN_DATO : item.confianza.toFixed(2)}
-                      </TableCell>
-                      <TableCell className="tabular-nums">
-                        {fechaHora(item.creado_en) ?? SIN_DATO}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {!rangoInvalido && datos && !error ? (
-        <Pagination
-          total={total}
-          limit={LIMITE_POR_PAGINA}
-          offset={desplazamiento}
-          onOffsetChange={setDesplazamiento}
-          itemLabel="error"
-        />
+      {error ? (
+        <Callout tone="danger" role="alert" title="No se pudieron cargar los errores">
+          {error}
+          <div className="mt-3">
+            <Button variant="secondary" size="sm" onClick={recargar}>
+              Reintentar
+            </Button>
+          </div>
+        </Callout>
       ) : null}
-    </div>
+
+      {cargando && !error ? (
+        <div className="flex justify-center p-10">
+          <Spinner size="lg" label="Cargando errores" />
+        </div>
+      ) : null}
+
+      {!cargando && !error && !rangoInvalido && datos ? (
+        <div className="space-y-6">
+          {datos.total > 0 ? (
+            <PanelAnalitico
+              datos={datos}
+              agregados={resumen}
+              cargando={agregados.cargando}
+              error={agregados.error}
+              onReintentar={agregados.recargar}
+            />
+          ) : null}
+
+          <Card>
+            <CardHeader>
+              <CardTitle as="h2" className="text-lg">
+                Correcciones registradas
+              </CardTitle>
+              <CardDescription>
+                Totales del periodo: {formatearNumero(datos.falsos_positivos)}{' '}
+                {datos.falsos_positivos === 1 ? 'falso positivo' : 'falsos positivos'} ·{' '}
+                {formatearNumero(datos.falsos_negativos)}{' '}
+                {datos.falsos_negativos === 1 ? 'falso negativo' : 'falsos negativos'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {datos.items.length === 0 ? (
+                <EmptyState
+                  title="Sin errores registrados"
+                  description="Las predicciones corregidas por un médico aparecerán aquí."
+                />
+              ) : (
+                <TablaErrores items={datos.items} />
+              )}
+            </CardContent>
+          </Card>
+
+          <Pagination
+            total={total}
+            limit={LIMITE_POR_PAGINA}
+            offset={desplazamiento}
+            onOffsetChange={setDesplazamiento}
+            itemLabel="error"
+          />
+        </div>
+      ) : null}
+
+      <p className="text-xs text-muted-foreground">
+        Los conteos y distribuciones usan todos los casos que cumplen los filtros, no solo la página
+        visible. Cada consulta queda registrada en la bitácora.
+      </p>
+    </section>
   );
 }

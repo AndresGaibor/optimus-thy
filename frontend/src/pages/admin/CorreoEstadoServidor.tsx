@@ -78,7 +78,7 @@ export function CorreoEstadoServidor({
       </div>
 
       <div className="flex flex-col gap-3">
-        <Badge tone={guardada.activo ? 'success' : 'neutral'}>
+        <Badge tone={guardada.activo ? 'success' : 'neutral'} className="self-start">
           {guardada.activo ? 'Correo activo' : 'Correo inactivo'}
         </Badge>
 

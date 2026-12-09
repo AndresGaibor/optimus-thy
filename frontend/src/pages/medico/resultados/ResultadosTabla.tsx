@@ -16,8 +16,10 @@ import type { ResultadoGuardado } from '../../../api/resultados';
 import {
   clasificarResultado,
   formatearConfianza,
+  formatearProbabilidad,
   formatearVersion,
   partesFechaHora,
+  probabilidadMaxima,
 } from '../resultadosFormato';
 
 interface ResultadosTablaProps {
@@ -25,6 +27,18 @@ interface ResultadosTablaProps {
   descargandoId: string | null;
   onDescargar: (resultado: ResultadoGuardado) => void;
   onConclusion: (resultado: ResultadoGuardado) => void;
+}
+
+function resumenNodulos(resultado: ResultadoGuardado): string {
+  if (resultado.nodulos.length === 0) {
+    return resultado.resultado === 'sin_nodulo' ? 'Sin nódulo detectado' : 'Sin detalle por nódulo';
+  }
+  const cantidad =
+    resultado.nodulos.length === 1 ? '1 nódulo' : `${resultado.nodulos.length} nódulos`;
+  const maxima = probabilidadMaxima(resultado.nodulos.map((nodulo) => nodulo.probabilidad_maligno));
+  return maxima === null
+    ? cantidad
+    : `${cantidad} · P. maligno máx. ${formatearProbabilidad(maxima)}`;
 }
 
 function destinoResultado(resultado: ResultadoGuardado): string {
@@ -72,7 +86,7 @@ export function ResultadosTabla({
             </Button>
           </TableHead>
           <TableHead>Resultado</TableHead>
-          <TableHead>Confianza</TableHead>
+          <TableHead>Confianza del detector</TableHead>
           <TableHead>Modelo y versión</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>
@@ -102,7 +116,12 @@ export function ResultadosTabla({
                 </div>
               </TableCell>
               <TableCell className="py-2">
-                <Badge tone={prediccion.tono}>{prediccion.texto}</Badge>
+                <div className="flex flex-col">
+                  <Badge tone={prediccion.tono} className="self-start">
+                    {prediccion.texto}
+                  </Badge>
+                  <span className="text-small text-muted-foreground">{resumenNodulos(fila)}</span>
+                </div>
               </TableCell>
               <TableCell className="py-2 tabular-nums">
                 {formatearConfianza(fila.confianza)}

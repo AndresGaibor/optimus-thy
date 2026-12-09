@@ -92,10 +92,17 @@ export const Lista: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('table', { name: 'Versiones registradas de modelos de IA' });
-    await expect(
-      canvas.getByRole('heading', { level: 2, name: 'Versión v1.0' }),
-    ).toBeInTheDocument();
+    const activa = canvas.getByRole('row', { name: /v1\.0/ });
+    await expect(within(activa).getByText('Activo')).toBeInTheDocument();
     await expect(canvas.getByText('2 versiones registradas')).toBeInTheDocument();
+    await userEvent.click(within(activa).getByRole('button', { name: /ver detalle/i }));
+    const detalle = await within(document.body).findByRole('dialog', {
+      name: 'Detalle de la versión',
+    });
+    await expect(
+      within(detalle).getByText('a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90'),
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: 'Activar' }));
     const dialogo = await within(document.body).findByRole('dialog', { name: 'Activar modelo' });
     await expect(within(dialogo).getByText('idi-086 v0.9')).toBeInTheDocument();

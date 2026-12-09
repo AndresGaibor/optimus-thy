@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
 import { Callout } from '../../design-system';
+import type { EstadoSeguimiento } from './seguimientoTipos';
 import { TarjetaEcografia } from './TarjetaEcografia';
+import type { EstadoRevision } from './useRevisionResultados';
 import { DialogoVisor } from './visor/DialogoVisor';
 
 interface GaleriaImagenesProps {
@@ -21,6 +23,12 @@ interface GaleriaImagenesProps {
   contexto?: { codigoCaso?: string; codigoPaciente?: string };
   /** La galería pertenece a la página del caso. */
   desdeCaso?: boolean;
+  /** Estado del trabajo en curso, para distinguir el fallo de esta ecografía. */
+  estadoTrabajo?: EstadoSeguimiento;
+  /** Ecografía cuyo trabajo terminó con error. */
+  trabajoImagenId?: string | null;
+  /** Revisión médica por inferencia, consultada solo cuando existe el resultado. */
+  revision?: Record<string, EstadoRevision>;
 }
 
 /** Galería de ecografías con una única estación de visualización. */
@@ -35,6 +43,9 @@ export function GaleriaImagenes({
   onRefrescarImagenes,
   contexto,
   desdeCaso = true,
+  estadoTrabajo = null,
+  trabajoImagenId = null,
+  revision = {},
 }: GaleriaImagenesProps) {
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -63,8 +74,8 @@ export function GaleriaImagenes({
     );
   }, [abierto, imagenes, seleccionadaId]);
 
-  const abrir = (id: string, disparador: HTMLButtonElement) => {
-    disparadorOriginal.current = disparador;
+  const abrir = (id: string, disparador?: HTMLButtonElement) => {
+    disparadorOriginal.current = disparador ?? disparadores.current.get(id) ?? null;
     setSeleccionadaId(id);
     setAviso(null);
     setAbierto(true);
@@ -92,22 +103,31 @@ export function GaleriaImagenes({
           {aviso}
         </Callout>
       ) : null}
+      <p className="text-small text-muted-foreground">
+        Las etiquetas del modelo son resultados de apoyo sujetos a revisión médica; no son
+        diagnósticos confirmados.
+      </p>
       <ul className="visor-gallery-grid">
-        {imagenes.map((imagen, indice) => (
-          <li key={imagen.id}>
-            <TarjetaEcografia
-              imagen={imagen}
-              posicion={indice + 1}
-              analizando={analizando}
-              puedeAnalizar={puedeAnalizar}
-              onAbrir={(disparador) => abrir(imagen.id, disparador)}
-              onAnalizar={() => onAnalizar(imagen)}
-              resultado={resultados.find((r) => r.imagen_id === imagen.id)}
-              onVerResultado={onVerResultado}
-              registrarDisparador={registrarDisparador}
-            />
-          </li>
-        ))}
+        {imagenes.map((imagen, indice) => {
+          const resultado = resultados.find((r) => r.imagen_id === imagen.id);
+          return (
+            <li key={imagen.id}>
+              <TarjetaEcografia
+                imagen={imagen}
+                posicion={indice + 1}
+                analizando={analizando}
+                puedeAnalizar={puedeAnalizar}
+                onAbrir={(disparador) => abrir(imagen.id, disparador)}
+                onAnalizar={() => onAnalizar(imagen)}
+                resultado={resultado}
+                onVerResultado={onVerResultado}
+                revision={resultado ? revision[resultado.id] : undefined}
+                fallido={estadoTrabajo === 'error' && trabajoImagenId === imagen.id}
+                registrarDisparador={registrarDisparador}
+              />
+            </li>
+          );
+        })}
       </ul>
       {motivo ? (
         <Callout tone="warning" title="Análisis no disponible">

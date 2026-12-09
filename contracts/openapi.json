@@ -1638,6 +1638,25 @@
         "summary": "Tablero Administrador",
         "description": "Resumen operativo de datos, actividad y servicios de la institución.",
         "operationId": "tablero_administrador_administrador_tablero_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Dias"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1646,13 +1665,18 @@
                 "schema": {}
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ]
+        }
       }
     },
     "/instituciones/{id}": {
@@ -6909,6 +6933,20 @@
             "type": "array",
             "title": "Por Resultado"
           },
+          "muestra": {
+            "$ref": "#/components/schemas/MuestraOut"
+          },
+          "roc_motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roc Motivo"
+          },
           "roc": {
             "$ref": "#/components/schemas/RocOut"
           },
@@ -6930,6 +6968,8 @@
           "pendiente",
           "acuerdo",
           "por_resultado",
+          "muestra",
+          "roc_motivo",
           "roc",
           "distribucion"
         ],
@@ -7042,6 +7082,47 @@
           "hash_pesos"
         ],
         "title": "ModeloPrediccionOut"
+      },
+      "MuestraOut": {
+        "properties": {
+          "unidad": {
+            "type": "string",
+            "const": "inferencia",
+            "title": "Unidad"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "positivos": {
+            "type": "integer",
+            "title": "Positivos"
+          },
+          "negativos": {
+            "type": "integer",
+            "title": "Negativos"
+          },
+          "excluidos": {
+            "type": "integer",
+            "title": "Excluidos"
+          },
+          "referencia": {
+            "type": "string",
+            "const": "decision_medica",
+            "title": "Referencia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unidad",
+          "total",
+          "positivos",
+          "negativos",
+          "excluidos",
+          "referencia"
+        ],
+        "title": "MuestraOut",
+        "description": "Unidad y composición de la muestra usada por las visualizaciones."
       },
       "PacienteOut": {
         "properties": {

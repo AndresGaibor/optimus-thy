@@ -96,7 +96,7 @@ describe('auditoría admin', () => {
   it('identifica el recurso, la IP y el equipo en el detalle', async () => {
     const usuario = userEvent.setup();
     await montarConEventos();
-    expect(screen.getByRole('columnheader', { name: /ip de origen/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /ip de origen/i })).not.toBeInTheDocument();
 
     const [boton] = screen.getAllByRole('button', {
       name: /ver detalle de «consultó una inferencia»/i,

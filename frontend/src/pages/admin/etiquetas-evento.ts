@@ -5,54 +5,7 @@
  * módulo por separado para no inventar combinaciones que el backend no genera.
  * Un código desconocido se muestra tal cual.
  */
-const ACCIONES: Record<string, string> = {
-  SESSION_START: 'Sesión iniciada',
-  SESSION_END: 'Sesión cerrada',
-  LOGIN_FAILED: 'Intento de inicio de sesión fallido',
-  ROLE_SWITCH: 'Cambió de rol activo',
-  AUTH_2FA_ENABLED: 'Activó el segundo factor',
-  AUTH_2FA_DISABLED: 'Desactivó el segundo factor',
-  AUTH_2FA_FAILED: 'Falló la verificación del segundo factor',
-  PATIENT_READ: 'Consultó pacientes',
-  PATIENT_CREATE: 'Registró un paciente',
-  PATIENT_UPDATE: 'Modificó un paciente',
-  PATIENT_ARCHIVE: 'Archivó un paciente',
-  PATIENT_UNARCHIVE: 'Reactivó un paciente',
-  RECORD_READ: 'Consultó una ficha clínica',
-  RECORD_UPDATE: 'Modificó una ficha clínica',
-  RECORD_CLOSE: 'Cerró una ficha clínica',
-  RECORD_REOPEN: 'Reabrió una ficha clínica',
-  CASE_CREATE: 'Creó un caso',
-  CONSENT_CREATE: 'Registró un consentimiento',
-  CONSENT_REVOKE: 'Revocó un consentimiento',
-  DOCUMENT_READ: 'Consultó un documento',
-  DOCUMENT_UPLOAD: 'Cargó un documento',
-  IMAGE_READ: 'Consultó una imagen',
-  IMAGE_UPLOAD: 'Cargó una imagen',
-  INFERENCE_REQUEST: 'Solicitó una inferencia',
-  INFERENCE_READ: 'Consultó una inferencia',
-  INFERENCE_DECISION: 'Registró una decisión médica',
-  REPORT_DOWNLOAD: 'Descargó un reporte',
-  EXPORT: 'Exportó datos',
-  DATASET_CREATE: 'Creó un dataset',
-  DATASET_READ: 'Consultó un dataset',
-  DATASET_EXPORT: 'Exportó un dataset',
-  USER_CREATE: 'Creó un usuario',
-  USER_UPDATE: 'Modificó un usuario',
-  USER_ROLE_CHANGE: 'Cambió los roles de un usuario',
-  INSTITUTION_CREATE: 'Creó una institución',
-  INSTITUTION_UPDATE: 'Modificó una institución',
-  PERMISSION_CHANGE: 'Cambió los permisos de un rol',
-  SETTINGS_CHANGE: 'Cambió los ajustes',
-  ACCESS_DENIED: 'Acceso denegado',
-  PII_REVEAL: 'Mostró datos personales',
-  AUDIT_READ: 'Consultó la bitácora',
-  RIGHTS_REQUEST_READ: 'Consultó una solicitud de derechos',
-  RIGHTS_REQUEST_CREATE: 'Registró una solicitud de derechos',
-  RIGHTS_REQUEST_UPDATE: 'Actualizó una solicitud de derechos',
-  PASSWORD_RESET: 'Restableció la contraseña',
-  PASSWORD_CHANGE: 'Cambió la contraseña',
-};
+import { ACCIONES_AUDITORIA } from './etiquetas-acciones';
 
 /**
  * El mismo nombre de acción puede significar recursos distintos según el módulo.
@@ -80,6 +33,11 @@ const MODULOS: Record<string, string> = {
   RESEARCH: 'Investigación',
 };
 
+export function nombreModulo(codigo: string | null): string {
+  if (!codigo) return 'Otros';
+  return MODULOS[codigo] ?? codigo;
+}
+
 export interface EtiquetaEvento {
   /** Texto comprensible; si el código es desconocido, el propio código. */
   titulo: string;
@@ -92,7 +50,7 @@ export interface EtiquetaEvento {
 export function etiquetaEvento(codigo: string): EtiquetaEvento {
   const [modulo = '', ...resto] = codigo.split('.');
   const accion = resto.join('.') || modulo;
-  const titulo = ETIQUETAS_COMPLETAS[codigo] ?? ACCIONES[accion];
+  const titulo = ETIQUETAS_COMPLETAS[codigo] ?? ACCIONES_AUDITORIA[accion];
   return {
     titulo: titulo ?? codigo,
     codigo,

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Button, Callout, Dialog, DialogClose, Field, Input } from '../../design-system';
 import type { InstitucionAdmin } from '../../api/instituciones';
 
@@ -30,6 +31,13 @@ export function InstitucionFormularioDialog({
   guardando,
   onGuardar,
 }: InstitucionFormularioDialogProps) {
+  const formularioRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!abierto || (!errores.nombre && !errores.codigo)) return;
+    formularioRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+  }, [abierto, errores]);
+
   return (
     <Dialog
       open={abierto}
@@ -41,31 +49,56 @@ export function InstitucionFormularioDialog({
           <DialogClose asChild>
             <Button variant="secondary">Cancelar</Button>
           </DialogClose>
-          <Button onClick={onGuardar} disabled={guardando}>
-            {guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Crear'}
+          <Button type="submit" form="formulario-institucion" loading={guardando}>
+            {editando ? 'Guardar cambios' : 'Crear'}
           </Button>
         </div>
       }
     >
-      <div className="flex flex-col gap-4">
+      <form
+        ref={formularioRef}
+        id="formulario-institucion"
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          if (!guardando) onGuardar();
+        }}
+      >
         {errorFormulario ? (
           <Callout tone="danger" role="alert">
             <p>{errorFormulario}</p>
           </Callout>
         ) : null}
-        <Field label="Nombre" required error={errores.nombre}>
+        <Field
+          label="Nombre"
+          required
+          hint="Nombre completo que verán los usuarios."
+          error={errores.nombre}
+        >
           <Input
+            name="nombre"
+            autoComplete="organization"
             value={formulario.nombre}
+            disabled={guardando}
             onChange={(evento) => onFormulario({ ...formulario, nombre: evento.target.value })}
           />
         </Field>
-        <Field label="Código" required error={errores.codigo}>
+        <Field
+          label="Código"
+          required
+          hint="Identificador corto y único, por ejemplo HOSP-CEN."
+          error={errores.codigo}
+        >
           <Input
+            name="codigo"
+            autoComplete="off"
             value={formulario.codigo}
+            disabled={guardando}
             onChange={(evento) => onFormulario({ ...formulario, codigo: evento.target.value })}
           />
         </Field>
-      </div>
+      </form>
     </Dialog>
   );
 }

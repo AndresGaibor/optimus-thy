@@ -33,10 +33,13 @@ export function SeccionNoduloDiagnostico({
     <>
       <fieldset className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4">
         <legend className="px-2 text-base font-semibold text-foreground">
-          Nódulo y clasificación ACR TI-RADS
+          Nódulo tiroideo y clasificación ACR TI-RADS
         </legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tamaño del nódulo (mm)">
+          <Field
+            label="Tamaño del nódulo (mm)"
+            hint="Admite decimales; usa la medición ecográfica."
+          >
             <Input
               type="number"
               inputMode="decimal"
@@ -157,6 +160,37 @@ export function SeccionNoduloDiagnostico({
             deshabilitado={deshabilitado}
             onCambiar={(valor) => cambiarTexto('estado_malignidad', valor)}
           />
+          <Field
+            label="Código CIE-10"
+            hint="Formato A00 o A00.0. Déjalo vacío si es desconocido o no aplica."
+          >
+            <Input
+              maxLength={16}
+              autoComplete="off"
+              placeholder="A00.0"
+              value={valores.cie10}
+              onChange={(evento) => cambiarTexto('cie10', evento.target.value)}
+              disabled={deshabilitado}
+            />
+          </Field>
+          <Field label="Tipo de diagnóstico" hint="Categoría del protocolo; opcional.">
+            <Input
+              maxLength={80}
+              autoComplete="off"
+              value={valores.tipo_diagnostico}
+              onChange={(evento) => cambiarTexto('tipo_diagnostico', evento.target.value)}
+              disabled={deshabilitado}
+            />
+          </Field>
+          <Field label="Tipo de consulta" hint="Categoría del protocolo; opcional.">
+            <Input
+              maxLength={80}
+              autoComplete="off"
+              value={valores.tipo_consulta}
+              onChange={(evento) => cambiarTexto('tipo_consulta', evento.target.value)}
+              disabled={deshabilitado}
+            />
+          </Field>
         </div>
         <p className="text-sm text-muted-foreground">
           «Benigno» exige Bethesda II o histopatología benigna; «maligno», Bethesda V o VI o

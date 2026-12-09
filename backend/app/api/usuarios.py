@@ -538,12 +538,20 @@ def tablero_administrador(
         )
         .group_by(Auditoria.accion)
         .order_by(func.count(Auditoria.id).desc(), func.max(Auditoria.ocurrido_en).desc())
-        .limit(10)
         .all()
     )
+    total_eventos = sum(int(total) for _, total, _ in filas)
     actividad = [
         {"accion": accion, "total": total, "ultima": ultima.isoformat()}
-        for accion, total, ultima in filas
+        for accion, total, ultima in filas[:10]
+    ]
+    total_por_modulo: dict[str, int] = {}
+    for accion, total, _ in filas:
+        modulo = accion.split(".", 1)[0] or "OTRO"
+        total_por_modulo[modulo] = total_por_modulo.get(modulo, 0) + int(total)
+    actividad_modulo = [
+        {"modulo": modulo, "total": total}
+        for modulo, total in sorted(total_por_modulo.items(), key=lambda fila: (-fila[1], fila[0]))
     ]
     filas_diarias = (
         db.query(func.date(Auditoria.ocurrido_en), func.count(Auditoria.id))
@@ -591,11 +599,13 @@ def tablero_administrador(
         usuario=actual.usuario,
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.SYSTEM,
-        detalles={"resource_count": len(actividad)},
+        detalles={"resource_count": total_eventos},
     )
     return {
+        "total_eventos": total_eventos,
         "volumen": volumen,
         "actividad": actividad,
+        "actividad_modulo": actividad_modulo,
         "actividad_diaria": actividad_diaria,
         "servicios": [
             {"nombre": "base_datos", "estado": estado_bd},

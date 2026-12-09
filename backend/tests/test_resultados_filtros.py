@@ -103,7 +103,7 @@ def _inferencia(
     )
     db.add(imagen)
     db.commit()
-    modelo = ModeloIA(nombre="Swin", version="1.0", hash_pesos="b" * 64, activo=True)
+    modelo = ModeloIA(nombre="Swin", version="1.0", hash_pesos="b" * 64, activo=False)
     db.add(modelo)
     db.commit()
     inferencia = Inferencia(

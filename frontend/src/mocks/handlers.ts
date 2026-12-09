@@ -2,15 +2,11 @@ import { delay, http, HttpResponse } from 'msw';
 import { crearHandlersCorreo } from './handlers-correo';
 import { crearHandlersModelos } from './modelos';
 import { crearHandlerTablero } from './tablero';
+import { crearHandlersDatasets } from './datasets';
+import { crearHandlerPredicciones } from './predicciones';
 import { eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
-import {
-  cohortesDemo,
-  datasetsDemo,
-  erroresDemo,
-  metricasDemo,
-  modelosInvestigacionDemo,
-} from './investigador';
+import { cohortesDemo, erroresDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
 import {
   casoDemo,
   consentimientosDemo,
@@ -25,9 +21,7 @@ import {
  * Handlers MSW con la forma real de contracts/openapi.json / backend.
  * - GET /auth/me       -> LoginResponse { usuario, roles, rol_activo, segundos_para_expirar }
  * - GET /pacientes     -> PacientesListOut { total, items: PacienteOut[] }
- * - GET /roles         -> MatrizOut { roles, permisos }
- * - GET /usuarios      -> { total, items }
- * - GET /instituciones -> Institucion[]
+ * - GET /roles, /usuarios e /instituciones -> listados y matriz del contrato.
  */
 export type EscenarioApi =
   | 'ok'
@@ -316,7 +310,6 @@ const API = {
   metricasInvestigacion: /\/(?:api\/)?investigacion\/metricas(?:\?.*)?$/,
   modelosInvestigacion: /\/(?:api\/)?investigacion\/modelos(?:\?.*)?$/,
   cohortes: /\/(?:api\/)?cohortes(?:\?.*)?$/,
-  datasetsInvestigacion: /\/(?:api\/)?investigacion\/datasets(?:\?.*)?$/,
   erroresInvestigacion: /\/(?:api\/)?investigacion\/errores(?:\?.*)?$/,
 };
 
@@ -386,6 +379,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       });
     }),
     crearHandlerTablero(escenario),
+    crearHandlerPredicciones(escenario, demorar),
     http.get(API.metricasInvestigacion, async ({ request }) => {
       await demorar();
       const modelo = new URL(request.url).searchParams.get('modelo');
@@ -401,10 +395,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       await demorar();
       return HttpResponse.json({ total: cohortesDemo.length, items: cohortesDemo });
     }),
-    http.get(API.datasetsInvestigacion, async () => {
-      await demorar();
-      return HttpResponse.json(datasetsDemo);
-    }),
+    ...crearHandlersDatasets(escenario, demorar),
     http.get(API.erroresInvestigacion, async ({ request }) => {
       await demorar();
       const parametros = new URL(request.url).searchParams;

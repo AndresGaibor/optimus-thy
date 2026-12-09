@@ -1,9 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Callout, DataPanel, EmptyState, PageHeader, Spinner } from '../../design-system';
-import { FilterBar } from '../../design-system/components/molecules/FilterBar';
-import { SearchInput } from '../../design-system/components/molecules/SearchInput';
-import { Select } from '../../design-system/components/atoms/Select';
+import { Button, Callout, PageHeader, Toast } from '../../design-system';
 import {
   actualizarInstitucion,
   crearInstitucion,
@@ -15,7 +12,7 @@ import {
   InstitucionFormularioDialog,
   type FormularioInstitucion,
 } from './InstitucionFormularioDialog';
-import { InstitucionesTabla } from './InstitucionesTabla';
+import { InstitucionesListado } from './InstitucionesListado';
 import { mensajeDelServidor } from './mensajeDelServidor';
 
 const FORMULARIO_VACIO: FormularioInstitucion = { nombre: '', codigo: '' };
@@ -52,6 +49,8 @@ export function InstitucionesPage() {
     });
   }, [instituciones, busqueda, filtroEstado]);
   const hayFiltros = busqueda !== '' || filtroEstado !== '';
+  const activas = instituciones.filter((institucion) => institucion.activa).length;
+  const inactivas = instituciones.length - activas;
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -59,7 +58,7 @@ export function InstitucionesPage() {
     const resultado = await listarInstitucionesAdmin();
     setCargando(false);
     if (!resultado.ok) {
-      setErrorCarga('No se pudieron cargar las instituciones. Reintenta la operación.');
+      setErrorCarga('Revisa la conexión y vuelve a intentarlo.');
       return;
     }
     setInstituciones(resultado.data);
@@ -140,6 +139,11 @@ export function InstitucionesPage() {
     await cambiarEstado(objetivo, false);
   }, [porDesactivar, cambiarEstado]);
 
+  const limpiarFiltros = useCallback(() => {
+    setBusqueda('');
+    setFiltroEstado('');
+  }, []);
+
   return (
     <section className="space-y-6">
       <PageHeader
@@ -153,9 +157,9 @@ export function InstitucionesPage() {
         }
       />
 
-      <p role="status" className="sr-only">
-        {aviso}
-      </p>
+      {aviso ? (
+        <Toast tone="success" title={aviso} onDismiss={() => setAviso('')} className="max-w-md" />
+      ) : null}
 
       {errorOperacion ? (
         <Callout tone="danger" role="alert">
@@ -163,108 +167,25 @@ export function InstitucionesPage() {
         </Callout>
       ) : null}
 
-      {cargando ? (
-        <div className="flex items-center justify-center py-12">
-          <Spinner aria-label="Cargando instituciones" />
-        </div>
-      ) : null}
-
-      {!cargando && errorCarga ? (
-        <Callout tone="danger" title="Error">
-          <div className="flex flex-col gap-3">
-            <p>{errorCarga}</p>
-            <div>
-              <Button variant="secondary" size="sm" onClick={() => void cargar()}>
-                Reintentar
-              </Button>
-            </div>
-          </div>
-        </Callout>
-      ) : null}
-
-      {!cargando && !errorCarga ? (
-        <DataPanel
-          filters={
-            <FilterBar
-              label="Filtros de instituciones"
-              {...(hayFiltros
-                ? {
-                    onReset: () => {
-                      setBusqueda('');
-                      setFiltroEstado('');
-                    },
-                  }
-                : {})}
-            >
-              <SearchInput
-                label="Buscar institución por nombre o código"
-                value={busqueda}
-                onChange={(evento) => setBusqueda(evento.target.value)}
-                placeholder="Nombre o código"
-                containerClassName="sm:w-80"
-                onClear={() => setBusqueda('')}
-              />
-              <Select
-                aria-label="Estado de la institución"
-                value={filtroEstado}
-                onChange={(evento) =>
-                  setFiltroEstado(evento.target.value as '' | 'activa' | 'inactiva')
-                }
-                className="sm:w-44"
-              >
-                <option value="">Todos los estados</option>
-                <option value="activa">Activas</option>
-                <option value="inactiva">Inactivas</option>
-              </Select>
-            </FilterBar>
-          }
-          footer={
-            <p className="text-small text-muted-foreground">
-              {hayFiltros ? `${filtradas.length} de ${instituciones.length}` : instituciones.length}{' '}
-              {instituciones.length === 1 ? 'institución' : 'instituciones'}
-            </p>
-          }
-        >
-          {filtradas.length > 0 ? (
-            <InstitucionesTabla
-              instituciones={filtradas}
-              onEditar={abrirEditar}
-              onActivar={(institucion) => void cambiarEstado(institucion, true)}
-              onSolicitarDesactivar={setPorDesactivar}
-            />
-          ) : (
-            <div className="p-4">
-              <EmptyState
-                as="h2"
-                title={instituciones.length === 0 ? 'Sin instituciones' : 'Sin coincidencias'}
-                description={
-                  instituciones.length === 0
-                    ? 'Todavía no hay instituciones registradas.'
-                    : 'Ajusta la búsqueda o el estado para ver otras instituciones.'
-                }
-                action={
-                  instituciones.length === 0 ? (
-                    <Button variant="secondary" size="sm" onClick={abrirCrear}>
-                      Nueva institución
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setBusqueda('');
-                        setFiltroEstado('');
-                      }}
-                    >
-                      Limpiar filtros
-                    </Button>
-                  )
-                }
-              />
-            </div>
-          )}
-        </DataPanel>
-      ) : null}
+      <InstitucionesListado
+        cargando={cargando}
+        errorCarga={errorCarga}
+        onReintentar={() => void cargar()}
+        instituciones={instituciones}
+        filtradas={filtradas}
+        hayFiltros={hayFiltros}
+        activas={activas}
+        inactivas={inactivas}
+        busqueda={busqueda}
+        onBusqueda={setBusqueda}
+        filtroEstado={filtroEstado}
+        onFiltroEstado={setFiltroEstado}
+        onLimpiarFiltros={limpiarFiltros}
+        onCrear={abrirCrear}
+        onEditar={abrirEditar}
+        onActivar={(institucion) => void cambiarEstado(institucion, true)}
+        onSolicitarDesactivar={setPorDesactivar}
+      />
 
       <InstitucionFormularioDialog
         abierto={dialogoAbierto}

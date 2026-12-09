@@ -109,25 +109,33 @@ export function AuditoriaFiltros({
             ))}
           </Select>
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="bitacora-desde">Desde</Label>
-          <Input
-            id="bitacora-desde"
-            type="date"
-            value={filtros.desde}
-            aria-invalid={rangoInvalido}
-            onChange={(evento) => cambiar({ desde: evento.target.value })}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="bitacora-hasta">Hasta</Label>
-          <Input
-            id="bitacora-hasta"
-            type="date"
-            value={filtros.hasta}
-            aria-invalid={rangoInvalido}
-            onChange={(evento) => cambiar({ hasta: evento.target.value })}
-          />
+        <div
+          role="group"
+          aria-label="Período"
+          className="grid grid-cols-2 gap-3 sm:col-span-2 xl:col-span-2"
+        >
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="bitacora-desde">Desde</Label>
+            <Input
+              id="bitacora-desde"
+              type="date"
+              value={filtros.desde}
+              aria-invalid={rangoInvalido}
+              aria-describedby={rangoInvalido ? 'bitacora-rango-error' : undefined}
+              onChange={(evento) => cambiar({ desde: evento.target.value })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="bitacora-hasta">Hasta</Label>
+            <Input
+              id="bitacora-hasta"
+              type="date"
+              value={filtros.hasta}
+              aria-invalid={rangoInvalido}
+              aria-describedby={rangoInvalido ? 'bitacora-rango-error' : undefined}
+              onChange={(evento) => cambiar({ hasta: evento.target.value })}
+            />
+          </div>
         </div>
       </div>
     </FilterBar>

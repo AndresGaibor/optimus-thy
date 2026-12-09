@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { EmptyState, HorizontalBarChart, TimeSeriesChart } from '../../design-system';
+import { EmptyState } from '../../design-system';
+import { HorizontalBarChart, TimeSeriesChart } from '../../design-system/components/charts';
 import type { TableroAdministrador } from '../../api/tablero';
-import { etiquetaEvento } from './etiquetas-evento';
+import { etiquetaEvento, nombreModulo } from './etiquetas-evento';
 import { rangoUltimosDias, urlAuditoria } from './auditoriaEnlaces';
 
 function ultimaFecha(actividad: TableroAdministrador['actividad']): string {
@@ -10,8 +11,9 @@ function ultimaFecha(actividad: TableroAdministrador['actividad']): string {
     .filter((fecha) => Number.isFinite(fecha.getTime()))
     .sort((a, b) => b.getTime() - a.getTime());
   const fecha = fechas[0];
-  if (!fecha) return 'Última actividad no disponible';
+  if (!fecha) return 'Sin actividad en el período';
   const segundos = Math.round((fecha.getTime() - Date.now()) / 1000);
+  if (segundos > 60) return 'Última actividad reciente';
   const formato = new Intl.RelativeTimeFormat('es-EC', { numeric: 'auto' });
   const unidades: [Intl.RelativeTimeFormatUnit, number][] = [
     ['year', 60 * 60 * 24 * 365],
@@ -34,114 +36,128 @@ function etiquetaDia(fecha: string, dias: number): string {
   ).format(valor);
 }
 
-/** Ranking de tipos de evento y actividad diaria del período consultado. */
+function Estadistica({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-caption text-muted-foreground">{etiqueta}</dt>
+      <dd className="text-lg font-semibold tabular-nums text-foreground">{valor}</dd>
+    </div>
+  );
+}
+
+/** Actividad diaria del período; las cifras resumen el mismo universo que la serie. */
 export function TableroActividad({
   actividad,
   actividadDiaria,
+  totalEventos,
   dias,
 }: {
   actividad: TableroAdministrador['actividad'];
   actividadDiaria: TableroAdministrador['actividad_diaria'];
+  totalEventos: number;
   dias: number;
 }) {
-  const periodo = rangoUltimosDias(dias);
   const serie = (actividadDiaria ?? []).map((dia) => ({
     label: etiquetaDia(dia.fecha, dias),
     value: dia.total,
   }));
-  const ranking = actividad.map((evento) => ({
-    label: etiquetaEvento(evento.accion).titulo,
-    value: evento.total,
-  }));
-  const totalPeriodo = serie.reduce((suma, punto) => suma + punto.value, 0);
   const maximo = serie.reduce((max, punto) => Math.max(max, punto.value), 0);
-  const ultimaActividad = ultimaFecha(actividad);
+  const media = dias > 0 ? totalEventos / dias : 0;
+  const periodo = rangoUltimosDias(dias);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <dl className="grid grid-cols-3 gap-3">
+        <Estadistica etiqueta="Eventos" valor={totalEventos.toLocaleString('es-EC')} />
+        <Estadistica
+          etiqueta="Media diaria"
+          valor={media.toLocaleString('es-EC', { maximumFractionDigits: 1 })}
+        />
+        <Estadistica etiqueta="Día con más eventos" valor={maximo.toLocaleString('es-EC')} />
+      </dl>
       <TimeSeriesChart
-        title="Actividad registrada"
+        title="Actividad diaria"
         description={`Eventos de auditoría de los últimos ${dias} días.`}
         data={serie}
         seriesName="Eventos"
-        footer={`Total del período: ${totalPeriodo.toLocaleString('es-EC')} · Día con más actividad: ${maximo.toLocaleString('es-EC')} eventos.`}
         actions={
           <Link
             to={urlAuditoria(periodo)}
             className="inline-flex min-h-8 items-center text-small font-medium text-primary hover:underline"
           >
-            Ver toda la auditoría
+            Ver auditoría
           </Link>
         }
-        height={260}
+        height={250}
       />
-
-      <p className="text-small text-muted-foreground">{ultimaActividad}</p>
-
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          {ranking.length === 0 ? (
-            <EmptyState
-              title="Sin actividad en el período"
-              description={
-                dias === 7
-                  ? 'No hay actividad registrada en los últimos siete días.'
-                  : `No hay actividad registrada en los últimos ${dias} días.`
-              }
-            />
-          ) : (
-            <HorizontalBarChart
-              title="Eventos más frecuentes"
-              description={
-                dias === 7
-                  ? 'Tipos de evento con más registros en la última semana.'
-                  : `Tipos de evento con más registros en los últimos ${dias} días.`
-              }
-              data={ranking}
-              seriesName="Eventos"
-              maxItems={8}
-              height={Math.max(240, Math.min(ranking.length, 8) * 32)}
-              footer="El ranking agrupa tipos de evento; no representa personas ni la suma total de la actividad."
-            />
-          )}
-        </div>
-        <div className="rounded-panel border border-border bg-surface p-4 shadow-xs">
-          <h2 className="text-title text-foreground">Resumen del período</h2>
-          <p className="mt-0.5 text-small text-muted-foreground">
-            Magnitudes de la actividad consultada.
-          </p>
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-            <div>
-              <dt className="text-caption text-muted-foreground">Eventos</dt>
-              <dd className="text-xl font-semibold tabular-nums text-foreground">
-                {totalPeriodo.toLocaleString('es-EC')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-caption text-muted-foreground">Media diaria</dt>
-              <dd className="text-xl font-semibold tabular-nums text-foreground">
-                {(dias > 0 ? totalPeriodo / dias : 0).toFixed(1)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-caption text-muted-foreground">Día con más eventos</dt>
-              <dd className="text-xl font-semibold tabular-nums text-foreground">
-                {maximo.toLocaleString('es-EC')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-caption text-muted-foreground">Tipos de evento</dt>
-              <dd className="text-xl font-semibold tabular-nums text-foreground">
-                {ranking.length.toLocaleString('es-EC')}
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-4 border-t border-border-subtle pt-3 text-caption text-muted-foreground">
-            El total suma los eventos diarios del período; no equivale al volumen de datos de la
-            institución.
-          </p>
-        </div>
-      </div>
+      <p className="text-small text-muted-foreground">{ultimaFecha(actividad)}</p>
     </div>
+  );
+}
+
+/** Ranking de tipos de evento del período consultado. */
+export function TableroRanking({
+  actividad,
+  dias,
+}: {
+  actividad: TableroAdministrador['actividad'];
+  dias: number;
+}) {
+  const ranking = actividad.map((evento) => ({
+    label: etiquetaEvento(evento.accion).titulo,
+    value: evento.total,
+  }));
+  const visibles = ranking.slice(0, 10);
+
+  return ranking.length === 0 ? (
+    <EmptyState
+      title="Sin actividad en el período"
+      description={
+        dias === 7
+          ? 'No hay actividad registrada en los últimos siete días.'
+          : `No hay actividad registrada en los últimos ${dias} días.`
+      }
+    />
+  ) : (
+    <HorizontalBarChart
+      title="Tipos de evento más frecuentes"
+      description={
+        ranking.length > visibles.length
+          ? `Top 10 de ${ranking.length} tipos de evento. Cada barra cuenta eventos del período.`
+          : 'Cada barra cuenta eventos del período; los tipos se agrupan por acción.'
+      }
+      data={visibles}
+      seriesName="Eventos"
+      maxItems={10}
+      height={Math.max(240, visibles.length * 30)}
+    />
+  );
+}
+
+/** Actividad agregada por módulo de auditoría; no usa el top 10 del ranking. */
+export function TableroModulos({
+  actividadModulo,
+}: {
+  actividadModulo: TableroAdministrador['actividad_modulo'];
+}) {
+  const datos = actividadModulo.map((fila) => ({
+    label: nombreModulo(fila.modulo),
+    value: fila.total,
+  }));
+
+  return datos.length === 0 ? (
+    <EmptyState
+      title="Sin actividad por módulo"
+      description="No hay eventos de auditoría que agrupar en este período."
+    />
+  ) : (
+    <HorizontalBarChart
+      title="Actividad por módulo"
+      description="Eventos del período agrupados por el módulo que los originó."
+      data={datos}
+      seriesName="Eventos"
+      maxItems={datos.length}
+      height={Math.max(220, datos.length * 34)}
+    />
   );
 }

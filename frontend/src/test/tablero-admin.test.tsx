@@ -7,8 +7,10 @@ import { TableroPage } from '../pages/admin/TableroPage';
 vi.mock('../api/tablero', () => ({ obtenerTablero: vi.fn() }));
 const obtener = vi.mocked(obtenerTablero);
 const datos: TableroAdministrador = {
+  total_eventos: 2,
   volumen: { pacientes: 3, casos: 2, imagenes: 4, inferencias: 1, usuarios: 5 },
   actividad: [{ accion: 'AUTH.SESSION_START', total: 2, ultima: '2026-11-25T10:00:00Z' }],
+  actividad_modulo: [{ modulo: 'AUTH', total: 2 }],
   actividad_diaria: [{ fecha: '2026-11-25', total: 2 }],
   servicios: [
     { nombre: 'base_datos', estado: 'ok' },
@@ -67,8 +69,9 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Servicio caído')).toBeInTheDocument();
-    expect(screen.getByText('Base de datos está caído.')).toBeInTheDocument();
+    expect(await screen.findByText('Requiere atención')).toBeInTheDocument();
+    expect(screen.getByText('Base de datos:')).toBeInTheDocument();
+    expect(screen.getByText('Caído')).toBeInTheDocument();
     expect(screen.getByText('ACCION.DESCONOCIDA')).toBeInTheDocument();
   });
 
@@ -125,7 +128,7 @@ describe('tablero del administrador', () => {
     });
     renderTablero();
 
-    expect(await screen.findByText('Última actividad no disponible')).toBeInTheDocument();
+    expect(await screen.findByText('Sin actividad en el período')).toBeInTheDocument();
   });
 
   it('mapea las solicitudes de derechos sin traducir códigos desconocidos', async () => {
@@ -161,7 +164,7 @@ describe('tablero del administrador', () => {
     obtener.mockResolvedValue(datos);
     renderTablero();
 
-    const enlace = await screen.findByRole('link', { name: 'Ver toda la auditoría' });
+    const enlace = await screen.findByRole('link', { name: 'Ver auditoría' });
     expect(enlace.getAttribute('href')).toContain('/administrador/auditoria?');
   });
 

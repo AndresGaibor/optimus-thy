@@ -10,24 +10,27 @@ interface HashCopiableProps {
   hash: string;
   /** Nombre y versión que identifican el hash en el texto accesible. */
   etiqueta: string;
+  /** Muestra el hash completo, con corte de línea, en lugar de la forma abreviada. */
+  mostrarCompleto?: boolean;
 }
 
 /**
  * SHA-256 abreviado con acción para copiar el valor completo.
  *
  * ## Cuándo usarlo
- * En el panel del modelo activo y en cada fila de versiones registradas.
+ * En el panel de detalle de una versión registrada.
  * ## Cuándo no usarlo
  * No para hashes distintos del SHA-256 de pesos ni para textos que no se copian.
  * ## Anatomía
- * Hash monoespaciado abreviado, botón de copia con icono y aviso oculto del resultado.
+ * Hash monoespaciado, botón de copia con icono y aviso oculto del resultado.
  * ## Accesibilidad
  * El botón se nombra con el modelo; el resultado se anuncia con `role="status"` y el error
  * también se muestra en texto visible.
  * ## Responsive
- * Se mantiene en una línea dentro de la celda; el hash es el único elemento que no se corta.
+ * En el panel el hash completo rompe línea sin desbordar; la forma abreviada permanece en una
+ * línea dentro de la celda.
  */
-export function HashCopiable({ hash, etiqueta }: HashCopiableProps) {
+export function HashCopiable({ hash, etiqueta, mostrarCompleto = false }: HashCopiableProps) {
   const [estado, setEstado] = useState<EstadoCopia>('inactivo');
   const temporizador = useRef<number | undefined>(undefined);
 
@@ -46,8 +49,15 @@ export function HashCopiable({ hash, etiqueta }: HashCopiableProps) {
 
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
-      <span className="font-mono text-small text-foreground" title={hash}>
-        {hashAbreviado(hash)}
+      <span
+        className={
+          mostrarCompleto
+            ? 'min-w-0 break-all font-mono text-small text-foreground'
+            : 'font-mono text-small text-foreground'
+        }
+        title={hash}
+      >
+        {mostrarCompleto ? hash : hashAbreviado(hash)}
       </span>
       <Button
         variant="ghost"

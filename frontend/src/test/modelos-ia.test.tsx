@@ -219,14 +219,21 @@ async function prepararSubida(usuario: UserEvent, archivo: File) {
   return dialogo;
 }
 
-describe('modelo activo', () => {
-  it('muestra nombre, versión, estado, fecha y hash abreviado', async () => {
+describe('registro de versiones', () => {
+  it('muestra versión, fecha y estado real en la tabla y el hash en el detalle', async () => {
     await montarLista();
-    expect(screen.getByRole('heading', { level: 2, name: 'Versión v1.0' })).toBeInTheDocument();
-    expect(screen.getAllByText('v1.0').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Activo').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('10 de mayo de 2026').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(`${'a'.repeat(12)}…`).length).toBeGreaterThan(0);
+    const fila = screen.getByRole('row', { name: /v1\.0/ });
+    expect(within(fila).getByText('Activo')).toBeInTheDocument();
+    expect(within(fila).getByText('10 de mayo de 2026')).toBeInTheDocument();
+    expect(screen.queryByText(`${'a'.repeat(12)}…`)).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(fila).getByRole('button', { name: /ver detalle de idi-086 v1\.0/i }),
+    );
+    const panel = await screen.findByRole('dialog', { name: /detalle de la versión/i });
+    expect(within(panel).getByText('a'.repeat(64))).toBeInTheDocument();
+    expect(within(panel).getByText('10 de mayo de 2026')).toBeInTheDocument();
+    expect(within(panel).getAllByText('Activo').length).toBeGreaterThan(0);
   });
 
   it('copia el SHA-256 completo solo cuando la operación termina', async () => {
@@ -239,7 +246,11 @@ describe('modelo activo', () => {
 
     const fila = screen.getByRole('row', { name: /v0\.9/ });
     await userEvent.click(
-      within(fila).getByRole('button', { name: 'Copiar SHA-256 completo de idi-086 v0.9' }),
+      within(fila).getByRole('button', { name: /ver detalle de idi-086 v0\.9/i }),
+    );
+    const panel = await screen.findByRole('dialog', { name: /detalle de la versión/i });
+    await userEvent.click(
+      within(panel).getByRole('button', { name: 'Copiar SHA-256 completo de idi-086 v0.9' }),
     );
 
     expect(escribir).toHaveBeenCalledWith('b'.repeat(64));
@@ -255,7 +266,11 @@ describe('modelo activo', () => {
 
     const fila = screen.getByRole('row', { name: /v0\.9/ });
     await userEvent.click(
-      within(fila).getByRole('button', { name: 'Copiar SHA-256 completo de idi-086 v0.9' }),
+      within(fila).getByRole('button', { name: /ver detalle de idi-086 v0\.9/i }),
+    );
+    const panel = await screen.findByRole('dialog', { name: /detalle de la versión/i });
+    await userEvent.click(
+      within(panel).getByRole('button', { name: 'Copiar SHA-256 completo de idi-086 v0.9' }),
     );
 
     expect(await screen.findByText('No se pudo copiar')).toBeInTheDocument();
@@ -374,7 +389,8 @@ describe('subida de paquetes', () => {
       await screen.findByText('Se registró idi-087 v1.1. La nueva versión está inactiva.'),
     ).toBeInTheDocument();
     expect(peticiones.some((peticion) => peticion.url.endsWith('/activar'))).toBe(false);
-    expect(screen.getByRole('heading', { level: 2, name: 'Versión v1.0' })).toBeInTheDocument();
+    const activa = screen.getByRole('row', { name: /v1\.0/ });
+    expect(within(activa).getByText('Activo')).toBeInTheDocument();
     const nueva = screen.getByRole('row', { name: /v1\.1/ });
     expect(within(nueva).getByText('Inactivo')).toBeInTheDocument();
   });

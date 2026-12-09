@@ -1,4 +1,5 @@
 import { Badge } from '../../../design-system/components/atoms/Badge';
+import { Button } from '../../../design-system/components/atoms/Button';
 import {
   Table,
   TableBody,
@@ -21,10 +22,16 @@ import {
 
 export interface TablaPrediccionesProps {
   predicciones: PrediccionAuditada[];
+  seleccionadaId: string | null;
+  onSeleccionar: (prediccion: PrediccionAuditada) => void;
 }
 
-/** Una línea por predicción con su referencia clínica y la diferencia calculada. */
-export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
+/** Una línea por predicción con su referencia registrada y la diferencia calculada. */
+export function TablaPredicciones({
+  predicciones,
+  seleccionadaId,
+  onSeleccionar,
+}: TablaPrediccionesProps) {
   return (
     <Table caption="Predicciones auditadas">
       <TableHeader>
@@ -32,11 +39,12 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
           <TableHead className="whitespace-nowrap">Fecha y hora</TableHead>
           <TableHead>Caso</TableHead>
           <TableHead className="whitespace-nowrap">Modelo</TableHead>
-          <TableHead>Resultado</TableHead>
+          <TableHead>Predicción</TableHead>
           <TableHead>Lanzó</TableHead>
           <TableHead>Huella</TableHead>
-          <TableHead>Referencia clínica</TableHead>
+          <TableHead>Referencia registrada</TableHead>
           <TableHead>Diferencia</TableHead>
+          <TableHead className="text-right">Detalle</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -44,8 +52,13 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
           const resultado = etiquetaResultado(prediccion.resultado);
           const diferencia = etiquetaDiferencia(prediccion.diferencia);
           const referencia = prediccion.referencia_clinica;
+          const abierta = prediccion.id === seleccionadaId;
           return (
-            <TableRow key={prediccion.id}>
+            <TableRow
+              key={prediccion.id}
+              className={abierta ? 'cursor-pointer bg-surface-subtle' : 'cursor-pointer'}
+              onClick={() => onSeleccionar(prediccion)}
+            >
               <TableCell className="whitespace-nowrap tabular-nums">
                 {fechaHora(prediccion.creado_en) ?? SIN_DATO}
               </TableCell>
@@ -95,6 +108,19 @@ export function TablaPredicciones({ predicciones }: TablaPrediccionesProps) {
               </TableCell>
               <TableCell>
                 <Badge tone={diferencia.tono}>{diferencia.texto}</Badge>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Ver detalle de ${prediccion.caso_codigo}`}
+                  onClick={(evento) => {
+                    evento.stopPropagation();
+                    onSeleccionar(prediccion);
+                  }}
+                >
+                  Ver
+                </Button>
               </TableCell>
             </TableRow>
           );

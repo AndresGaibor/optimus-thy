@@ -34,9 +34,11 @@ export function InstitucionesTabla({
       <TableHeader>
         <TableRow>
           <TableHead>Institución</TableHead>
-          <TableHead className="hidden w-32 text-right sm:table-cell">Usuarios activos</TableHead>
+          <TableHead className="hidden w-40 whitespace-nowrap text-right sm:table-cell">
+            Usuarios activos
+          </TableHead>
           <TableHead className="w-28">Estado</TableHead>
-          <TableHead className="w-12 px-2">
+          <TableHead className="w-14 px-2 text-right">
             <span className="sr-only">Acciones</span>
           </TableHead>
         </TableRow>

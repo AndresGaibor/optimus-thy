@@ -33,12 +33,13 @@ describe('cohortes de investigación', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findAllByText('TIRADS 4')).toHaveLength(2);
+    expect(await screen.findByText('TIRADS 4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva cohorte' }));
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Mi cohorte' } });
-    fireEvent.change(screen.getByLabelText('TIRADS'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('TI-RADS'), { target: { value: '4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cohorte' }));
 
-    expect(await screen.findAllByText('Mi cohorte')).toHaveLength(2);
+    expect(await screen.findByText('Mi cohorte')).toBeInTheDocument();
     expect(crear).toHaveBeenCalledWith('Mi cohorte', { tirads: '4' });
   });
 
@@ -54,6 +55,6 @@ describe('cohortes de investigación', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(listar).toHaveBeenCalledTimes(2));
-    expect(await screen.findAllByText('TIRADS 4')).toHaveLength(2);
+    expect(await screen.findByText('TIRADS 4')).toBeInTheDocument();
   });
 });

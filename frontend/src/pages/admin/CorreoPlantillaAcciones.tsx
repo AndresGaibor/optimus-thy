@@ -61,43 +61,41 @@ export function CorreoPlantillaAcciones({
           </p>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onDescartar}
-              disabled={!sinGuardar || guardando || restaurando || ocupado}
-            >
-              Descartar
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onProbar}
-              loading={probando}
-              disabled={motivoPrueba !== null || probando || ocupado}
-            >
-              {probando ? null : <Send aria-hidden="true" className="size-4" />}
-              Enviar prueba
-            </Button>
-            <Button
-              size="sm"
-              onClick={onGuardar}
-              loading={guardando}
-              disabled={!sinGuardar || guardando || restaurando || ocupado}
-            >
-              {guardando ? null : <Save aria-hidden="true" className="size-4" />}
-              Guardar plantilla
-            </Button>
-          </div>
-          {motivoPrueba ? (
-            <p className="max-w-80 text-right text-small text-warning" aria-live="polite">
-              {motivoPrueba}
-            </p>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onDescartar}
+            disabled={!sinGuardar || guardando || restaurando || ocupado}
+          >
+            Descartar
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onProbar}
+            loading={probando}
+            disabled={motivoPrueba !== null || probando || ocupado}
+          >
+            {probando ? null : <Send aria-hidden="true" className="size-4" />}
+            Enviar prueba
+          </Button>
+          <Button
+            size="sm"
+            onClick={onGuardar}
+            loading={guardando}
+            disabled={!sinGuardar || guardando || restaurando || ocupado}
+          >
+            {guardando ? null : <Save aria-hidden="true" className="size-4" />}
+            Guardar plantilla
+          </Button>
         </div>
       </div>
+      {motivoPrueba ? (
+        <p className="mt-2 text-small text-warning" aria-live="polite">
+          {motivoPrueba}
+        </p>
+      ) : null}
     </Card>
   );
 }

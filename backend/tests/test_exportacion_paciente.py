@@ -86,7 +86,7 @@ def _inferencia(db, caso_id: str, modelo_nombre: str, resultado: str) -> Inferen
         nombre=modelo_nombre,
         version=uuid.uuid4().hex[:8],
         hash_pesos="b" * 64,
-        activo=True,
+        activo=False,
     )
     db.add(modelo)
     db.commit()

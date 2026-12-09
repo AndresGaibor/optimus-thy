@@ -1,7 +1,12 @@
 import type { Inferencia, NoduloInferencia } from '../../api/resultados';
 import { Badge, Callout, Label, Select } from '../../design-system';
 import { DetalleTecnico } from './resultados/DetalleTecnico';
-import { clasificarResultado, formatearProbabilidad, partesFechaHora } from './resultadosFormato';
+import {
+  clasificarResultado,
+  esProbabilidadValida,
+  formatearProbabilidad,
+  partesFechaHora,
+} from './resultadosFormato';
 import { ResultadoProbabilidades } from './resultados/ResultadoProbabilidades';
 
 interface ResultadoNoduloProps {
@@ -38,9 +43,13 @@ export function ResultadoNodulo({
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={resultadoGlobal.tono}>{resultadoGlobal.texto}</Badge>
           <span className="text-sm text-muted-foreground">
-            Confianza del modelo: {formatearProbabilidad(inferencia.confianza)}
+            Confianza del detector: {formatearProbabilidad(inferencia.confianza)}
           </span>
         </div>
+        <p className="text-caption text-muted-foreground">
+          La confianza del detector no es una probabilidad de malignidad; las probabilidades por
+          nódulo se muestran por separado.
+        </p>
         <p className="text-small text-muted-foreground">{fecha}</p>
       </div>
 
@@ -84,6 +93,11 @@ export function ResultadoNodulo({
                   {clasificacionNodulo?.texto}
                 </Badge>
               </div>
+              {esProbabilidadValida(nodulo.confianza) ? (
+                <p className="text-small text-muted-foreground">
+                  Confianza del detector en este nódulo: {formatearProbabilidad(nodulo.confianza)}
+                </p>
+              ) : null}
               <ResultadoProbabilidades
                 benigno={nodulo.probabilidad_benigno}
                 maligno={nodulo.probabilidad_maligno}

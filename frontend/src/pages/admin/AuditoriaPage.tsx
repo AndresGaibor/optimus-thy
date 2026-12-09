@@ -7,39 +7,15 @@ import { EmptyState } from '../../design-system/components/molecules/EmptyState'
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
 import { Pagination } from '../../design-system/components/molecules/Pagination';
 import { Dialog } from '../../design-system/components/organisms/Dialog';
-import {
-  exportarBitacora,
-  listarBitacora,
-  type EventoAuditoria,
-  type FiltrosBitacora,
-} from '../../api/auditoria';
+import { exportarBitacora, listarBitacora, type EventoAuditoria } from '../../api/auditoria';
 import { listarUsuarios, type Usuario } from '../../api/usuarios';
 import { AuditoriaDetalle } from './AuditoriaDetalle';
 import { AuditoriaFiltros, FILTROS_VACIOS, type FiltrosAuditoria } from './AuditoriaFiltros';
 import { AuditoriaTabla } from './AuditoriaTabla';
+import { filtrosConsulta, filtrosDeUrl } from './auditoriaFiltrosUrl';
 import { etiquetaEvento } from './etiquetas-evento';
 
 const LIMITE_POR_PAGINA = 50;
-
-function filtrosDeUrl(parametros: URLSearchParams): FiltrosAuditoria {
-  return {
-    usuario: parametros.get('usuario') ?? '',
-    accion: parametros.get('accion') ?? '',
-    recurso: parametros.get('recurso') ?? '',
-    desde: parametros.get('desde') ?? '',
-    hasta: parametros.get('hasta') ?? '',
-  };
-}
-
-function filtrosConsulta(filtros: FiltrosAuditoria): FiltrosBitacora {
-  return {
-    ...(filtros.usuario ? { usuario: filtros.usuario } : {}),
-    ...(filtros.accion ? { accion: filtros.accion } : {}),
-    ...(filtros.recurso ? { recurso: filtros.recurso } : {}),
-    ...(filtros.desde ? { desde: filtros.desde } : {}),
-    ...(filtros.hasta ? { hasta: filtros.hasta } : {}),
-  };
-}
 
 export function AuditoriaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -80,7 +56,7 @@ export function AuditoriaPage() {
       setEventos(datos.items);
       setTotal(datos.total);
     } catch {
-      setError('No se pudo cargar la bitácora. Reintenta la operación.');
+      setError('Revisa la conexión y vuelve a intentarlo.');
       setEventos([]);
       setTotal(0);
     } finally {
@@ -125,7 +101,7 @@ export function AuditoriaPage() {
     <section className="space-y-6">
       <PageHeader
         title="Auditoría"
-        description="Eventos de la institución, del más reciente al más antiguo."
+        description="Eventos de la institución, más reciente primero. La bitácora es de solo lectura."
         actions={
           <Button
             variant="outline"
@@ -139,14 +115,8 @@ export function AuditoriaPage() {
       />
 
       {rangoInvalido ? (
-        <Callout tone="warning" role="alert">
+        <Callout id="bitacora-rango-error" tone="warning" role="alert">
           La fecha inicial no puede ser posterior a la final.
-        </Callout>
-      ) : null}
-
-      {error ? (
-        <Callout tone="danger" role="alert">
-          {error}
         </Callout>
       ) : null}
 
@@ -167,20 +137,15 @@ export function AuditoriaPage() {
           />
         }
         footer={
-          !rangoInvalido ? (
-            <div className="flex w-full flex-col gap-2 py-2">
-              <p className="text-small text-muted-foreground">
-                Más reciente primero · {eventos.length} de {total} eventos visibles. La IP de origen
-                es la del cliente, no la del proxy.
-              </p>
-              <Pagination
-                total={total}
-                limit={LIMITE_POR_PAGINA}
-                offset={desplazamiento}
-                onOffsetChange={setDesplazamiento}
-                itemLabel="evento"
-              />
-            </div>
+          !rangoInvalido && !error && total > 0 ? (
+            <Pagination
+              total={total}
+              limit={LIMITE_POR_PAGINA}
+              offset={desplazamiento}
+              onOffsetChange={setDesplazamiento}
+              itemLabel="evento"
+              className="w-full"
+            />
           ) : null
         }
       >
@@ -188,12 +153,27 @@ export function AuditoriaPage() {
           <div className="flex items-center justify-center py-12">
             <Spinner size="lg" label="Cargando bitácora" />
           </div>
+        ) : error ? (
+          <div className="p-4">
+            <Callout tone="danger" title="No se pudo cargar la bitácora" role="alert">
+              <div className="flex flex-col items-start gap-3">
+                <p>{error}</p>
+                <Button variant="secondary" size="sm" onClick={() => void cargar()}>
+                  Reintentar
+                </Button>
+              </div>
+            </Callout>
+          </div>
         ) : eventos.length === 0 ? (
           <div className="p-4">
             <EmptyState
               as="h2"
               title="Sin eventos"
-              description="Ajusta los filtros para consultar otro período o usuario."
+              description={
+                Object.values(filtros).some((valor) => valor !== '')
+                  ? 'Ajusta los filtros para consultar otro período o usuario.'
+                  : 'Todavía no hay eventos registrados en la bitácora.'
+              }
               action={
                 Object.values(filtros).some((valor) => valor !== '') ? (
                   <Button

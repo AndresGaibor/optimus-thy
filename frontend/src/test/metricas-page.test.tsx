@@ -18,21 +18,21 @@ const FILA: MetricasModelo = {
   descarta: 1,
   pendiente: 1,
   acuerdo: 0.25,
+  muestra: {
+    unidad: 'inferencia',
+    total: 4,
+    positivos: 2,
+    negativos: 1,
+    excluidos: 1,
+    referencia: 'decision_medica',
+  },
+  roc_motivo: 'La decisión médica no es una referencia diagnóstica independiente.',
   por_resultado: [
     { resultado: 'benigno', total: 2, acepta: 1, corrige: 0, descarta: 0, pendiente: 1 },
     { resultado: 'maligno', total: 1, acepta: 0, corrige: 1, descarta: 0, pendiente: 0 },
     { resultado: 'sin_nodulo', total: 1, acepta: 0, corrige: 0, descarta: 1, pendiente: 0 },
   ],
-  roc: {
-    auc: 0.75,
-    puntos: [
-      { fpr: 0, tpr: 0 },
-      { fpr: 0, tpr: 0.5 },
-      { fpr: 0.5, tpr: 0.5 },
-      { fpr: 0.5, tpr: 1 },
-      { fpr: 1, tpr: 1 },
-    ],
-  },
+  roc: { auc: null, puntos: [] },
   distribucion: [
     { rango: '0.0-0.2', negativos: 0, positivos: 0 },
     { rango: '0.2-0.4', negativos: 1, positivos: 1 },
@@ -88,7 +88,8 @@ describe('métricas de acuerdo del investigador', () => {
     expect(within(tabla).getByText('Sin nódulos')).toBeInTheDocument();
     expect(tabla).toHaveTextContent(/25\s?%/);
     expect(screen.getByText('Curva ROC exploratoria')).toBeInTheDocument();
-    expect(screen.getByText('AUC 0.75')).toBeInTheDocument();
+    expect(screen.getByText('ROC y AUC ocultas')).toBeInTheDocument();
+    expect(screen.queryByText('AUC 0.75')).not.toBeInTheDocument();
     expect(screen.getByText('Distribución de probabilidad')).toBeInTheDocument();
   });
 

@@ -2,9 +2,10 @@ import { FileText, Maximize2, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
-import { Badge, Button, Spinner } from '../../design-system';
-import { clasificarResultado } from './resultadosFormato';
+import { ActionsMenu, Badge, Button, Spinner } from '../../design-system';
 import { fechaCorta, horaCorta } from '../../lib/fecha';
+import { clasificarResultado } from './resultadosFormato';
+import type { EstadoRevision } from './useRevisionResultados';
 import { formatearDimensiones } from './visor/formato';
 
 interface TarjetaEcografiaProps {
@@ -12,15 +13,26 @@ interface TarjetaEcografiaProps {
   posicion: number;
   analizando: string | null;
   puedeAnalizar: boolean;
-  onAbrir: (disparador: HTMLButtonElement) => void;
+  onAbrir: (disparador?: HTMLButtonElement) => void;
   onAnalizar: () => void;
   /** Último análisis de esta ecografía, si existe. */
   resultado?: Inferencia | undefined;
   onVerResultado?: ((inferenciaId: string) => void) | undefined;
+  /** Estado de revisión médica de la inferencia, si se pudo consultar. */
+  revision?: EstadoRevision | undefined;
+  /** El trabajo de esta ecografía terminó con error. */
+  fallido?: boolean;
   registrarDisparador: (id: string, elemento: HTMLButtonElement | null) => void;
 }
 
-/** Tarjeta de una ecografía con miniatura accesible y acciones diferenciadas. */
+const REVISION: Record<EstadoRevision, { texto: string; tono: 'success' | 'warning' | 'neutral' }> =
+  {
+    revisado: { texto: 'Revisado', tono: 'success' },
+    pendiente: { texto: 'Pendiente de revisión', tono: 'warning' },
+    sin_verificar: { texto: 'Revisión sin verificar', tono: 'neutral' },
+  };
+
+/** Tarjeta de una ecografía con miniatura accesible, estado y acciones diferenciadas. */
 export function TarjetaEcografia({
   imagen,
   posicion,
@@ -30,10 +42,16 @@ export function TarjetaEcografia({
   onAnalizar,
   resultado,
   onVerResultado,
+  revision,
+  fallido = false,
   registrarDisparador,
 }: TarjetaEcografiaProps) {
   const [fallo, setFallo] = useState(false);
   const dimensiones = formatearDimensiones(imagen.ancho, imagen.alto);
+  const procesando = analizando === imagen.id;
+  const clasificacion = resultado ? clasificarResultado(resultado.resultado) : null;
+  const revisionVisible = resultado ? REVISION[revision ?? 'sin_verificar'] : null;
+  const puedeAnalizarAhora = puedeAnalizar && analizando === null;
 
   useEffect(() => {
     setFallo(false);
@@ -71,40 +89,57 @@ export function TarjetaEcografia({
           {imagen.formato.toUpperCase()}
           {dimensiones === 'No disponible' ? '' : ` · ${dimensiones}`}
         </p>
-        {analizando === imagen.id ? (
-          <Badge tone="info">Analizando…</Badge>
-        ) : resultado ? (
-          <Badge tone={clasificarResultado(resultado.resultado).tono}>
-            {clasificarResultado(resultado.resultado).texto}
-          </Badge>
+
+        {procesando ? (
+          <Badge tone="info">Procesando…</Badge>
+        ) : fallido ? (
+          <Badge tone="danger">Análisis fallido</Badge>
+        ) : clasificacion && revisionVisible ? (
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-caption text-muted-foreground">Resultado del modelo</span>
+              <Badge tone={clasificacion.tono}>{clasificacion.texto}</Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-caption text-muted-foreground">Revisión médica</span>
+              <Badge tone={revisionVisible.tono}>{revisionVisible.texto}</Badge>
+            </div>
+          </div>
         ) : (
           <p className="visor-gallery-data">Sin analizar</p>
         )}
-        <div className="visor-gallery-actions">
+
+        <div className="visor-gallery-actions items-center">
           {resultado && onVerResultado ? (
-            <Button size="sm" onClick={() => onVerResultado(resultado.id)}>
-              <FileText aria-hidden="true" />
-              Ver resultado
-            </Button>
-          ) : null}
-          <Button variant="outline" size="sm" onClick={(evento) => onAbrir(evento.currentTarget)}>
-            <Maximize2 aria-hidden="true" />
-            Abrir visor
-          </Button>
-          {analizando === imagen.id ? (
-            <Spinner size="sm" label={`Analizando la ecografía ${posicion}`} />
+            <>
+              <Button size="sm" onClick={() => onVerResultado(resultado.id)}>
+                <FileText aria-hidden="true" />
+                Ver resultado
+              </Button>
+              <Button variant="ghost" size="sm" onClick={onAnalizar} disabled={!puedeAnalizarAhora}>
+                <Sparkles aria-hidden="true" />
+                Analizar de nuevo
+              </Button>
+            </>
           ) : (
-            <Button
-              variant={resultado ? 'ghost' : 'secondary'}
-              size="sm"
-              onClick={onAnalizar}
-              disabled={!puedeAnalizar || analizando !== null}
-            >
+            <Button size="sm" onClick={onAnalizar} disabled={!puedeAnalizarAhora}>
               <Sparkles aria-hidden="true" />
-              {resultado ? 'Analizar de nuevo' : 'Analizar'}
+              {fallido ? 'Reintentar análisis' : 'Analizar'}
             </Button>
           )}
+          <ActionsMenu
+            label={`Acciones de la ecografía ${posicion}`}
+            items={[
+              {
+                label: 'Abrir visor',
+                accessibleLabel: `Abrir visor de la ecografía ${posicion}`,
+                icon: Maximize2,
+                onSelect: () => onAbrir(),
+              },
+            ]}
+          />
         </div>
+        {procesando ? <Spinner size="sm" label={`Analizando la ecografía ${posicion}`} /> : null}
       </div>
     </article>
   );

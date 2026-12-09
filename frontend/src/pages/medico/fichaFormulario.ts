@@ -6,10 +6,13 @@ export interface FormularioFicha {
   antecedente_familiar: '' | 'si' | 'no';
   tsh: string;
   tsh_unidad: string;
+  tsh_fecha: string;
   t3: string;
   t3_unidad: string;
+  t3_fecha: string;
   t4: string;
   t4_unidad: string;
+  t4_fecha: string;
   tamano_nodulo_mm: string;
   lateralidad: string;
   composicion_nodulo: string;
@@ -21,6 +24,9 @@ export interface FormularioFicha {
   bethesda: string;
   resultado_histopatologico: string;
   estado_malignidad: string;
+  cie10: string;
+  tipo_diagnostico: string;
+  tipo_consulta: string;
 }
 
 export const FORMULARIO_FICHA_VACIO: FormularioFicha = {
@@ -28,10 +34,13 @@ export const FORMULARIO_FICHA_VACIO: FormularioFicha = {
   antecedente_familiar: '',
   tsh: '',
   tsh_unidad: '',
+  tsh_fecha: '',
   t3: '',
   t3_unidad: '',
+  t3_fecha: '',
   t4: '',
   t4_unidad: '',
+  t4_fecha: '',
   tamano_nodulo_mm: '',
   lateralidad: '',
   composicion_nodulo: '',
@@ -43,16 +52,22 @@ export const FORMULARIO_FICHA_VACIO: FormularioFicha = {
   bethesda: '',
   resultado_histopatologico: '',
   estado_malignidad: '',
+  cie10: '',
+  tipo_diagnostico: '',
+  tipo_consulta: '',
 };
 
 const CAMPOS_DE_TEXTO = [
   'sexo',
   'tsh',
   'tsh_unidad',
+  'tsh_fecha',
   't3',
   't3_unidad',
+  't3_fecha',
   't4',
   't4_unidad',
+  't4_fecha',
   'tamano_nodulo_mm',
   'lateralidad',
   'composicion_nodulo',
@@ -63,6 +78,9 @@ const CAMPOS_DE_TEXTO = [
   'bethesda',
   'resultado_histopatologico',
   'estado_malignidad',
+  'cie10',
+  'tipo_diagnostico',
+  'tipo_consulta',
 ] as const;
 
 /** Convierte la ficha guardada en el estado editable del formulario. */
@@ -78,10 +96,13 @@ export function formularioDesdeFicha(ficha: Ficha | null): FormularioFicha {
           : '',
     tsh: ficha.tsh ?? '',
     tsh_unidad: ficha.tsh_unidad ?? '',
+    tsh_fecha: ficha.tsh_fecha ?? '',
     t3: ficha.t3 ?? '',
     t3_unidad: ficha.t3_unidad ?? '',
+    t3_fecha: ficha.t3_fecha ?? '',
     t4: ficha.t4 ?? '',
     t4_unidad: ficha.t4_unidad ?? '',
+    t4_fecha: ficha.t4_fecha ?? '',
     tamano_nodulo_mm: ficha.tamano_nodulo_mm ?? '',
     lateralidad: ficha.lateralidad ?? '',
     composicion_nodulo: ficha.composicion_nodulo ?? '',
@@ -93,6 +114,9 @@ export function formularioDesdeFicha(ficha: Ficha | null): FormularioFicha {
     bethesda: ficha.bethesda ?? '',
     resultado_histopatologico: ficha.resultado_histopatologico ?? '',
     estado_malignidad: ficha.estado_malignidad ?? '',
+    cie10: ficha.cie10 ?? '',
+    tipo_diagnostico: ficha.tipo_diagnostico ?? '',
+    tipo_consulta: ficha.tipo_consulta ?? '',
   };
 }
 

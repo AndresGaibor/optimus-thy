@@ -2,7 +2,9 @@ import { Upload } from 'lucide-react';
 import { Button, Callout, EmptyState, Spinner } from '../../design-system';
 import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
+import type { EstadoSeguimiento } from './seguimientoTipos';
 import { GaleriaImagenes } from './GaleriaImagenes';
+import type { EstadoRevision } from './useRevisionResultados';
 
 interface CasoEcografiasProps {
   imagenes: ImagenCaso[];
@@ -18,6 +20,9 @@ interface CasoEcografiasProps {
   onReintentar: () => void;
   onSubir: () => void;
   contexto: { codigoCaso: string; codigoPaciente: string };
+  estadoTrabajo: EstadoSeguimiento;
+  trabajoImagenId: string | null;
+  revision: Record<string, EstadoRevision>;
 }
 
 /** Pestaña de ecografías del caso; conserva la galería mientras se renueva la URL. */
@@ -35,6 +40,9 @@ export function CasoEcografias({
   onReintentar,
   onSubir,
   contexto,
+  estadoTrabajo,
+  trabajoImagenId,
+  revision,
 }: CasoEcografiasProps) {
   const hayImagenes = imagenes.length > 0;
 
@@ -82,6 +90,9 @@ export function CasoEcografias({
             onVerResultado={onVerResultado}
             onRefrescarImagenes={onRefrescar}
             contexto={contexto}
+            estadoTrabajo={estadoTrabajo}
+            trabajoImagenId={trabajoImagenId}
+            revision={revision}
           />
         </>
       ) : (

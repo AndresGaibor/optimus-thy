@@ -52,7 +52,19 @@ export function AuditoriaDetalle({ evento, correos }: AuditoriaDetalleProps) {
       </Seccion>
 
       <Seccion titulo="Origen y equipo">
-        <Campo nombre="IP de origen" valor={evento.direccion_ip ?? '—'} />
+        <Campo
+          nombre="IP de origen"
+          valor={
+            <span className="flex flex-col gap-1">
+              <span className="font-mono text-small">{evento.direccion_ip ?? '—'}</span>
+              {evento.direccion_ip ? (
+                <span className="text-small text-muted-foreground">
+                  Corresponde al cliente, no al proxy.
+                </span>
+              ) : null}
+            </span>
+          }
+        />
         <Campo
           nombre="Agente de usuario"
           valor={<span className="break-words">{evento.user_agent ?? '—'}</span>}

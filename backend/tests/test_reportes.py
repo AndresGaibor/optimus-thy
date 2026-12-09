@@ -107,7 +107,7 @@ def _inferencia(db, caso_id: str, ruta: str = "casos/prueba/imagenes/eco.png") -
     imagen = Imagen(caso_id=uuid.UUID(caso_id), ruta_s3=ruta, hash_sha256="c" * 64)
     db.add(imagen)
     db.commit()
-    modelo = ModeloIA(nombre="Swin", version="1.0", hash_pesos="b" * 64, activo=True)
+    modelo = ModeloIA(nombre="Swin", version="1.0", hash_pesos="b" * 64, activo=False)
     db.add(modelo)
     db.commit()
     inferencia = Inferencia(

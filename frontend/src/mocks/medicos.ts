@@ -128,7 +128,7 @@ export const consentimientosDemo: Consentimiento[] = [
   {
     id: 'cons-1',
     caso_id: 'demo',
-    base_legal: 'atencion_clinica',
+    base_legal: 'atencion_de_salud',
     version_texto: '2026-10-01',
     otorgado_en: '2026-11-18T14:22:00Z',
     revocado_en: null,

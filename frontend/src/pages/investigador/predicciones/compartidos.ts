@@ -52,6 +52,20 @@ export function etiquetaDiferencia(diferencia: string): Etiqueta {
   return DIFERENCIAS[diferencia] ?? { texto: diferencia, tono: 'neutral' };
 }
 
+/** Lectura breve de la diferencia, para el panel de detalle. */
+export function descripcionDiferencia(diferencia: string): string {
+  switch (diferencia) {
+    case 'coincide':
+      return 'La referencia registrada acepta la predicción del modelo.';
+    case 'difiere':
+      return 'La referencia registrada corrige o descarta la predicción del modelo.';
+    case 'pendiente':
+      return 'Todavía no hay una decisión médica registrada para esta predicción.';
+    default:
+      return 'La diferencia se calcula a partir de la referencia registrada.';
+  }
+}
+
 export function referenciaDe(prediccion: PrediccionAuditada): string {
   if (!prediccion.referencia_clinica) return 'Sin referencia';
   return (

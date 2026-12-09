@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../design-system/components/atoms/Button';
-import { Spinner } from '../../design-system/components/atoms/Spinner';
 import { Callout } from '../../design-system/components/molecules/Callout';
-import { EmptyState } from '../../design-system/components/molecules/EmptyState';
 import { PageHeader } from '../../design-system/components/molecules/PageHeader';
-import { SearchInput } from '../../design-system/components/molecules/SearchInput';
 import { Toast } from '../../design-system/components/molecules/Toast';
-import { DataPanel } from '../../design-system/components/organisms/DataPanel';
 import { guardarMatriz, obtenerMatriz, type MatrizRoles, type RolMatriz } from '../../api/roles';
-import { RolesTabla } from './RolesTabla';
+import { RolesContenido } from './RolesContenido';
 import { RolesGuardado } from './RolesGuardado';
+import { opcionesDeGrupo, permisosFiltrados } from './rolesPermisos';
 
 type Seleccion = Record<string, string[]>;
 
@@ -27,6 +24,7 @@ export function RolesPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [conflicto, setConflicto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
+  const [grupo, setGrupo] = useState('');
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -68,6 +66,11 @@ export function RolesPage() {
   }, [matriz, original, seleccion]);
 
   const hayCambios = cambios > 0;
+  const grupos = useMemo(() => opcionesDeGrupo(matriz?.permisos ?? []), [matriz]);
+  const permisosVisibles = useMemo(
+    () => permisosFiltrados(matriz?.permisos ?? [], busqueda, grupo).length,
+    [matriz, busqueda, grupo],
+  );
 
   useEffect(() => {
     if (!hayCambios) return;
@@ -129,72 +132,31 @@ export function RolesPage() {
     setAviso('Cambios guardados. La bitácora registró la nueva matriz.');
   }, [matriz, original, seleccion, hayCambios, guardando]);
 
-  const contenido = useMemo(() => {
-    if (cargando) {
-      return (
-        <div className="flex items-center justify-center py-12">
-          <Spinner aria-label="Cargando matriz de permisos" />
-        </div>
-      );
-    }
+  const limpiarFiltros = useCallback(() => {
+    setBusqueda('');
+    setGrupo('');
+  }, []);
 
-    if (error && !matriz) {
-      return (
-        <Callout tone="danger" title="Error">
-          <div className="flex flex-col items-start gap-3">
-            <p>{error}</p>
-            <Button variant="secondary" size="sm" onClick={() => void cargar()}>
-              Reintentar
-            </Button>
-          </div>
-        </Callout>
-      );
-    }
-
-    if (!matriz || matriz.roles.length === 0) {
-      return (
-        <EmptyState
-          as="h2"
-          title="Sin roles"
-          description="No hay roles configurados en el sistema."
-        />
-      );
-    }
-
-    return (
-      <DataPanel
-        filters={
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <SearchInput
-              label="Buscar permiso por nombre o código"
-              value={busqueda}
-              onChange={(evento) => setBusqueda(evento.target.value)}
-              placeholder="Buscar permiso o código"
-              containerClassName="sm:w-80"
-              onClear={() => setBusqueda('')}
-            />
-            <p className="text-small text-muted-foreground">
-              {matriz.roles.length} roles · {matriz.permisos.length} permisos
-              {hayCambios ? ` · ${cambios} cambios sin guardar` : ''}
-            </p>
-          </div>
-        }
-        footer={
-          <p className="text-small text-muted-foreground">
-            Los permisos con casilla fija no se editan desde esta matriz.
-          </p>
-        }
-      >
-        <RolesTabla
-          roles={matriz.roles}
-          permisos={matriz.permisos}
-          seleccion={seleccion}
-          onAlternar={alternar}
-          busqueda={busqueda}
-        />
-      </DataPanel>
-    );
-  }, [cargando, error, matriz, seleccion, alternar, cargar, busqueda, hayCambios, cambios]);
+  const contenido = (
+    <RolesContenido
+      cargando={cargando}
+      error={error}
+      matriz={matriz}
+      seleccion={seleccion}
+      original={original}
+      onAlternar={alternar}
+      onReintentar={() => void cargar()}
+      busqueda={busqueda}
+      onBusqueda={setBusqueda}
+      grupo={grupo}
+      onGrupo={setGrupo}
+      grupos={grupos}
+      permisosVisibles={permisosVisibles}
+      cambios={cambios}
+      hayCambios={hayCambios}
+      onLimpiarFiltros={limpiarFiltros}
+    />
+  );
 
   return (
     <section className="space-y-6">

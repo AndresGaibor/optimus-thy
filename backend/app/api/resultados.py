@@ -17,7 +17,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.audit.actions import AuditAction, AuditModule, AuditObjectType
 from app.audit.http import registrar
@@ -242,6 +242,11 @@ def listar_resultados_guardados(
         .join(Imagen, Inferencia.imagen_id == Imagen.id)
         .join(Caso, Imagen.caso_id == Caso.id)
         .filter(Caso.institucion_id == actual.usuario.institucion_id)
+        .options(
+            joinedload(Inferencia.modelo_ia),
+            joinedload(Inferencia.imagen).joinedload(Imagen.caso).joinedload(Caso.paciente),
+            selectinload(Inferencia.nodulos),
+        )
     )
     if paciente:
         paciente_id = _uuid(paciente)

@@ -2099,6 +2099,9 @@ export interface components {
             acuerdo: number | null;
             /** Por Resultado */
             por_resultado: components["schemas"]["ConteoResultadoOut"][];
+            muestra: components["schemas"]["MuestraOut"];
+            /** Roc Motivo */
+            roc_motivo: string | null;
             roc: components["schemas"]["RocOut"];
             /** Distribucion */
             distribucion: components["schemas"]["DistribucionOut"][];
@@ -2147,6 +2150,30 @@ export interface components {
             version: string;
             /** Hash Pesos */
             hash_pesos: string;
+        };
+        /**
+         * MuestraOut
+         * @description Unidad y composición de la muestra usada por las visualizaciones.
+         */
+        MuestraOut: {
+            /**
+             * Unidad
+             * @constant
+             */
+            unidad: "inferencia";
+            /** Total */
+            total: number;
+            /** Positivos */
+            positivos: number;
+            /** Negativos */
+            negativos: number;
+            /** Excluidos */
+            excluidos: number;
+            /**
+             * Referencia
+             * @constant
+             */
+            referencia: "decision_medica";
         };
         /** PacienteOut */
         PacienteOut: {
@@ -3355,7 +3382,9 @@ export interface operations {
     };
     tablero_administrador_administrador_tablero_get: {
         parameters: {
-            query?: never;
+            query?: {
+                dias?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3369,6 +3398,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

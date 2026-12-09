@@ -13,6 +13,7 @@ import { FichaCasoPanel } from './FichaCasoPanel';
 import { ResultadosDelCaso } from './ResultadosDelCaso';
 import { DialogoSubida } from './inferencia/DialogoSubida';
 import { useCasoClinico } from './useCasoClinico';
+import { useRevisionResultados } from './useRevisionResultados';
 
 /** Ruta del caso; el espacio se remonta al cambiar de identificador. */
 export function CasoPage() {
@@ -26,6 +27,7 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
   const [errorExportacion, setErrorExportacion] = useState<string | null>(null);
   const tab = normalizarTab(parametros.get('tab'));
   const inferenciaId = parametros.get('inferencia') ?? '';
+  const revision = useRevisionResultados(casoId, caso.resultados, tab);
 
   useEffect(() => {
     const activo = document.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
@@ -61,7 +63,7 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
 
   const datosCaso = caso.caso;
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
       <CasoEncabezado
         caso={datosCaso}
         errorExportacion={errorExportacion}
@@ -110,6 +112,9 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
               codigoCaso: datosCaso.codigo,
               codigoPaciente: datosCaso.paciente_codigo,
             }}
+            estadoTrabajo={caso.estadoTrabajo}
+            trabajoImagenId={caso.trabajoImagenId}
+            revision={revision}
           />
         </TabsContent>
 

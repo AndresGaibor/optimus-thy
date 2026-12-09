@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Callout } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
 import { DialogoSubida } from './DialogoSubida';
+import { FlujoInferencia } from './FlujoInferencia';
 import { InferenciaContexto } from './InferenciaContexto';
 import { InferenciaPreparacion } from './InferenciaPreparacion';
 import { InferenciaSeleccionImagen } from './InferenciaSeleccionImagen';
@@ -35,6 +36,11 @@ export function VistaDelCaso({
   const seleccionada = clinico.imagenes.find((imagen) => imagen.id === seleccionadaId) ?? null;
   const trabajoImagen =
     clinico.imagenes.find((imagen) => imagen.id === clinico.trabajoImagenId) ?? null;
+  const resultadoSeleccionado =
+    seleccionadaId !== null && clinico.resultados.some((r) => r.imagen_id === seleccionadaId);
+  const completado =
+    resultadoSeleccionado ||
+    (clinico.estadoTrabajo === 'completado' && clinico.trabajoImagenId === seleccionadaId);
 
   const cambiarCaso = (id: string) => {
     if (bloqueado) return;
@@ -54,6 +60,11 @@ export function VistaDelCaso({
         casoId={casoSeleccionado.id}
         onCambiarCaso={cambiarCaso}
         cambiarBloqueado={bloqueado}
+      />
+      <FlujoInferencia
+        tieneImagen={seleccionada !== null}
+        enAnalisis={seguimientoActivo(clinico.estadoTrabajo) || clinico.preparando}
+        completado={completado}
       />
       {clinico.aviso && clinico.aviso !== 'Inferencia completada.' ? (
         <Callout tone="success" role="status">
