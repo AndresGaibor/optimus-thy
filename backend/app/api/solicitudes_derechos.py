@@ -238,6 +238,8 @@ def actualizar_solicitud(
             "No encontrado",
             status.HTTP_404_NOT_FOUND,
         )
+    estado_anterior = fila.estado
+    respuesta_anterior = fila.respuesta
     fila.estado = cuerpo.estado
     fila.respuesta = cuerpo.respuesta
     try:
@@ -251,6 +253,17 @@ def actualizar_solicitud(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
     db.refresh(fila)
+    cambios = []
+    if estado_anterior != fila.estado:
+        cambios.append("estado")
+    if respuesta_anterior != fila.respuesta:
+        cambios.append("respuesta")
+    detalles: dict[str, str] = {
+        "from_status": estado_anterior,
+        "to_status": fila.estado,
+    }
+    if cambios:
+        detalles["changed_fields"] = "+".join(cambios)
     registrar(
         db,
         request,
@@ -260,6 +273,6 @@ def actualizar_solicitud(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.RIGHTS_REQUEST,
         objeto_id=fila.id,
-        detalles={"to_status": fila.estado},
+        detalles=detalles,
     )
     return _a_salida(db, fila)

@@ -122,7 +122,9 @@ def test_archiva_y_reactiva_sin_perder_casos_y_audita_solo_ids(client, mundo, db
         "PATIENTS.PATIENT_UNARCHIVE",
     ]
     assert all(evento.entidad_id == paciente["id"] for evento in eventos)
-    assert all(evento.usuario_id is not None and evento.detalles is None for evento in eventos)
+    assert all(evento.usuario_id is not None for evento in eventos)
+    assert eventos[0].detalles == {"from_status": "activo", "to_status": "archivado"}
+    assert eventos[1].detalles == {"from_status": "archivado", "to_status": "activo"}
 
 
 def test_listado_excluye_archivados_y_los_incluye_solo_a_pedido(client, mundo):

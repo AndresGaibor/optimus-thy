@@ -4,7 +4,7 @@ import { crearHandlersModelos } from './modelos';
 import { crearHandlerTablero } from './tablero';
 import { crearHandlersDatasets } from './datasets';
 import { crearHandlerPredicciones } from './predicciones';
-import { eventosOk, eventosVacios } from './auditoria';
+import { cambioFichaDemo, eventosConCambio, eventosOk, eventosVacios } from './auditoria';
 import { resultadosOk, resultadosVacios } from './resultados';
 import { cohortesDemo, erroresDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
 import {
@@ -30,6 +30,7 @@ export type EscenarioApi =
   | 'lento'
   | 'parcial'
   | 'validacion'
+  | 'cambio'
   | 'noAutenticado'
   | 'sesionExpirada'
   | 'sinPermiso'
@@ -300,6 +301,7 @@ const API = {
   instituciones: /\/(?:api\/)?instituciones(?:\?.*)?$/,
   resultados: /\/(?:api\/)?resultados(?:\?.*)?$/,
   auditoria: /\/(?:api\/)?auditoria(?:\?.*)?$/,
+  cambioAuditoria: /\/auditoria\/\d+\/cambio(?:\?.*)?$/,
   casoDemo: /\/(?:api\/)?casos\/demo(?:\?.*)?$/,
   imagenesDemo: /\/(?:api\/)?casos\/demo\/imagenes(?:\?.*)?$/,
   inferenciasDemo: /\/(?:api\/)?casos\/demo\/inferencias(?:\?.*)?$/,
@@ -353,6 +355,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       if (error) return error;
       await demorar();
       if (escenario === 'vacio') return HttpResponse.json(eventosVacios);
+      if (escenario === 'cambio') return HttpResponse.json(eventosConCambio);
 
       const parametros = new URL(request.url).searchParams;
       const usuario = parametros.get('usuario');
@@ -377,6 +380,10 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
         total: filtrados.length,
         items: filtrados.slice(desplazamiento, desplazamiento + limite),
       });
+    }),
+    http.get(API.cambioAuditoria, async () => {
+      await demorar();
+      return HttpResponse.json(cambioFichaDemo);
     }),
     crearHandlerTablero(escenario),
     crearHandlerPredicciones(escenario, demorar),

@@ -155,3 +155,45 @@ export const eventosOk = {
 };
 
 export const eventosVacios = { total: 0, items: [] };
+
+/** Bitácora con un cambio de ficha y sus recursos concretos, para el detalle. */
+export const eventosConCambio = {
+  total: 1,
+  items: [
+    {
+      id: 30,
+      ocurrido_en: '2026-06-10T16:00:00Z',
+      usuario_id: 'u-maria',
+      accion: 'PATIENTS.RECORD_UPDATE',
+      entidad: 'CASE',
+      entidad_id: '11111111-2222-3333-4444-555555555555',
+      entidad_etiqueta: 'PAC-0002 · CAS-2026-0042',
+      direccion_ip: '190.15.20.34',
+      user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      detalles: { changed_fields: 'tsh+tirads', ficha_version_id: 'v-2026-06-10' },
+      recursos: [
+        {
+          id: '11111111-2222-3333-4444-555555555555',
+          tipo: 'CASE',
+          etiqueta: 'CAS-2026-0042',
+        },
+        {
+          id: '22222222-3333-4444-5555-666666666666',
+          tipo: 'PATIENT',
+          etiqueta: 'PAC-0002',
+        },
+      ],
+    },
+  ],
+};
+
+/** Diff sintético de la versión de ficha que referencia el evento anterior. */
+export const cambioFichaDemo = {
+  version: 4,
+  creado_en: '2026-06-10T16:00:00Z',
+  autor_id: 'u-maria',
+  campos: [
+    { campo: 'tsh', antes: '1.20', despues: '2.40' },
+    { campo: 'tirads', antes: 'TR3', despues: 'TR4' },
+  ],
+};

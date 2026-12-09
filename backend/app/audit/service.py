@@ -56,14 +56,31 @@ CLAVES_DE_DETALLE: Final[frozenset[str]] = frozenset(
         "format",
         "request_type",
         "deadline_days",
+        "resource_ids",
+        "created_fields",
+        "ficha_version_id",
+        "from_code",
+        "to_code",
+        "added_codes",
+        "removed_codes",
     }
 )
 
 #: Un valor de texto es un código: sin espacios, sin acentos y corto.
 _CODIGO_RE = re.compile(r"^[A-Za-z0-9_.:@/+-]+$")
-#: ``changed_fields`` enumera nombres de campo completos y puede superar el límite.
 _MAX_CODIGO = 64
 _MAX_CAMPOS_CAMBIADOS = 512
+#: Listas de referencias o códigos: una página de 100 UUID cabe de sobra.
+_MAX_LISTA = 4096
+_LIMITES_TEXTO: Final[dict[str, int]] = {
+    "changed_fields": _MAX_CAMPOS_CAMBIADOS,
+    "created_fields": _MAX_CAMPOS_CAMBIADOS,
+    "from_code": _MAX_CAMPOS_CAMBIADOS,
+    "to_code": _MAX_CAMPOS_CAMBIADOS,
+    "added_codes": _MAX_CAMPOS_CAMBIADOS,
+    "removed_codes": _MAX_CAMPOS_CAMBIADOS,
+    "resource_ids": _MAX_LISTA,
+}
 _IP_RE = re.compile(r"^[0-9a-fA-F:.]{3,45}$")
 
 _MAX_AGENTE = 255
@@ -83,7 +100,7 @@ def _validar_detalles(detalles: Mapping[str, Detalle] | None) -> dict[str, Detal
     limpios: dict[str, Detalle] = {}
     for clave, valor in detalles.items():
         if isinstance(valor, str):
-            limite = _MAX_CAMPOS_CAMBIADOS if clave == "changed_fields" else _MAX_CODIGO
+            limite = _LIMITES_TEXTO.get(clave, _MAX_CODIGO)
             if len(valor) > limite or not _CODIGO_RE.match(valor):
                 raise AuditError(f"El detalle «{clave}» solo admite códigos, no texto libre")
         elif not isinstance(valor, (int, float, bool, uuid.UUID)):

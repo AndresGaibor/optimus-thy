@@ -147,6 +147,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auditoria/{evento_id}/cambio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Cambio Ficha
+         * @description Diff antes/después de una versión de ficha, solo para quien puede leerla.
+         *
+         *     Los valores clínicos no se copian a ``auditoria``: se leen de la versión que el
+         *     evento referencia. El rol administrador no tiene ``ficha.leer`` y recibe 403.
+         */
+        get: operations["ver_cambio_ficha_auditoria__evento_id__cambio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auditoria/exportar": {
         parameters: {
             query?: never;
@@ -2715,6 +2738,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntegridadOut"];
+                };
+            };
+        };
+    };
+    ver_cambio_ficha_auditoria__evento_id__cambio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evento_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

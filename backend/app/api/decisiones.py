@@ -170,6 +170,14 @@ def registrar_decision(
             "decision_existente",
             "Esta inferencia ya tiene una decisión registrada.",
         )
+    detalles: dict[str, str | float] = {"decision_code": cuerpo.decision}
+    if inferencia.resultado:
+        detalles["result_label"] = inferencia.resultado
+    if inferencia.confianza is not None:
+        detalles["confidence"] = inferencia.confianza
+    if inferencia.modelo_ia is not None:
+        detalles["model_name"] = inferencia.modelo_ia.nombre
+        detalles["model_version"] = inferencia.modelo_ia.version
     registrar(
         db,
         request,
@@ -179,7 +187,7 @@ def registrar_decision(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.INFERENCE,
         objeto_id=inferencia.id,
-        detalles={"decision_code": cuerpo.decision},
+        detalles=detalles,
     )
     db.refresh(fila)
     return DecisionOut(

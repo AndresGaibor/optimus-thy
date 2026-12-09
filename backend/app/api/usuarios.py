@@ -269,6 +269,10 @@ def crear_usuario(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.USER,
         objeto_id=usuario.id,
+        detalles={
+            "created_fields": "email+nombre+roles",
+            "to_code": "+".join(sorted(body.roles)),
+        },
     )
 
     # Recargar con relaciones
@@ -323,9 +327,16 @@ def patch_usuario(
             request, "forbidden", "No puedes desactivarte a ti mismo", status.HTTP_403_FORBIDDEN
         )
 
-    if body.nombre is not None:
+    cambios: list[str] = []
+    from_status: str | None = None
+    to_status: str | None = None
+    if body.nombre is not None and body.nombre != usuario.nombre:
+        cambios.append("nombre")
         usuario.nombre = body.nombre
-    if body.activo is not None:
+    if body.activo is not None and bool(body.activo) != usuario.activo:
+        cambios.append("activo")
+        from_status = "activo" if usuario.activo else "inactivo"
+        to_status = "activo" if body.activo else "inactivo"
         usuario.activo = bool(body.activo)
     if body.institucion_id is not None:
         try:
@@ -346,11 +357,19 @@ def patch_usuario(
             return _error(
                 request, "not_found", "Institución no encontrada", status.HTTP_404_NOT_FOUND
             )
-        usuario.institucion_id = inst_id
+        if inst_id != usuario.institucion_id:
+            cambios.append("institucion_id")
+            usuario.institucion_id = inst_id
 
     db.add(usuario)
     db.commit()
     db.refresh(usuario)
+    detalles: dict[str, str] = {}
+    if cambios:
+        detalles["changed_fields"] = "+".join(cambios)
+    if from_status is not None and to_status is not None:
+        detalles["from_status"] = from_status
+        detalles["to_status"] = to_status
     registrar(
         db,
         request,
@@ -360,6 +379,7 @@ def patch_usuario(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.USER,
         objeto_id=usuario.id,
+        detalles=detalles or None,
     )
 
     usuario_ref = (
@@ -456,11 +476,22 @@ def put_roles_usuario(
             )
 
     # Reemplazar matriz de roles
+    roles_antes = sorted(
+        nombre
+        for (nombre,) in db.query(Rol.nombre)
+        .join(UsuarioRol, UsuarioRol.rol_id == Rol.id)
+        .filter(UsuarioRol.usuario_id == usuario.id)
+        .all()
+    )
     db.query(UsuarioRol).filter(UsuarioRol.usuario_id == usuario.id).delete()
     for rol in roles_objs:
         ur = UsuarioRol(usuario_id=usuario.id, rol_id=rol.id)
         db.add(ur)
     db.commit()
+    detalles: dict[str, str | int] = {"resource_count": len(roles_objs)}
+    if roles_antes:
+        detalles["from_code"] = "+".join(roles_antes)
+    detalles["to_code"] = "+".join(sorted(rol.nombre for rol in roles_objs))
     registrar(
         db,
         request,
@@ -470,7 +501,7 @@ def put_roles_usuario(
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.USER,
         objeto_id=usuario.id,
-        detalles={"resource_count": len(roles_objs)},
+        detalles=detalles,
     )
 
     usuario_ref = (
