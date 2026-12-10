@@ -250,8 +250,8 @@ if [[ ! -f "$APP_DIR/compose.server.yaml" ]]; then
     "$APP_DIR/compose.server.example.yaml" "$APP_DIR/compose.server.yaml"
 else
   log "conservando compose.server.yaml existente"
-  if ! grep -Eq '^  (worker|ocr):' "$APP_DIR/compose.server.yaml"; then
-    warn "compose.server.yaml no define worker/ocr; actualízalo desde compose.server.example.yaml antes de desplegar"
+  if ! grep -Eq '^  worker:' "$APP_DIR/compose.server.yaml"; then
+    warn "compose.server.yaml no define worker; actualízalo desde compose.server.example.yaml antes de desplegar"
   fi
 fi
 

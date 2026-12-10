@@ -103,7 +103,15 @@ default = networks.get('default') or {}
 if default.get('name') != network:
     raise SystemExit(f"network default.name={default.get('name')!r} no coincide con COMPOSE_NETWORK={network!r}")
 services = config.get('services') or {}
-for service in ('backend', 'frontend', 'ia', 'ocr'):
+expected_services = {'postgres', 'storage', 'backend', 'frontend', 'ia', 'edge', 'worker'}
+if set(services) != expected_services:
+    raise SystemExit(f"servicios inesperados o faltantes: {set(services) ^ expected_services}")
+from pathlib import Path
+for service in ('backend', 'frontend', 'ia', 'worker'):
+    context = Path(services[service]['build']['context'])
+    if not (context / 'Dockerfile').is_file():
+        raise SystemExit(f"contexto de build inválido para {service}: {context}")
+for service in ('backend', 'frontend', 'ia'):
     image = (services.get(service) or {}).get('image') or ''
     expected = f"{prefix}-{service}:"
     if not image.startswith(expected):

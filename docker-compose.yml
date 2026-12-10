@@ -89,7 +89,7 @@ services:
       retries: 5
 
   worker:
-    # Procesa la cola de trabajos (OCR e inferencia). Sin este servicio los
+    # Procesa la cola de trabajos de inferencia. Sin este servicio los
     # trabajos quedan en «en_cola» y la inferencia nunca se ejecuta.
     build:
       context: ./backend
@@ -113,7 +113,6 @@ services:
       CONSENTIMIENTO_REQUERIDO: ${CONSENTIMIENTO_REQUERIDO:-true}
       IA_URL: ${IA_URL:-http://ia:8002}
       IA_TIMEOUT_SEGUNDOS: ${IA_TIMEOUT_SEGUNDOS:-120}
-      OCR_URL: ${OCR_URL:-http://ocr:8001}
     depends_on:
       postgres:
         condition: service_healthy
@@ -131,32 +130,6 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  ocr:
-    # Tesseract es el motor por defecto: GLM-OCR exige el paquete glmocr y sus
-    # pesos, que no vienen en la imagen (OCR_INSTALAR_GLM=false).
-    build:
-      context: ./ocr
-      args:
-        INSTALAR_GLM: ${OCR_INSTALAR_GLM:-false}
-    restart: unless-stopped
-    environment:
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      OCR_MOTOR: ${OCR_MOTOR:-tesseract}
-      OCR_MODELO_DIR: /modelos/glm-ocr
-      OCR_MAX_BYTES: ${OCR_MAX_BYTES:-20971520}
-      OCR_PERMITIR_API_EXTERNA: ${OCR_PERMITIR_API_EXTERNA:-false}
-    expose:
-      - "8001"
-    depends_on:
-      storage:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8001/health', timeout=2).status == 200 else 1)"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -37,8 +37,12 @@ APP_DIR="$ROOT" RELEASE_DIR="$ROOT" RELEASE=test ENV_FILE="$TMP" \
 servicios="$(APP_DIR="$ROOT" RELEASE_DIR="$ROOT" RELEASE=test \
   docker compose -p optimus-thy --project-directory "$ROOT" --env-file "$TMP" \
   -f "$ROOT/docker-compose.yml" -f "$ROOT/compose.server.example.yaml" config --services)"
-for esperado in postgres storage backend worker frontend ocr ia edge; do
+for esperado in postgres storage backend worker frontend ia edge; do
   grep -Fxq "$esperado" <<<"$servicios" || { printf 'FALTA servicio: %s\n' "$esperado" >&2; exit 1; }
 done
 
+if grep -Fxq ocr <<<"$servicios"; then
+  printf 'ERROR: OCR no pertenece al producto operativo (ADR-020)\n' >&2
+  exit 1
+fi
 printf 'OK\n'

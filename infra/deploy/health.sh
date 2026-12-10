@@ -15,8 +15,8 @@ check_health() {
   code="$(curl --connect-timeout 5 --max-time 15 -ksS -o /dev/null -w '%{http_code}' "$PUBLIC_URL/api/auth/me")"
   [[ "$code" == 401 ]] || die "/api/auth/me devolvió HTTP $code, se esperaba 401"
 
-  health_json="$(COMPOSE_PROJECT_DIR="$RELEASE_DIR" compose ps -a --format json)"
-  python3 - "$health_json" <<'PY'
+  health_json="$(COMPOSE_PROJECT_DIR="$RELEASE_DIR" compose ps -a --format json)" || die "no se pudo consultar estado de contenedores"
+  python3 - "$health_json" <<'PY' || die "servicios no saludables"
 import json, sys
 raw = sys.argv[1].strip()
 if not raw:
@@ -25,10 +25,12 @@ try:
     rows = json.loads(raw)
 except json.JSONDecodeError:
     rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
-expected = {'postgres','storage','backend','frontend','worker','ia','ocr','edge'}
+expected = {'postgres','storage','backend','frontend','worker','ia','edge'}
 seen = set()
 for row in rows:
     service = row.get('Service', row.get('service'))
+    if service not in expected:
+        continue
     seen.add(service)
     state = str(row.get('State', row.get('state', ''))).lower()
     health = str(row.get('Health', row.get('health', ''))).lower()
@@ -37,7 +39,10 @@ for row in rows:
 if not expected <= seen:
     raise SystemExit(f'servicios faltantes: {expected - seen}')
 PY
-  revision="$(migration_revision current)"
+  revision="$(migration_revision current)" || die "no se pudo consultar Alembic"
+  local head
+  head="$(migration_revision heads)" || die "no se pudo consultar head"
+  [[ "$revision" == "$head" ]] || die "revisión DB distinta del head del release"
   [[ -n "$revision" ]] || die "no se pudo leer la revisión Alembic actual"
   printf '%s\n' "$revision"
 }
