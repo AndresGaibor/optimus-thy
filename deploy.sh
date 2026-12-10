@@ -64,26 +64,26 @@ PY
 stack_has_postgres() {
   local rows
   verify_environment
-  rows="$(compose ps -a --format json)"
-  python3 - "$rows" <<'PY'
+  rows="$(compose ps -a --format json)" || die "no se pudo detectar el estado de PostgreSQL"
+  local present
+  present="$(python3 - "$rows" <<'PY'
 import json, sys
 raw = sys.argv[1].strip()
 if raw:
     try: rows = json.loads(raw)
     except json.JSONDecodeError: rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
 else: rows = []
-raise SystemExit(0 if any(row.get('Service', row.get('service')) == 'postgres' for row in rows) else 1)
+print('yes' if any(row.get('Service', row.get('service')) == 'postgres' for row in rows) else 'no')
 PY
+)" || die "estado de Docker Compose ilegible"
+  [[ "$present" == yes ]]
 }
 
 show_status() {
   local current_file='' release='' deployed_at='' previous='' last_backup='' health_ok=false env_ok=false
   if [[ -f "$ENV_FILE" ]]; then
     if ( set -Eeuo pipefail; load_env >/dev/null 2>&1 ); then
-      set -a
-      # shellcheck source=/dev/null
-      source "$ENV_FILE"
-      set +a
+      load_env
       if ( set -Eeuo pipefail; verify_environment >/dev/null 2>&1 ); then env_ok=true; fi
     fi
   fi
@@ -120,7 +120,7 @@ show_status() {
   else
     log "salud: no comprobada (sin release actual y/o entorno no verificado)"
   fi
-  [[ "$health_ok" == true || -z "$release" ]] || true
+  [[ "$health_ok" == true ]]
 }
 
 SCRIPT_DIR="$ROOT/infra/deploy"
@@ -168,6 +168,7 @@ case "$command_name" in
     load_env
     verify_environment
     confirm
+    [[ ! -e "$DEPLOYMENTS_DIR/recovery-required" && ! -e "$DEPLOYMENTS_DIR/access-recovery-required" ]] || die "recuperación pendiente; revisar $DEPLOYMENTS_DIR/recovery-required"
     declare -g MIGRATION_STARTED=false
     recovery_notice() {
       local status=$?
@@ -181,11 +182,11 @@ case "$command_name" in
     sha="$(preflight "$REF")"
     export RELEASE="$sha"
     export RELEASE_DIR="$RELEASES_DIR/$sha"
-    build_output="$(build_release "$sha")"
-    [[ "$(printf '%s\n' "$build_output" | wc -l)" -eq 4 ]] || die "build no devolvió exactamente cuatro imágenes"
+    build_output="$(build_release "$sha")" || die "falló la construcción"
+    [[ "$(printf '%s\n' "$build_output" | wc -l)" -eq 3 ]] || die "build no devolvió exactamente tres imágenes"
     image_ids='{}'
     while IFS='=' read -r service image_id; do
-      case "$service" in backend|frontend|ia|ocr) ;; *) continue ;; esac
+      case "$service" in backend|frontend|ia) ;; *) continue ;; esac
       image_ids="$(python3 - "$image_ids" "$service" "$image_id" <<'PY'
 import json, sys
 value = json.loads(sys.argv[1]); value[sys.argv[2]] = sys.argv[3]; print(json.dumps(value, separators=(',', ':')))
@@ -195,29 +196,43 @@ PY
     images="$(python3 - "$IMAGE_PREFIX" "$sha" <<'PY'
 import json, sys
 prefix, sha = sys.argv[1:]
-print(json.dumps({name: f'{prefix}-{name}:{sha}' for name in ('backend', 'frontend', 'ia', 'ocr')}, separators=(',', ':')))
+print(json.dumps({name: f'{prefix}-{name}:{sha}' for name in ('backend', 'frontend', 'ia')}, separators=(',', ':')))
 PY
 )"
-    [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$images")" -eq 4 ]] || die "no se registraron todas las etiquetas de imagen"
-    [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$image_ids")" -eq 4 ]] || die "no se registraron todos los IDs de imagen"
+    [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$images")" -eq 3 ]] || die "no se registraron todas las etiquetas de imagen"
+    [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$image_ids")" -eq 3 ]] || die "no se registraron todos los IDs de imagen"
     previous=''
     [[ -f "$DEPLOYMENTS_DIR/current.json" ]] && previous="$(json_get "$DEPLOYMENTS_DIR/current.json" release 2>/dev/null || true)"
+    guard_persistent_changes "$previous" "$sha"
     if stack_has_postgres; then
       running_services="$(compose ps --status running --services)" || die "no se pudo consultar el estado del stack"
       grep -Fxq postgres <<<"$running_services" || die "Postgres existe pero no está corriendo; no se migrará una base detenida"
+      grep -Fxq storage <<<"$running_services" || die "MinIO no está corriendo"
+      for service in postgres storage; do
+        cid="$(compose ps -q "$service")"
+        [[ -n "$cid" && "$(docker inspect --format '{{.State.Health.Status}}' "$cid")" == healthy ]] || die "$service no saludable"
+      done
       backup_json="$(run_backup)"
       log "respaldo previo verificado"
     else
+      [[ -z "$previous" ]] || die "release registrado pero PostgreSQL ausente: no se inicializa una base nueva"
+      for volume in "${COMPOSE_PROJECT_NAME}_pgdata" "${COMPOSE_PROJECT_NAME}_miniodata"; do
+        if docker volume inspect "$volume" >/dev/null 2>&1; then
+          die "volumen existente sin PostgreSQL activo ($volume): usa el procedimiento de recuperación"
+        fi
+      done
       log "primer despliegue: inicializando postgres y storage antes de migrar; se omite el backup"
       compose up -d --no-build --wait --wait-timeout 180 postgres storage
     fi
+    mkdir -p "$DEPLOYMENTS_DIR"
+    ( umask 077; printf 'release=%s\nprevious=%s\nbackup=%s\n' "$sha" "$previous" "${backup_json:-null}" > "$DEPLOYMENTS_DIR/recovery-required" )
     MIGRATION_STARTED=true
     revision_output="$(migrate_release)" || die "falló la migración"
     mapfile -t revisions <<<"$revision_output"
     (( ${#revisions[@]} == 2 )) || die "no se pudieron registrar revisiones Alembic"
     db_before="${revisions[0]}"; db_after="${revisions[1]}"
     verify_compose_target
-    compose up -d --no-build --wait --wait-timeout 180 backend frontend ia ocr edge worker
+    compose up -d --no-deps --no-build --wait --wait-timeout 180 backend frontend ia edge worker
     check_health "$sha" >/dev/null
     deployed_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     result='success'
@@ -230,6 +245,7 @@ PY
     json_write "$DEPLOYMENTS_DIR/current.json" "$metadata"
     cp "$DEPLOYMENTS_DIR/current.json" "$DEPLOYMENTS_DIR/$sha.json"
     cp "$DEPLOYMENTS_DIR/current.json" "$DEPLOYMENTS_DIR/deploy-$deployed_at-$sha.json"
+    rm -f "$DEPLOYMENTS_DIR/recovery-required"
     log "release $sha desplegado correctamente (env=$DEPLOY_ENV project=$COMPOSE_PROJECT_NAME)"
     ;;
   rollback)

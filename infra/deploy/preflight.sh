@@ -22,8 +22,16 @@ preflight() {
     [[ "$ENVIRONMENT" == production ]] || die "ENVIRONMENT debe ser production"
   fi
   [[ "$PUBLIC_URL" == https://* ]] || die "PUBLIC_URL debe usar HTTPS"
+  [[ "$S3_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || die "S3_BUCKET debe ser un nombre DNS simple"
+  case "${ACCESS_MODE:-direct}" in
+    direct) ;;
+    tailnet|cloudflare)
+      [[ "$TAILSCALE_IP" == 127.0.0.1 && "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || die "modo proxy requiere loopback y dominio HTTPS"
+      ;;
+    *) die "ACCESS_MODE inválido" ;;
+  esac
 
-  git -C "$APP_DIR" fetch "$REPO_REMOTE" --prune --tags
+  GIT_TERMINAL_PROMPT=0 timeout 120 git -C "$APP_DIR" fetch "$REPO_REMOTE" --prune --tags
   [[ "$MAIN_REF" == "$REPO_REMOTE"/* ]] || die "MAIN_REF debe apuntar al remoto configurado"
   git -C "$APP_DIR" rev-parse --verify "$MAIN_REF^{commit}" >/dev/null 2>&1 || die "no se pudo resolver MAIN_REF"
   if [[ "$requested_ref" == main ]]; then requested_ref="$MAIN_REF"; fi
@@ -33,8 +41,8 @@ preflight() {
   docker info >/dev/null 2>&1 || die "Docker daemon no está disponible"
 
   free_kib="$(df -Pk "$APP_DIR" | awk 'NR==2 {print $4}')"
-  if [[ ! "$free_kib" =~ ^[0-9]+$ ]] || (( free_kib < 5 * 1024 * 1024 )); then
-    die "se requieren al menos 5 GiB libres en APP_DIR"
+  if [[ ! "$free_kib" =~ ^[0-9]+$ ]] || (( free_kib < 10 * 1024 * 1024 )); then
+    die "se requieren al menos 10 GiB libres en APP_DIR"
   fi
 
   export RELEASE="${RELEASE:-preflight}" RELEASE_DIR="${RELEASE_DIR:-$APP_DIR}"

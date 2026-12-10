@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Actualiza el release activo desde origin/main sin intervención humana.
-# Nunca aplica migraciones Alembic sin --si. Nunca hace rollback automático.
+# Migraciones solo con --si o --auto-migrate. Nunca hace rollback de datos automático.
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,6 +14,8 @@ LOG_FILE="$APP_DIR/logs/actualizar.log"
 
 SOLO_CHECK=false
 SI=false
+AUTO_MIGRATE=false
+FORCE=false
 JSON=false
 
 log() { printf '[actualizar] %s\n' "$*" >&2; }
@@ -21,14 +23,16 @@ die() { printf '[actualizar] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-Uso: ./actualizar.sh [--check] [--si] [--json]
+Uso: ./actualizar.sh [--check] [--si] [--auto-migrate] [--force] [--json]
 
   --check  solo informa; no despliega
   --si     aprueba aplicar migraciones Alembic pendientes
+  --auto-migrate  autoriza migraciones en el servicio automático
+  --force  ignora el backoff (no reconstruye un commit ya activo)
   --json   emite un objeto JSON por stdout (diagnóstico por stderr)
 
 Sin --check, despliega origin/main cuando hay cambios. Se niega a aplicar
-migraciones sin --si. El backoff entre reintentos se guarda en
+migraciones sin --si o --auto-migrate. El backoff entre reintentos se guarda en
 deployments/actualizacion.json.
 EOF
 }
@@ -37,6 +41,8 @@ while (($#)); do
   case "$1" in
     --check) SOLO_CHECK=true; shift ;;
     --si) SI=true; shift ;;
+    --auto-migrate) AUTO_MIGRATE=true; shift ;;
+    --force) FORCE=true; shift ;;
     --json) JSON=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "argumento desconocido: $1" ;;
@@ -44,7 +50,7 @@ while (($#)); do
 done
 
 [[ "$EUID" -ne 0 ]] || die "ejecuta como el usuario dueño del checkout, no como root"
-[[ -d "$APP_DIR/.git" ]] || die "no es un checkout git: $APP_DIR"
+[[ -e "$APP_DIR/.git" ]] || die "no es un checkout git: $APP_DIR"
 [[ -f "$APP_DIR/deploy.sh" ]] || die "falta deploy.sh: ejecuta primero ./instalar.sh"
 mkdir -p "$STATE_DIR" "$APP_DIR/logs"
 chmod 700 "$STATE_DIR" "$APP_DIR/logs"
@@ -119,7 +125,7 @@ finish() {
   local resultado="$1" detalle="$2" actual="${3:-}" objetivo="${4:-}"
   LAST_RESULT="$resultado"
   LAST_DETAIL="$detalle"
-  write_state
+  if [[ "$SOLO_CHECK" == false ]]; then write_state; fi
   if [[ "$JSON" == true ]]; then
     python3 - "$resultado" "$detalle" "$actual" "$objetivo" "$ATTEMPTS" "$NEXT_ATTEMPT" <<'PY'
 import json
@@ -158,15 +164,8 @@ backoff() {
 now_epoch="$(date +%s)"
 now_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-if [[ "$SOLO_CHECK" == false && "$SI" == false ]] && (( now_epoch < NEXT_ATTEMPT )); then
-  espera=$(( NEXT_ATTEMPT - now_epoch ))
-  log "backoff activo: esperando ${espera}s antes de reintentar"
-  sleep "$espera"
-fi
-now_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
 LAST_ATTEMPT="$now_iso"
-if ! git -C "$APP_DIR" fetch "$REPO_REMOTE" --prune --tags >/dev/null 2>&1; then
+if ! GIT_TERMINAL_PROMPT=0 timeout 120 git -C "$APP_DIR" fetch "$REPO_REMOTE" --prune --tags >/dev/null 2>&1; then
   ATTEMPTS=$(( ATTEMPTS + 1 ))
   backoff 900
   finish "error" "no se pudo consultar $REPO_REMOTE" "$LAST_SEEN" ""
@@ -183,7 +182,18 @@ if [[ -f "$APP_DIR/deployments/current.json" ]]; then
   current="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("release",""))' \
     "$APP_DIR/deployments/current.json" 2>/dev/null || true)"
 fi
+if [[ "$LAST_SEEN" != "$target" ]]; then
+  ATTEMPTS=0
+  NEXT_ATTEMPT=0
+fi
 LAST_SEEN="$target"
+
+if [[ -f "$STATE_DIR/recovery-required" || -f "$STATE_DIR/access-recovery-required" ]]; then
+  finish "error" "recuperación pendiente: revisar deployments/recovery-required; no se reintenta automáticamente" "$current" "$target"
+fi
+if [[ "$SOLO_CHECK" == false && "$SI" == false && "$FORCE" == false ]] && (( now_epoch < NEXT_ATTEMPT )); then
+  finish "backoff" "reintento diferido; no se mantiene el proceso dormido" "$current" "$target"
+fi
 
 if [[ -z "$current" ]]; then
   NEXT_ATTEMPT=0
@@ -223,14 +233,14 @@ if [[ "$solo_docs" == true ]]; then
   finish "omitido-docs" "solo cambian documentos; no se reconstruye" "$current" "$target"
 fi
 
-migraciones="$(git -C "$APP_DIR" diff --name-only --diff-filter=A "$current" "$target" -- backend/alembic/versions/ || true)"
+migraciones="$(git -C "$APP_DIR" diff --name-only "$current" "$target" -- backend/alembic/ || true)"
 if [[ -n "$migraciones" ]]; then
-  if [[ "$SI" != true ]]; then
+  if [[ "$SI" != true && "$AUTO_MIGRATE" != true ]]; then
     ATTEMPTS=$(( ATTEMPTS + 1 ))
     backoff 1800
     finish "pendiente-migraciones" "hay migraciones Alembic; aprueba con --si" "$current" "$target"
   fi
-  log "migraciones aprobadas con --si"
+  log "migraciones autorizadas"
 fi
 
 if [[ "$SOLO_CHECK" == true ]]; then

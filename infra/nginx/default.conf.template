@@ -1,6 +1,12 @@
 # Borde TLS de OPTIMUS-THY (HT-012).
 # Solo este servicio publica puertos al host; el resto vive en la red interna.
 
+# El modo proxy acepta únicamente la URL canónica. El healthz local permanece disponible.
+map $http_host $optimus_host_allowed {
+    default ${ACCESS_ALLOW_OTHER_HOSTS};
+    "${ACCESS_PUBLIC_HOST}" 1;
+}
+
 # --- Redirigir HTTP a HTTPS --------------------------------------------------
 server {
     listen 8080;
@@ -16,6 +22,8 @@ server {
 
 server {
     listen 8443 ssl;
+    # Solo publicado en loopback por el overlay de producción; TLS termina en Serve/Tunnel.
+    listen 8081;
     http2 on;
     server_name _;
 
@@ -56,10 +64,10 @@ server {
     proxy_hide_header X-Powered-By;
 
     # Cabeceras reenviadas al upstream.
-    proxy_set_header Host              $host;
+    proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto https;
 
     location = /healthz {
         access_log off;
@@ -67,10 +75,23 @@ server {
         default_type text/plain;
     }
 
+    # Solo lectura de objetos mediante firma S3; no consola ni API administrativa.
+    location /${S3_BUCKET}/ {
+        if ($optimus_host_allowed = 0) { return 421; }
+        limit_except GET { deny all; }
+        if ($args !~ "(^|&)X-Amz-Signature=[0-9a-f]{64}(&|$)") { return 403; }
+        access_log off;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "private, no-store" always;
+        proxy_set_header Host $http_host;
+        proxy_pass http://storage:9000;
+    }
     location /api/ {
+        if ($optimus_host_allowed = 0) { return 421; }
         proxy_pass http://backend:8000/;
     }
     location / {
+        if ($optimus_host_allowed = 0) { return 421; }
         proxy_pass http://frontend:8080;
     }
 }

@@ -10,6 +10,8 @@ COPY pyproject.toml ./
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+# CLI administrativa de aprovisionamiento; no incluye datos de demo.
+COPY scripts/__init__.py scripts/create_user.py ./scripts/
 RUN pip install .
 
 RUN useradd --create-home --uid 1000 app

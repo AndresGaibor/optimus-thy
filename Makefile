@@ -16,7 +16,7 @@ instalar:
 	./instalar.sh
 
 actualizar:
-	./actualizar.sh
+	./infra/deploy/poll.sh --si --force --json
 
 actualizar-check:
 	./actualizar.sh --check --json

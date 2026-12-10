@@ -69,7 +69,7 @@ jobs:
           if coincide '^frontend/|^contracts/'; then frontend=true; fi
           if coincide '^frontend/(src|\.storybook|scripts|e2e)/|^frontend/(package\.json|bun\.lock|vite\.config|tsconfig)'; then catalogo=true; fi
           if coincide '^infra/|^docker-compose|^compose\.server|^\.env\.example$|^Makefile$'; then compose=true; fi
-          if coincide '^deploy\.sh|^instalar\.sh|^actualizar\.sh|^infra/deploy/|^infra/scripts/|^scripts/|^tests/deploy/|^tests/e2e/'; then deploy=true; fi
+          if coincide '^deploy\.sh|^instalar\.sh|^optimus\.sh|^actualizar\.sh|^infra/deploy/|^infra/scripts/|^scripts/|^tests/deploy/|^tests/e2e/'; then deploy=true; fi
           if coincide 'pyproject\.toml|requirements|^frontend/(package\.json|bun\.lock)|Dockerfile'; then deps=true; fi
           if coincide '^backend/|^ia/|^docker-compose|^tests/integracion/'; then integracion=true; fi
           publicar codigo "$(si_no "$codigo")"
@@ -276,8 +276,8 @@ jobs:
           fi
       - name: Revisar scripts
         run: |
-          shellcheck deploy.sh instalar.sh actualizar.sh infra/deploy/*.sh infra/scripts/*.sh scripts/auditoria-dependencias.sh scripts/desplegar.sh tests/deploy/*.sh tests/e2e/*.sh
-          bash -n deploy.sh instalar.sh actualizar.sh infra/deploy/*.sh infra/scripts/*.sh scripts/auditoria-dependencias.sh scripts/desplegar.sh tests/deploy/*.sh tests/e2e/*.sh
+          shellcheck deploy.sh instalar.sh optimus.sh actualizar.sh infra/deploy/*.sh infra/scripts/*.sh scripts/auditoria-dependencias.sh scripts/desplegar.sh tests/deploy/*.sh tests/e2e/*.sh
+          bash -n deploy.sh instalar.sh optimus.sh actualizar.sh infra/deploy/*.sh infra/scripts/*.sh scripts/auditoria-dependencias.sh scripts/desplegar.sh tests/deploy/*.sh tests/e2e/*.sh
       - name: Probar lógica de actualización
         run: bash tests/deploy/probar-actualizacion.sh
       - name: Validar overlay de producción
@@ -335,9 +335,13 @@ jobs:
           docker run --rm \
             --add-host backend:127.0.0.1 \
             --add-host frontend:127.0.0.1 \
+            --add-host storage:127.0.0.1 \
             -e HTTPS_PORT=18443 \
             -e HTTP_PORT=8080 \
-            -e NGINX_ENVSUBST_FILTER='^(HTTPS_PORT|HTTP_PORT)$' \
+            -e S3_BUCKET=optimus \
+            -e ACCESS_PUBLIC_HOST=localhost \
+            -e ACCESS_ALLOW_OTHER_HOSTS=1 \
+            -e NGINX_ENVSUBST_FILTER='^(HTTPS_PORT|HTTP_PORT|S3_BUCKET|ACCESS_PUBLIC_HOST|ACCESS_ALLOW_OTHER_HOSTS)$' \
             -v "$PWD/infra/nginx:/etc/nginx/templates:ro" \
             -v "$PWD/infra/nginx/certs:/etc/nginx/certs:ro" \
             nginx:1.27-alpine nginx -t

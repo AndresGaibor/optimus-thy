@@ -18,6 +18,9 @@ HTTPS_PORT_EXPLICIT=false
 APP_USER=""
 SIN_DOCKER=false
 SIMULAR=false
+AUTO_UPDATE=true
+ACCESS_MODE=direct
+if [[ "${1:-}" == --wizard ]]; then shift; exec "$ROOT/optimus.sh" instalar "$@"; fi
 
 log() { printf '[instalar] %s\n' "$*"; }
 warn() { printf '[instalar] AVISO: %s\n' "$*" >&2; }
@@ -25,16 +28,20 @@ die() { printf '[instalar] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-Uso: sudo ./instalar.sh [--perfil labturingserver] [--url URL] [--ip IP]
+Uso: sudo ./instalar.sh [--perfil labturingserver] [--acceso direct|tailnet|cloudflare] [--url URL] [--ip IP]
                         [--https-port 18443] [--usuario USUARIO]
-                        [--sin-docker] [--simular]
+                        [--sin-docker] [--sin-autoactualizar] [--simular]
+       ./instalar.sh --wizard
 
   --perfil labturingserver  usuario ubuntu y puerto 18443 por defecto
+  --acceso MODO             direct (legado), tailnet o cloudflare (loopback)
   --url URL                 URL pública HTTPS (por defecto https://<ip>:<puerto>)
   --ip IP                   IP de la tailnet; si falta se lee de `tailscale ip -4`
   --https-port PUERTO       puerto HTTPS del borde (18443)
   --usuario USUARIO         dueño del checkout y de los contenedores (ubuntu)
   --sin-docker              no instala Docker; exige que ya esté disponible
+  --sin-autoactualizar      deja pausado el timer de actualizaciones
+  --wizard                  instalación guiada (ejecutar sin sudo)
   --simular                 valida y muestra el plan sin escribir ni ejecutar nada
 
 El instalador opera sobre el checkout que lo contiene. Clona el repo en la ruta
@@ -44,12 +51,14 @@ EOF
 
 while (($#)); do
   case "$1" in
+    --acceso) (($# >= 2)) || die "--acceso requiere valor"; ACCESS_MODE="$2"; shift 2 ;;
     --perfil) (($# >= 2)) || die "--perfil requiere un valor"; PERFIL="$2"; shift 2 ;;
     --url) (($# >= 2)) || die "--url requiere un valor"; PUBLIC_URL="$2"; shift 2 ;;
     --ip) (($# >= 2)) || die "--ip requiere un valor"; IP="$2"; shift 2 ;;
     --https-port) (($# >= 2)) || die "--https-port requiere un valor"; HTTPS_PORT="$2"; HTTPS_PORT_EXPLICIT=true; shift 2 ;;
     --usuario) (($# >= 2)) || die "--usuario requiere un valor"; APP_USER="$2"; shift 2 ;;
     --sin-docker) SIN_DOCKER=true; shift ;;
+    --sin-autoactualizar) AUTO_UPDATE=false; shift ;;
     --simular) SIMULAR=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "argumento desconocido: $1" ;;
@@ -60,16 +69,26 @@ case "$PERFIL" in
   ""|labturingserver) ;;
   *) die "perfil desconocido: $PERFIL (usa labturingserver)" ;;
 esac
-[[ "$HTTPS_PORT" =~ ^[0-9]+$ ]] || die "puerto inválido: $HTTPS_PORT"
+if [[ ! "$HTTPS_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( HTTPS_PORT > 65535 )); then die "puerto inválido"; fi
 
+case "$ACCESS_MODE" in
+  direct) ;;
+  tailnet|cloudflare)
+    [[ -n "$PUBLIC_URL" && "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || die "indica --url https://dominio sin puerto"
+    [[ -z "$IP" || "$IP" == 127.0.0.1 ]] || die "modo proxy solo permite loopback"
+    IP=127.0.0.1
+    if [[ "$ACCESS_MODE" == tailnet ]]; then [[ "$PUBLIC_URL" == *.ts.net ]] || die "tailnet requiere nombre MagicDNS .ts.net"; fi
+    ;;
+  *) die "modo de acceso inválido" ;;
+esac
 if [[ -n "$PUBLIC_URL" ]]; then
-  [[ "$PUBLIC_URL" == https://* ]] || die "--url debe empezar por https://"
+  [[ "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[1-9][0-9]{0,4})?$ ]] || die "--url debe ser un origen HTTPS sin ruta ni credenciales"
   resto="${PUBLIC_URL#https://}"
   hostpuerto="${resto%%/*}"
   if [[ "$hostpuerto" == *:* ]]; then
     host="${hostpuerto%:*}"
     url_port="${hostpuerto##*:}"
-    [[ "$url_port" =~ ^[0-9]+$ ]] || die "puerto inválido en --url: $url_port"
+    if [[ ! "$url_port" =~ ^[1-9][0-9]{0,4}$ ]] || (( url_port > 65535 )); then die "puerto inválido en --url"; fi
     if [[ "$HTTPS_PORT_EXPLICIT" == true && "$url_port" != "$HTTPS_PORT" ]]; then
       die "--https-port ($HTTPS_PORT) no coincide con el puerto de --url ($url_port)"
     fi
@@ -91,7 +110,11 @@ if [[ -z "$IP" ]]; then
     IP="${ips[0]}"
   fi
 fi
-[[ "$IP" =~ ^[0-9a-fA-F:.]+$ ]] || die "IP inválida: $IP"
+[[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "IP IPv4 inválida"
+IFS=. read -r -a octets <<<"$IP"
+for octet in "${octets[@]}"; do
+  if [[ ! "$octet" =~ ^(0|[1-9][0-9]{0,2})$ ]] || (( octet > 255 )); then die "IP IPv4 inválida"; fi
+done
 [[ -n "$PUBLIC_URL" ]] || PUBLIC_URL="https://$IP:$HTTPS_PORT"
 [[ -n "$host" ]] || host="${PUBLIC_URL#https://}"
 host="${host%%:*}"
@@ -117,7 +140,9 @@ if [[ "$SIMULAR" == true ]]; then
   host=$host
   IP=$IP
   HTTPS_PORT=$HTTPS_PORT
+  acceso=$ACCESS_MODE
   perfil=${PERFIL:-ninguno}
+  autoactualización=$AUTO_UPDATE
   acciones: paquetes base; Docker si falta; guarda de adopción; .env si falta;
   certificado si falta; clave y directorio de respaldo; deploy.sh check;
   primer deploy si no hay release; unidades de respaldo y actualización.
@@ -126,6 +151,10 @@ EOF
 fi
 
 [[ "$EUID" -eq 0 ]] || die "ejecuta con sudo: sudo ./instalar.sh ..."
+# Validar antes de instalar paquetes o generar secretos.
+[[ "$(stat -c %u "$APP_DIR")" == "$(id -u "$APP_USER")" ]] || die "checkout de otro usuario"
+[[ "$(runuser -u "$APP_USER" -- git -C "$APP_DIR" symbolic-ref --short HEAD)" == main ]] || die "instala desde main"
+[[ -z "$(runuser -u "$APP_USER" -- git -C "$APP_DIR" status --porcelain --untracked-files=no)" ]] || die "checkout con cambios locales"
 
 # --- Sistema operativo ---------------------------------------------------
 # shellcheck source=/dev/null
@@ -166,12 +195,16 @@ if ! docker compose version >/dev/null 2>&1; then
   apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   systemctl enable --now docker
 fi
+systemctl enable --now docker
+if [[ "$ACCESS_MODE" != direct ]]; then "$ROOT/infra/deploy/access-tools.sh" "$ACCESS_MODE"; fi
 compose_ver="$(docker compose version --short 2>/dev/null || true)"
 compose_ver="${compose_ver#v}"
-IFS=. read -r comp_major comp_minor _ <<<"$compose_ver"
+IFS=. read -r comp_major comp_minor comp_patch <<<"$compose_ver"
+comp_patch="${comp_patch%%[^0-9]*}"
+comp_patch="${comp_patch:-0}"
 if [[ ! "$comp_major" =~ ^[0-9]+$ || ! "$comp_minor" =~ ^[0-9]+$ ]] || \
-   (( comp_major < 2 || (comp_major == 2 && comp_minor < 24) )); then
-  die "Docker Compose >= 2.24 es obligatorio (actual: ${compose_ver:-desconocido})"
+   (( comp_major < 2 || (comp_major == 2 && (comp_minor < 24 || (comp_minor == 24 && comp_patch < 4))) )); then
+  die "Docker Compose >= 2.24.4 es obligatorio (actual: ${compose_ver:-desconocido})"
 fi
 
 # --- Guarda de adopción --------------------------------------------------
@@ -192,7 +225,11 @@ fi
 for requerido in deploy.sh docker-compose.yml compose.server.example.yaml infra/deploy/env.produccion.plantilla; do
   [[ -f "$APP_DIR/$requerido" ]] || die "falta $requerido en el checkout"
 done
-chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+if (( ${#contenedores[@]} > 0 )) && [[ ! -f "$APP_DIR/deployments/current.json" ]]; then
+  die "stack existente sin metadata de release; no se adopta automáticamente. Usa deploy.sh adopt y el runbook"
+fi
+# No cambiar recursivamente permisos de datos ni worktrees existentes.
+[[ "$(stat -c %u "$APP_DIR")" == "$(id -u "$APP_USER")" ]] || die "el checkout debe pertenecer a $APP_USER"
 
 if getent group docker >/dev/null 2>&1; then
   usermod -aG docker "$APP_USER"
@@ -214,6 +251,7 @@ if [[ ! -f "$APP_DIR/.env" ]]; then
     '@@S3_SECRET_KEY@@' "$s3_secret" \
     '@@MINIO_KMS_SECRET_KEY@@' "$kms_key" \
     '@@PUBLIC_URL@@' "$PUBLIC_URL" \
+    '@@ACCESS_MODE@@' "$ACCESS_MODE" \
     '@@IP@@' "$IP" \
     '@@HTTPS_PORT@@' "$HTTPS_PORT" <<'PY'
 import re
@@ -239,13 +277,11 @@ chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
 
 # --- Overlay -------------------------------------------------------------
 if [[ ! -f "$APP_DIR/compose.server.yaml" ]]; then
-  log "creando compose.server.yaml desde el ejemplo"
-  install -m 0644 -o "$APP_USER" -g "$APP_USER" \
-    "$APP_DIR/compose.server.example.yaml" "$APP_DIR/compose.server.yaml"
+  log "overlay gestionado por release; no se congela una copia local"
 else
   log "conservando compose.server.yaml existente"
-  if ! grep -Eq '^  (worker|ocr):' "$APP_DIR/compose.server.yaml"; then
-    warn "compose.server.yaml no define worker/ocr; actualízalo desde compose.server.example.yaml antes de desplegar"
+  if ! grep -Eq '^  worker:' "$APP_DIR/compose.server.yaml"; then
+    warn "compose.server.yaml no define worker; actualízalo desde compose.server.example.yaml antes de desplegar"
   fi
 fi
 
@@ -271,6 +307,7 @@ fi
 install -d -m 0700 -o "$APP_USER" -g "$APP_USER" /var/backups/optimus-thy
 
 # --- Pesos de IA ---------------------------------------------------------
+install -d -m 0755 -o "$APP_USER" -g "$APP_USER" "$APP_DIR/var/modelos"
 if ! find "$APP_DIR/var/modelos" -type f -print -quit 2>/dev/null | grep -q .; then
   warn "no hay pesos en var/modelos: el servicio ia arrancará en degradado (make modelos)"
 fi
@@ -304,7 +341,12 @@ instalar_unidad "$SYSTEMD_SRC/optimus-thy-respaldo.timer"
 instalar_unidad "$SYSTEMD_SRC/optimus-thy-actualizar.service"
 instalar_unidad "$SYSTEMD_SRC/optimus-thy-actualizar.timer"
 systemctl daemon-reload
-systemctl enable --now optimus-thy-respaldo.timer optimus-thy-actualizar.timer
+systemctl enable --now optimus-thy-respaldo.timer
+if [[ "$AUTO_UPDATE" == true ]]; then
+  systemctl enable --now optimus-thy-actualizar.timer
+else
+  systemctl disable --now optimus-thy-actualizar.timer
+fi
 
 release_actual=""
 [[ -f "$APP_DIR/deployments/current.json" ]] && \
@@ -317,9 +359,10 @@ cat <<EOF
   APP_DIR:        $APP_DIR
   release:        ${release_actual:-sin release}
   estado:         ./deploy.sh status
-  actualización:  ./actualizar.sh --check
+  mantenimiento:  ./optimus.sh
+  actualización:  ./optimus.sh actualizar
   logs:           journalctl -u optimus-thy-actualizar -n 50
   secretos:       $APP_DIR/.env (600) y /etc/optimus-thy/backup.key (600)
 
-El timer revisa origin/main cada 5 minutos y no aplica migraciones sin --si.
+Autoactualización habilitada: $AUTO_UPDATE. Periodicidad: 30 minutos; migraciones con respaldo previo.
 EOF

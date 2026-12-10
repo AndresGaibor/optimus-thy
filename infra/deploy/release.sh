@@ -11,10 +11,12 @@ build_release() {
     current_head="$(git -C "$release_dir" rev-parse --verify HEAD 2>/dev/null)" || die "no se pudo leer HEAD de release en $release_dir"
     [[ "$current_head" == "$sha" ]] || die "el worktree de release existente tiene otro HEAD"
   else
-    git -C "$APP_DIR" worktree add --detach "$release_dir" "$sha" >&2
+    git -C "$APP_DIR" worktree add --detach "$release_dir" "$sha" >&2 || die "no se pudo crear el worktree"
   fi
-  RELEASE="$sha" RELEASE_DIR="$release_dir" COMPOSE_PROJECT_DIR="$release_dir" compose build backend frontend ia ocr >&2
-  for service in backend frontend ia ocr; do
+  # Compose/Buildx Bake resuelve contextos relativos al cwd. Ejecutarlo desde
+  # el worktree evita solicitar acceso a rutas externas en Docker reciente.
+  (cd "$release_dir" && RELEASE="$sha" RELEASE_DIR="$release_dir" COMPOSE_PROJECT_DIR="$release_dir" compose build backend frontend ia) >&2 || die "falló la construcción del release $sha"
+  for service in backend frontend ia; do
     image="${IMAGE_PREFIX}-${service}:${sha}"
     image_id="$(docker image inspect --format '{{.Id}}' "$image")" || die "no se encontró la imagen de $service: $image"
     printf '%s=%s\n' "$service" "$image_id"

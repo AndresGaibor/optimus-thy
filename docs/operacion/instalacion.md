@@ -9,7 +9,7 @@ El estado real del host sigue **pendiente de verificar en servidor**.
 
 - Debian 12/13 o Ubuntu 22.04/24.04, arm64 o amd64, con `sudo` y salida a Internet.
 - Git y acceso de lectura al repositorio (deploy key o credencial configurada para el usuario).
-- Al menos 10 GiB libres para imágenes, releases y respaldos; 2 GiB de RAM recomendados.
+- Al menos 10 GiB libres para imágenes, releases y respaldos; 8 GiB de RAM recomendados como punto de partida (medir según modelos y concurrencia).
 - IP de Tailscale o DNS con proxy TLS. El certificado generado es autofirmado.
 - Pesos de IA en `var/modelos` si se quiere inferencia real; sin ellos `ia` arranca en degradado
   (copia los pesos y reinicia el servicio).
@@ -32,16 +32,16 @@ respaldo y volúmenes existentes. No imprime secretos.
 
 1. Instala paquetes base (`curl`, `git`, `gpg`, `openssl`, `python3`, `rsync`).
 2. Instala Docker Engine y el plugin Compose desde el repositorio oficial si faltan; exige
-   Compose >= 2.24.
+   Compose >= 2.24.4.
 3. Comprueba que no haya otra instalación de `optimus-thy` en otro directorio ni un volumen
    `optimus-thy_pgdata` sin `.env`. En esos casos aborta sin tocar datos.
 4. Genera `.env` desde `infra/deploy/env.produccion.plantilla` con contraseñas aleatorias,
    clave PII, credenciales S3, clave KMS y URL pública. Modo `600`.
-5. Copia `compose.server.example.yaml` como `compose.server.yaml` si no existe.
+5. Usa el overlay versionado del release; conserva `compose.server.yaml` local si existe (configuración personalizada, requiere revisión manual).
 6. Genera `infra/nginx/certs/dev.crt` y `dev.key` para el host; idempotente salvo `--forzar`.
 7. Crea `/etc/optimus-thy/backup.key` y `/var/backups/optimus-thy` con permisos restrictivos.
 8. Ejecuta `./deploy.sh check` y el primer `./deploy.sh deploy --yes`.
-9. Instala y habilita los timers de respaldo diario y de actualización cada 5 minutos.
+9. Instala y habilita los timers de respaldo diario y de actualización cada 30 minutos.
 
 ### Opciones
 
@@ -67,16 +67,14 @@ journalctl -u optimus-thy-actualizar -n 50
 
 ## Actualización automática
 
-`optimus-thy-actualizar.timer` ejecuta `actualizar.sh` cada 5 minutos. En cada pasada:
+`optimus-thy-actualizar.timer` ejecuta `infra/deploy/poll.sh --auto-migrate --json` cada 30 minutos. En cada pasada:
 
-1. Hace `git fetch origin` y lee `origin/main`. Nunca usa otra rama.
+1. Hace fetch de main y fast-forward del checkout limpio; ejecuta los scripts recién sincronizados. Nunca hace reset ni push.
 2. Si el release activo ya es ese commit, no hace nada.
 3. Si solo cambian documentos (`docs/**` o `*.md`), no reconstruye imágenes.
-4. Si hay archivos nuevos en `backend/alembic/versions/`, se detiene y registra
-   `pendiente-migraciones`; no aplica migraciones sin aprobación.
+4. El timer autoriza las migraciones Alembic automáticamente con respaldo previo. El modo manual sin autorización informa de migraciones pendientes.
 5. Comprueba que `BACKUP_KEY_FILE` exista y sea legible.
-6. Ejecuta `./deploy.sh deploy --yes --ref <sha>`, que respalda, migra, construye, arranca y
-   comprueba salud. Si falla, el release anterior sigue sirviendo; no hay downgrade automático.
+6. Ejecuta `./deploy.sh deploy --yes --ref <sha>`, que construye primero, respalda, migra, arranca y comprueba salud. Si falla después de iniciar migración o en salud, deja recovery-required; no garantiza que el release anterior siga sirviendo y no hace downgrade automático.
 7. Guarda el resultado y el backoff en `deployments/actualizacion.json`; los detalles van a
    `logs/actualizar.log` (modo `600`).
 
@@ -84,7 +82,7 @@ journalctl -u optimus-thy-actualizar -n 50
 
 ```bash
 ./actualizar.sh --check --json    # ver el commit pendiente
-./actualizar.sh --si --json       # aplicar migraciones y desplegar
+./infra/deploy/poll.sh --si --force --json  # actualizar ya, con migraciones
 ```
 
 `--si` omite el backoff y autoriza las migraciones de esa pasada. No cambia la rama ni el commit
@@ -92,9 +90,9 @@ objetivo: siempre `origin/main`.
 
 ### Reintentos
 
-- Error de red o de despliegue: primer reintento a los 15 minutos, duplicando hasta 6 horas.
+- Error antes de iniciar migraciones: backoff de 15 minutos, duplicando hasta 6 horas, evaluado en cada pasada. No duerme dentro del servicio; un nuevo commit reinicia el backoff.
 - Migraciones pendientes: primer aviso a los 30 minutos, duplicando hasta 6 horas.
-- `--check` no altera el backoff salvo que detecte migraciones pendientes.
+- `--check` no escribe el estado de actualización.
 - Tras un despliegue correcto el contador vuelve a cero.
 
 ### Logs y estado
@@ -138,5 +136,144 @@ y [recuperacion.md](recuperacion.md).
 
 - El certificado es autofirmado; un certificado real se coloca en `infra/nginx/certs/` sin
   cambiar el nombre de archivo.
-- La actualización automática no sustituye la revisión humana de migraciones.
+- La fusión a main autoriza migraciones en el timer: revisar compatibilidad y E2E antes de fusionar. No hay garantía de cero downtime.
 - No se ejecuta `docker compose down -v`, no se recrean volúmenes y no se reemplaza `.env`.
+
+## Operación pull en producción (30 minutos)
+
+En el servidor definitivo, usar un checkout exclusivo y limpio de main; no usar
+el checkout de desarrollo de OCI. La unidad systemd consulta a los minutos 00 y
+30, también tras arrancar. No se necesita webhook ni un runner de despliegue.
+
+```bash
+sudo systemctl start optimus-thy-actualizar.service
+sudo systemctl list-timers 'optimus-thy-*'
+sudo journalctl -u optimus-thy-actualizar.service -n 100 --no-pager
+sudo systemctl disable --now optimus-thy-actualizar.timer
+# Como usuario dueño del checkout:
+./infra/deploy/poll.sh --si --force --json
+./actualizar.sh --check --auto-migrate --json
+```
+
+No ejecutar dos actualizadores (incluido scripts/desplegar.sh) sobre el mismo
+proyecto. Si la migración o comprobación posterior falla, el marcador
+deployments/recovery-required contiene el SHA, release previo y respaldo. Pausar
+el timer, inspeccionar logs y revisión DB; recuperar según recuperacion.md.
+Solo tras verificar salud, revisión e integridad de datos, archivar el marcador
+fuera de ese nombre y volver a habilitar el timer. No borrarlo para forzar.
+El rollback solo permite igual revisión DB; nunca restaurar datos sin autorización.
+
+El instalador rechaza stacks existentes sin metadatos: para migrar desde Compose
+heredado ejecutar el plan de adopción, preservar secretos y volúmenes y reservar
+una ventana de mantenimiento. Los respaldos en caliente no son una instantánea
+atómica entre PostgreSQL y MinIO; para migraciones incompatibles planificar
+ventana sin escrituras y una restauración ensayada. Mantener clave y .env fuera
+del repo con copia custodiada; configurar copia externa cifrada y alertas.
+Vigilar espacio de Docker y releases; no usar prune global en hosts compartidos.
+
+### Primer administrador (solo instalación nueva)
+
+Cuando la base esté migrada, desde el host con acceso Docker autorizado:
+
+```bash
+docker exec -it optimus-thy-backend-1 python -m scripts.create_user \
+  --correo admin@institucion.example --rol admin --institucion ESPOCH --create-only
+```
+
+Usar correo e institución autorizados; la contraseña se solicita sin eco. No
+repetir sobre un usuario existente ni usar cuentas de demostración. Configurar
+correo saliente desde Administración y probar autenticación, 2FA e inferencia
+con datos sintéticos. Para IA real, verificar dependencias de la arquitectura y
+los pesos autorizados (ia/scripts/descargar_modelos.py --destino var/modelos),
+configurar IA_INSTALAR_MODELOS=true antes del primer build y medir recursos.
+
+## Asistente y centro de operación
+
+Ejecutar como propietario del checkout, sin sudo:
+
+```bash
+./optimus.sh
+./instalar.sh --wizard
+./optimus.sh instalar --simular
+```
+
+El asistente solicita IPv4, puerto HTTPS interno, origen HTTPS público y
+política de actualizaciones. Muestra un resumen y solicita confirmación antes
+de ejecutar sudo. Si ya existe .env, no permite una instalación nueva.
+El instalador no interactivo sigue disponible; --sin-autoactualizar deja el
+timer pausado. El menú ofrece estado, comprobar, actualizar, reconstruir,
+respaldo, logs, pausa/reanudación y primer administrador. La opción recuperación
+solo muestra instrucciones; no restaura datos automáticamente.
+
+```bash
+./optimus.sh comprobar
+./optimus.sh actualizar
+./optimus.sh estado
+./optimus.sh respaldo
+./optimus.sh logs
+```
+
+Cambios de esquema: Alembic upgrade head con respaldo cifrado, control de head
+único y verificación posterior. Un cambio de la configuración de los servicios
+persistentes (incluido cambio de imagen de PostgreSQL o MinIO) se bloquea antes
+de migrar. El actualizador no recrea dichos contenedores al actualizar la app.
+Una actualización mayor de PostgreSQL requiere procedimiento de migración de
+motor, prueba de restauración y ventana de mantenimiento. Cambios manuales de
+.env u overlay requieren revisar configuración y respaldos de forma explícita.
+
+El sistema operativo no incluye OCR por ADR-020. No se eliminan contenedores
+heredados ni volúmenes automáticamente. Si hay un overlay local anterior que
+incluye OCR, revisar y adaptar antes de adoptar/actualizar.
+
+
+## Acceso privado: Tailscale o Cloudflare Tunnel
+
+El wizard ofrece tailnet, cloudflare y direct (legado). Instala Docker Engine,
+Compose, paquetes base y el conector elegido si faltan. En los modos proxy
+el origen HTTP queda en 127.0.0.1:18081; el conector termina HTTPS.
+No abrir puertos OCI/Internet de PostgreSQL, MinIO, backend ni del origen local.
+El borde valida el dominio canónico.
+
+### Tailscale
+
+1. Seleccionar tailnet. Si el equipo aún no pertenece a la red, ejecutar
+   `sudo ./infra/deploy/access-tools.sh tailnet` y `sudo tailscale up`;
+   completar la autorización del propietario.
+2. Habilitar MagicDNS y HTTPS en la consola. Usar el nombre real .ts.net.
+3. Revisar `tailscale serve status`. Solo si no hay una ruta raíz incompatible,
+   ejecutar `sudo tailscale serve --bg --https=443 http://127.0.0.1:18081`.
+   No usar Funnel. Restringir acceso mediante grants/ACL a personal autorizado.
+4. Probar desde otro dispositivo autorizado.
+
+### Cloudflare
+
+1. Seleccionar cloudflare e indicar el dominio HTTPS sin puerto ni ruta.
+2. Antes de publicar, crear Cloudflare Access con usuarios permitidos y MFA.
+3. En el túnel existente agregar un hostname hacia HTTP 127.0.0.1:18081.
+   Requiere cloudflared instalado en el mismo host (no otro servidor ni
+   un contenedor aislado). Mantener el Host original.
+4. Habilitar Protect with Access y desactivar caché de la aplicación e imágenes.
+   Si el conector no está conectado, utilizar el comando oficial de instalación
+   del servicio proporcionado por su panel de Cloudflare. No compartir tokens.
+5. Probar con navegador autorizado y no autorizado. Revisar tratamiento de
+   datos clínicos antes de exponer el sistema.
+
+### Cambiar acceso
+
+Ejecutar `./optimus.sh acceso`, elegir modo y URL. Se conserva una copia
+privada de .env; cambian URL, CORS, enlaces de correo y endpoint firmado.
+Solo backend y edge pueden recrearse. No se toca PostgreSQL ni MinIO.
+Si falla la salud local se intenta restaurar configuración anterior; ante
+fallo de recuperación queda un marcador que impide nuevos despliegues.
+Configurar el nuevo conector y retirar la ruta antigua después de comprobar
+el acceso. Las cookies no migran de dominio. La prueba local no verifica
+DNS, identidad, permisos ni conectividad externa.
+
+La ruta del bucket admite solo GET/HEAD con firma S3 temporal.
+No publicar puerto 9100 ni consola MinIO; no cachear archivos.
+
+Referencias oficiales:
+https://tailscale.com/docs/solutions/host-private-server-docker
+https://tailscale.com/docs/reference/tailscale-cli/serve
+https://developers.cloudflare.com/tunnel/get-started/
+https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/

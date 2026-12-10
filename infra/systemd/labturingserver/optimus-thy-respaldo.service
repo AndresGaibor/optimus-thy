@@ -6,6 +6,9 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
+User=@APP_USER@
+Group=@APP_USER@
+Environment=HOME=@APP_HOME@
 WorkingDirectory=@APP_DIR@
 # Credenciales externas (BACKUP_S3_*, etc.) SOLO en /etc/optimus-thy/respaldo.env (modo 600), nunca en este unit.
 EnvironmentFile=-/etc/optimus-thy/respaldo.env
@@ -13,8 +16,8 @@ Environment=COMPOSE_PROJECT_NAME=optimus-thy
 Environment=DEPLOY_ENV=production
 Environment=BACKUP_KEY_FILE=/etc/optimus-thy/backup.key
 Environment=BACKUP_DIR=/var/backups/optimus-thy
-# Requiere gpg y acceso a Docker (el servicio corre como root en /etc/systemd/system).
-ExecStart=@APP_DIR@/infra/scripts/respaldo.sh
+# Requiere gpg, clave legible y acceso a Docker; comparte el lock de deploy.
+ExecStart=@APP_DIR@/deploy.sh backup --yes
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

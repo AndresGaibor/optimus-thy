@@ -50,6 +50,8 @@ mcp.json
 frontend/.vitest-attachments/
 
 # Releases and deployment metadata
+compose.server.yaml
+logs/
 releases/
 deployments/
 .deploy/

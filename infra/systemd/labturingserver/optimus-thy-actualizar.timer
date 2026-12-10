@@ -1,12 +1,11 @@
 [Unit]
-Description=OPTIMUS-THY revisión de origin/main cada 5 minutos (labturingserver)
+Description=OPTIMUS-THY revisión de origin/main cada 30 minutos
 
 [Timer]
+OnCalendar=*-*-* *:00,30:00
 OnBootSec=2min
-OnUnitActiveSec=5min
 AccuracySec=30s
-RandomizedDelaySec=30s
-Persistent=false
+Persistent=true
 Unit=optimus-thy-actualizar.service
 
 [Install]

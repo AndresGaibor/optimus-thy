@@ -1,4 +1,4 @@
-"""CLI para crear usuario de demo."""
+"""CLI administrativa para aprovisionar un usuario desde el servidor."""
 
 from __future__ import annotations
 
@@ -22,6 +22,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--correo", required=True)
     parser.add_argument("--rol", required=True)
     parser.add_argument("--institucion", required=True, help="Nombre/código de institución")
+    parser.add_argument(
+        "--create-only", action="store_true", help="No modificar usuarios existentes"
+    )
     args = parser.parse_args(argv)
 
     password = getpass.getpass("Contraseña: ")
@@ -40,6 +43,9 @@ def main(argv: list[str] | None = None) -> int:
         factory = get_session_factory()
         db = factory()
     try:
+        if args.create_only and db.query(Usuario).filter(Usuario.email == args.correo).first():
+            print("El usuario ya existe; no se modificó", file=sys.stderr)
+            return 1
         # Buscar o crear institución
         institucion = db.query(Institucion).filter(Institucion.nombre == args.institucion).first()
         if institucion is None:

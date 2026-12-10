@@ -41,14 +41,6 @@ services:
           cpus: "1.00"
           memory: 1g
 
-  ocr:
-    image: ${IMAGE_PREFIX:?IMAGE_PREFIX requerido}-ocr:${RELEASE:?RELEASE requerido}
-    deploy:
-      resources:
-        limits:
-          cpus: "0.50"
-          memory: 1g
-
   frontend:
     image: ${IMAGE_PREFIX:?IMAGE_PREFIX requerido}-frontend:${RELEASE:?RELEASE requerido}
     deploy:
@@ -72,6 +64,7 @@ services:
   edge:
     ports: !override
       - "${TAILSCALE_IP:?TAILSCALE_IP requerido}:${HTTPS_PORT:-18443}:8443"
+      - "127.0.0.1:${ORIGIN_HTTP_PORT:-18081}:8081"
     volumes: !override
       - "${RELEASE_DIR:?RELEASE_DIR requerido}/infra/nginx:/etc/nginx/templates:ro"
       - "${APP_DIR:?APP_DIR requerido}/infra/nginx/certs:/etc/nginx/certs:ro"
