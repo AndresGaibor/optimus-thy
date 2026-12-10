@@ -3,6 +3,7 @@ Description=OPTIMUS-THY actualización automática desde origin/main (labturings
 Documentation=file://@APP_DIR@/docs/operacion/instalacion.md
 After=docker.service network-online.target
 Wants=network-online.target
+Requires=docker.service
 
 [Service]
 Type=oneshot
@@ -10,7 +11,7 @@ User=@APP_USER@
 Group=@APP_USER@
 WorkingDirectory=@APP_DIR@
 Environment=HOME=@APP_HOME@
-ExecStart=@APP_DIR@/actualizar.sh --json
+ExecStart=@APP_DIR@/infra/deploy/poll.sh --auto-migrate --json
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
@@ -18,4 +19,5 @@ PrivateTmp=true
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=@APP_DIR@ /var/backups/optimus-thy
+EnvironmentFile=-/etc/optimus-thy/respaldo.env
 TimeoutStartSec=2h

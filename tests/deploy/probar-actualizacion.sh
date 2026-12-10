@@ -151,12 +151,64 @@ else
   fail "fallo de deploy: cambió el release"
 fi
 
+# La política del servicio permite migraciones sin saltar el backoff.
+commit_nuevo "backend/alembic/versions/0003_prueba.py" "migración automática"
+salida="$(cd "$REPO" && ./actualizar.sh --json --auto-migrate)"
+assert_resultado "$salida" "desplegado" "migración automática"
+assert_llamadas 4 "migración automática"
+
+# Un fallo tras iniciar la migración bloquea incluso la ejecución forzada.
+commit_nuevo "app.txt" "nuevo cambio"
+touch "$REPO/deployments/recovery-required"
+set +e
+salida="$(cd "$REPO" && ./actualizar.sh --json --si --force)"
+codigo=$?
+set -e
+assert_resultado "$salida" "error" "recuperación pendiente"
+assert_llamadas 4 "recuperación pendiente"
+[[ "$codigo" == 1 ]] || fail "recuperación pendiente debe salir con 1"
+rm "$REPO/deployments/recovery-required"
+
+# Backoff no duerme ni vuelve a ejecutar deploy; --force permite reintentar.
+set +e
+salida="$(cd "$REPO" && FALLO_DEPLOY=1 ./actualizar.sh --json --force)"
+set -e
+assert_resultado "$salida" "error" "fallo previo al cambio de DB"
+salida="$(cd "$REPO" && ./actualizar.sh --json --auto-migrate)"
+assert_resultado "$salida" "backoff" "backoff sin bloqueo del timer"
+assert_llamadas 5 "backoff sin deploy"
+salida="$(cd "$REPO" && ./actualizar.sh --json --force --auto-migrate)"
+assert_resultado "$salida" "desplegado" "reintento forzado"
+assert_llamadas 6 "reintento forzado"
+
 # Historia reescrita: el release activo no desciende de origin/main.
 huerfano="$(git -C "$REPO" commit-tree "$(git -C "$REPO" rev-parse 'HEAD^{tree}')" -m "huérfano")"
 printf '{"release":"%s"}\n' "$huerfano" > "$REPO/deployments/current.json"
 salida="$(cd "$REPO" && ./actualizar.sh --json --check)"
 assert_resultado "$salida" "bloqueado" "historia reescrita"
-assert_llamadas 3 "historia reescrita"
+assert_llamadas 6 "historia reescrita"
+
+# Controlador de producción: solo fast-forward a main, sin borrar cambios locales.
+mkdir -p "$REPO/infra/deploy"
+cp "$ROOT/infra/deploy/poll.sh" "$REPO/infra/deploy/poll.sh"
+cat > "$REPO/actualizar.sh" <<'SH'
+#!/usr/bin/env bash
+printf 'poll-ok %s\n' "$*"
+SH
+git -C "$REPO" add infra/deploy/poll.sh actualizar.sh
+git -C "$REPO" commit -qm "controlador"
+git -C "$REPO" push -q origin main
+git clone -q -b main "$REMOTE" "$TMP/consumer"
+commit_nuevo "app.txt" "cambio remoto para poll"
+salida="$(cd "$TMP/consumer" && ./infra/deploy/poll.sh --auto-migrate --json)"
+if [[ "$salida" == "poll-ok --auto-migrate --json" ]]; then ok "poll ejecuta el controlador actualizado"; else fail "poll: $salida"; fi
+if [[ "$(git -C "$TMP/consumer" rev-parse HEAD)" == "$(git -C "$REPO" rev-parse HEAD)" ]]; then ok "poll fast-forward"; else fail "poll no actualizó HEAD"; fi
+printf 'local\n' >> "$TMP/consumer/app.txt"
+if (cd "$TMP/consumer" && ./infra/deploy/poll.sh --force); then fail "poll permitió cambios locales"; else ok "poll conserva cambios locales"; fi
+grep -q '^local$' "$TMP/consumer/app.txt" || fail "poll borró cambio local"
+git -C "$TMP/consumer" restore app.txt
+git -C "$TMP/consumer" switch -qc otra
+if (cd "$TMP/consumer" && ./infra/deploy/poll.sh --force); then fail "poll permitió otra rama"; else ok "poll rechaza otra rama"; fi
 
 if ((FALLOS > 0)); then
   printf 'FALLARON %d comprobaciones\n' "$FALLOS" >&2

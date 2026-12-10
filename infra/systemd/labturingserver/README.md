@@ -6,10 +6,10 @@ tal cual**: los tokens deben quedar resueltos.
 
 ## Archivos
 
-- `optimus-thy-respaldo.service`: `Type=oneshot`, ejecuta `@APP_DIR@/infra/scripts/respaldo.sh` tras `docker.service` (`After=`/`Requires=`).
+- `optimus-thy-respaldo.service`: `Type=oneshot`, ejecuta `@APP_DIR@/deploy.sh backup --yes` con el mismo lock de deploy tras `docker.service` (`After=`/`Requires=`).
 - `optimus-thy-respaldo.timer`: diario 03:00, `RandomizedDelaySec=10min`, `Persistent=true`.
-- `optimus-thy-actualizar.service`: ejecuta `@APP_DIR@/actualizar.sh --json` como `@APP_USER@`.
-- `optimus-thy-actualizar.timer`: revisa `origin/main` cada 5 minutos.
+- `optimus-thy-actualizar.service`: ejecuta `@APP_DIR@/infra/deploy/poll.sh --auto-migrate --json` como `@APP_USER@`.
+- `optimus-thy-actualizar.timer`: revisa `origin/main` cada 30 minutos.
 
 ## Instalación
 
@@ -48,4 +48,4 @@ systemctl list-timers 'optimus-thy-*'
 ## Notas
 
 - Las unidades `infra/systemd/*.service` de la **raíz** corresponden a tiroides2; no instalarlas tal cual en labturingserver.
-- La actualización automática no aplica migraciones Alembic; quedan pendientes hasta `./actualizar.sh --si`.
+- El timer autoriza Alembic con respaldo previo. Ante un fallo tras iniciar migración, se bloquea por recovery-required hasta recuperación verificada.

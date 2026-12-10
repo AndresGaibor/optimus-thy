@@ -9,7 +9,7 @@ El estado real del host sigue **pendiente de verificar en servidor**.
 
 - Debian 12/13 o Ubuntu 22.04/24.04, arm64 o amd64, con `sudo` y salida a Internet.
 - Git y acceso de lectura al repositorio (deploy key o credencial configurada para el usuario).
-- Al menos 10 GiB libres para imágenes, releases y respaldos; 2 GiB de RAM recomendados.
+- Al menos 10 GiB libres para imágenes, releases y respaldos; 8 GiB de RAM recomendados como punto de partida (medir según modelos y concurrencia).
 - IP de Tailscale o DNS con proxy TLS. El certificado generado es autofirmado.
 - Pesos de IA en `var/modelos` si se quiere inferencia real; sin ellos `ia` arranca en degradado
   (copia los pesos y reinicia el servicio).
@@ -32,7 +32,7 @@ respaldo y volúmenes existentes. No imprime secretos.
 
 1. Instala paquetes base (`curl`, `git`, `gpg`, `openssl`, `python3`, `rsync`).
 2. Instala Docker Engine y el plugin Compose desde el repositorio oficial si faltan; exige
-   Compose >= 2.24.
+   Compose >= 2.24.4.
 3. Comprueba que no haya otra instalación de `optimus-thy` en otro directorio ni un volumen
    `optimus-thy_pgdata` sin `.env`. En esos casos aborta sin tocar datos.
 4. Genera `.env` desde `infra/deploy/env.produccion.plantilla` con contraseñas aleatorias,
@@ -41,7 +41,7 @@ respaldo y volúmenes existentes. No imprime secretos.
 6. Genera `infra/nginx/certs/dev.crt` y `dev.key` para el host; idempotente salvo `--forzar`.
 7. Crea `/etc/optimus-thy/backup.key` y `/var/backups/optimus-thy` con permisos restrictivos.
 8. Ejecuta `./deploy.sh check` y el primer `./deploy.sh deploy --yes`.
-9. Instala y habilita los timers de respaldo diario y de actualización cada 5 minutos.
+9. Instala y habilita los timers de respaldo diario y de actualización cada 30 minutos.
 
 ### Opciones
 
@@ -67,16 +67,14 @@ journalctl -u optimus-thy-actualizar -n 50
 
 ## Actualización automática
 
-`optimus-thy-actualizar.timer` ejecuta `actualizar.sh` cada 5 minutos. En cada pasada:
+`optimus-thy-actualizar.timer` ejecuta `infra/deploy/poll.sh --auto-migrate --json` cada 30 minutos. En cada pasada:
 
-1. Hace `git fetch origin` y lee `origin/main`. Nunca usa otra rama.
+1. Hace fetch de main y fast-forward del checkout limpio; ejecuta los scripts recién sincronizados. Nunca hace reset ni push.
 2. Si el release activo ya es ese commit, no hace nada.
 3. Si solo cambian documentos (`docs/**` o `*.md`), no reconstruye imágenes.
-4. Si hay archivos nuevos en `backend/alembic/versions/`, se detiene y registra
-   `pendiente-migraciones`; no aplica migraciones sin aprobación.
+4. El timer autoriza las migraciones Alembic automáticamente con respaldo previo. El modo manual sin autorización informa de migraciones pendientes.
 5. Comprueba que `BACKUP_KEY_FILE` exista y sea legible.
-6. Ejecuta `./deploy.sh deploy --yes --ref <sha>`, que respalda, migra, construye, arranca y
-   comprueba salud. Si falla, el release anterior sigue sirviendo; no hay downgrade automático.
+6. Ejecuta `./deploy.sh deploy --yes --ref <sha>`, que construye primero, respalda, migra, arranca y comprueba salud. Si falla después de iniciar migración o en salud, deja recovery-required; no garantiza que el release anterior siga sirviendo y no hace downgrade automático.
 7. Guarda el resultado y el backoff en `deployments/actualizacion.json`; los detalles van a
    `logs/actualizar.log` (modo `600`).
 
@@ -84,7 +82,7 @@ journalctl -u optimus-thy-actualizar -n 50
 
 ```bash
 ./actualizar.sh --check --json    # ver el commit pendiente
-./actualizar.sh --si --json       # aplicar migraciones y desplegar
+./infra/deploy/poll.sh --si --force --json  # actualizar ya, con migraciones
 ```
 
 `--si` omite el backoff y autoriza las migraciones de esa pasada. No cambia la rama ni el commit
@@ -92,9 +90,9 @@ objetivo: siempre `origin/main`.
 
 ### Reintentos
 
-- Error de red o de despliegue: primer reintento a los 15 minutos, duplicando hasta 6 horas.
+- Error antes de iniciar migraciones: backoff de 15 minutos, duplicando hasta 6 horas, evaluado en cada pasada. No duerme dentro del servicio; un nuevo commit reinicia el backoff.
 - Migraciones pendientes: primer aviso a los 30 minutos, duplicando hasta 6 horas.
-- `--check` no altera el backoff salvo que detecte migraciones pendientes.
+- `--check` no escribe el estado de actualización.
 - Tras un despliegue correcto el contador vuelve a cero.
 
 ### Logs y estado
@@ -138,5 +136,37 @@ y [recuperacion.md](recuperacion.md).
 
 - El certificado es autofirmado; un certificado real se coloca en `infra/nginx/certs/` sin
   cambiar el nombre de archivo.
-- La actualización automática no sustituye la revisión humana de migraciones.
+- La fusión a main autoriza migraciones en el timer: revisar compatibilidad y E2E antes de fusionar. No hay garantía de cero downtime.
 - No se ejecuta `docker compose down -v`, no se recrean volúmenes y no se reemplaza `.env`.
+
+## Operación pull en producción (30 minutos)
+
+En el servidor definitivo, usar un checkout exclusivo y limpio de main; no usar
+el checkout de desarrollo de OCI. La unidad systemd consulta a los minutos 00 y
+30, también tras arrancar. No se necesita webhook ni un runner de despliegue.
+
+```bash
+sudo systemctl start optimus-thy-actualizar.service
+sudo systemctl list-timers 'optimus-thy-*'
+sudo journalctl -u optimus-thy-actualizar.service -n 100 --no-pager
+sudo systemctl disable --now optimus-thy-actualizar.timer
+# Como usuario dueño del checkout:
+./infra/deploy/poll.sh --si --force --json
+./actualizar.sh --check --auto-migrate --json
+```
+
+No ejecutar dos actualizadores (incluido scripts/desplegar.sh) sobre el mismo
+proyecto. Si la migración o comprobación posterior falla, el marcador
+deployments/recovery-required contiene el SHA, release previo y respaldo. Pausar
+el timer, inspeccionar logs y revisión DB; recuperar según recuperacion.md.
+Solo tras verificar salud, revisión e integridad de datos, archivar el marcador
+fuera de ese nombre y volver a habilitar el timer. No borrarlo para forzar.
+El rollback solo permite igual revisión DB; nunca restaurar datos sin autorización.
+
+El instalador rechaza stacks existentes sin metadatos: para migrar desde Compose
+heredado ejecutar el plan de adopción, preservar secretos y volúmenes y reservar
+una ventana de mantenimiento. Los respaldos en caliente no son una instantánea
+atómica entre PostgreSQL y MinIO; para migraciones incompatibles planificar
+ventana sin escrituras y una restauración ensayada. Mantener clave y .env fuera
+del repo con copia custodiada; configurar copia externa cifrada y alertas.
+Vigilar espacio de Docker y releases; no usar prune global en hosts compartidos.

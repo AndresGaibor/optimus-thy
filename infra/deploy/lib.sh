@@ -64,6 +64,10 @@ load_env() {
   source "$ENV_FILE"
   set +a
   verify_environment
+  # Un único directorio persistente de modelos, nunca relativo a cada worktree.
+  local models="${IA_MODELOS_DIR:-$APP_DIR/var/modelos}"
+  [[ "$models" == /* ]] || models="$APP_DIR/$models"
+  export IA_MODELOS_DIR="$models"
 }
 
 lock_deploy() {

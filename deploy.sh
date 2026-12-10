@@ -80,10 +80,7 @@ show_status() {
   local current_file='' release='' deployed_at='' previous='' last_backup='' health_ok=false env_ok=false
   if [[ -f "$ENV_FILE" ]]; then
     if ( set -Eeuo pipefail; load_env >/dev/null 2>&1 ); then
-      set -a
-      # shellcheck source=/dev/null
-      source "$ENV_FILE"
-      set +a
+      load_env
       if ( set -Eeuo pipefail; verify_environment >/dev/null 2>&1 ); then env_ok=true; fi
     fi
   fi
@@ -168,6 +165,7 @@ case "$command_name" in
     load_env
     verify_environment
     confirm
+    [[ ! -e "$DEPLOYMENTS_DIR/recovery-required" ]] || die "recuperación pendiente; revisar $DEPLOYMENTS_DIR/recovery-required"
     declare -g MIGRATION_STARTED=false
     recovery_notice() {
       local status=$?
@@ -211,6 +209,8 @@ PY
       log "primer despliegue: inicializando postgres y storage antes de migrar; se omite el backup"
       compose up -d --no-build --wait --wait-timeout 180 postgres storage
     fi
+    mkdir -p "$DEPLOYMENTS_DIR"
+    ( umask 077; printf 'release=%s\nprevious=%s\nbackup=%s\n' "$sha" "$previous" "${backup_json:-null}" > "$DEPLOYMENTS_DIR/recovery-required" )
     MIGRATION_STARTED=true
     revision_output="$(migrate_release)" || die "falló la migración"
     mapfile -t revisions <<<"$revision_output"
@@ -230,6 +230,7 @@ PY
     json_write "$DEPLOYMENTS_DIR/current.json" "$metadata"
     cp "$DEPLOYMENTS_DIR/current.json" "$DEPLOYMENTS_DIR/$sha.json"
     cp "$DEPLOYMENTS_DIR/current.json" "$DEPLOYMENTS_DIR/deploy-$deployed_at-$sha.json"
+    rm -f "$DEPLOYMENTS_DIR/recovery-required"
     log "release $sha desplegado correctamente (env=$DEPLOY_ENV project=$COMPOSE_PROJECT_NAME)"
     ;;
   rollback)

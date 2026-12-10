@@ -168,10 +168,12 @@ if ! docker compose version >/dev/null 2>&1; then
 fi
 compose_ver="$(docker compose version --short 2>/dev/null || true)"
 compose_ver="${compose_ver#v}"
-IFS=. read -r comp_major comp_minor _ <<<"$compose_ver"
+IFS=. read -r comp_major comp_minor comp_patch <<<"$compose_ver"
+comp_patch="${comp_patch%%[^0-9]*}"
+comp_patch="${comp_patch:-0}"
 if [[ ! "$comp_major" =~ ^[0-9]+$ || ! "$comp_minor" =~ ^[0-9]+$ ]] || \
-   (( comp_major < 2 || (comp_major == 2 && comp_minor < 24) )); then
-  die "Docker Compose >= 2.24 es obligatorio (actual: ${compose_ver:-desconocido})"
+   (( comp_major < 2 || (comp_major == 2 && (comp_minor < 24 || (comp_minor == 24 && comp_patch < 4))) )); then
+  die "Docker Compose >= 2.24.4 es obligatorio (actual: ${compose_ver:-desconocido})"
 fi
 
 # --- Guarda de adopción --------------------------------------------------
@@ -192,7 +194,11 @@ fi
 for requerido in deploy.sh docker-compose.yml compose.server.example.yaml infra/deploy/env.produccion.plantilla; do
   [[ -f "$APP_DIR/$requerido" ]] || die "falta $requerido en el checkout"
 done
-chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+if (( ${#contenedores[@]} > 0 )) && [[ ! -f "$APP_DIR/deployments/current.json" ]]; then
+  die "stack existente sin metadata de release; no se adopta automáticamente. Usa deploy.sh adopt y el runbook"
+fi
+# No cambiar recursivamente permisos de datos ni worktrees existentes.
+[[ "$(stat -c %u "$APP_DIR")" == "$(id -u "$APP_USER")" ]] || die "el checkout debe pertenecer a $APP_USER"
 
 if getent group docker >/dev/null 2>&1; then
   usermod -aG docker "$APP_USER"
@@ -271,6 +277,7 @@ fi
 install -d -m 0700 -o "$APP_USER" -g "$APP_USER" /var/backups/optimus-thy
 
 # --- Pesos de IA ---------------------------------------------------------
+install -d -m 0755 -o "$APP_USER" -g "$APP_USER" "$APP_DIR/var/modelos"
 if ! find "$APP_DIR/var/modelos" -type f -print -quit 2>/dev/null | grep -q .; then
   warn "no hay pesos en var/modelos: el servicio ia arrancará en degradado (make modelos)"
 fi
@@ -321,5 +328,5 @@ cat <<EOF
   logs:           journalctl -u optimus-thy-actualizar -n 50
   secretos:       $APP_DIR/.env (600) y /etc/optimus-thy/backup.key (600)
 
-El timer revisa origin/main cada 5 minutos y no aplica migraciones sin --si.
+El timer revisa origin/main cada 30 minutos y autoriza migraciones con respaldo previo.
 EOF
