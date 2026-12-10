@@ -178,11 +178,81 @@ assert_http() {
 assert_http /healthz 200
 assert_http /api/health 200
 assert_http /api/auth/me 401
+# Deploy a genuinely distinct SHA, rather than testing rollback to itself.
+git config user.name "E2E"
+git config user.email "e2e@example.invalid"
+git commit --allow-empty -m "E2E segundo release"
+git push origin dev
+SECOND_SHA="$(git rev-parse HEAD)"
 ./deploy.sh deploy --ref origin/dev --yes
+[[ "$(python3 -c 'import json; print(json.load(open("/e2e/deployments/current.json"))["previous"])')" == "$RELEASE_SHA" ]] || fail "release previo incorrecto"
+IMAGE_BEFORE="$(docker image inspect --format '{{.Id}}' "$IMAGE_PREFIX-backend:$SECOND_SHA")"
+./deploy.sh deploy --ref origin/dev --yes
+[[ "$(docker image inspect --format '{{.Id}}' "$IMAGE_PREFIX-backend:$SECOND_SHA")" == "$IMAGE_BEFORE" ]] || fail "reaplicar sobrescribió imagen"
+[[ "$(python3 -c 'import json; print(json.load(open("/e2e/deployments/current.json"))["previous"])')" == "$RELEASE_SHA" ]] || fail "reaplicar perdió rollback"
 ./deploy.sh rollback --yes
 ROLLBACK_STATUS="$(./deploy.sh status 2>&1 || true)"
 echo "$ROLLBACK_STATUS" | grep -q "salud: OK" || fail "status no reporta salud: OK tras rollback"
 assert_http /healthz 200
+# Provocar fallo de salud de la API en un release con el mismo esquema.
+# El test únicamente modifica su repositorio y daemon descartables.
+python3 - <<'PY2'
+from pathlib import Path
+p=Path("infra/nginx/default.conf.template")
+s=p.read_text().replace("    location /api/ {", "    location = /api/health { return 503; }\n    location /api/ {")
+p.write_text(s)
+PY2
+git add infra/nginx/default.conf.template
+git commit -m "E2E fallo controlado de salud"
+git push origin dev
+if ./deploy.sh deploy --ref origin/dev --yes; then fail "se aceptó un release no saludable"; fi
+[[ ! -e /e2e/deployments/recovery-required ]] || fail "rollback automático no completado"
+[[ "$(python3 -c 'import json; print(json.load(open("/e2e/deployments/current.json"))["release"])')" == "$RELEASE_SHA" ]] || fail "cambió el release activo tras fallo"
+./deploy.sh status
+assert_http /api/health 200
+[[ "$(docker exec "$PG_E2E" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT marca FROM e2e_adopcion WHERE id = 1;"')" == persistir ]] || fail "se perdieron datos tras rollback"
+printf 'OK rollback automático de aplicación, datos preservados\n'
+# Una migración real en el daemon desechable conserva los datos existentes.
+git restore --source="$RELEASE_SHA" -- infra/nginx/default.conf.template
+BASE_REV="$(python3 -c 'import json; print(json.load(open("/e2e/deployments/current.json"))["db_revision_after"])')"
+python3 - "$BASE_REV" <<'PY2'
+from pathlib import Path
+import sys
+Path("backend/alembic/versions/f00d_e2e_schema.py").write_text(
+    f"from alembic import op\nrevision = 'f00d'\ndown_revision = {sys.argv[1]!r}\nbranch_labels = None\ndepends_on = None\n"
+    "def upgrade():\n    op.execute('ALTER TABLE e2e_adopcion ADD COLUMN extra integer DEFAULT 7')\n"
+    "def downgrade():\n    op.execute('ALTER TABLE e2e_adopcion DROP COLUMN extra')\n"
+)
+PY2
+git add infra/nginx/default.conf.template backend/alembic/versions/f00d_e2e_schema.py
+git commit -m "E2E migración de esquema"
+git push origin dev
+./deploy.sh deploy --ref origin/dev --yes
+[[ "$(docker exec "$PG_E2E" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT marca, extra FROM e2e_adopcion WHERE id = 1;"')" == 'persistir|7' ]] || fail "migración no conservó datos"
+[[ "$(docker volume inspect "${PROJECT}_pgdata" --format '{{.CreatedAt}}')" == "$CREATED_AT_BEFORE" ]] || fail "migración recreó volumen"
+./deploy.sh status
+if ./deploy.sh rollback --yes; then fail "rollback incompatible con DB permitido"; fi
+printf 'OK migración real, datos preservados y rollback incompatible bloqueado\n'
+# Un error dentro de Alembic no permite reintentos ni downgrade automático.
+cat > backend/alembic/versions/f00e_e2e_failure.py <<'PY2'
+revision = "f00e"
+down_revision = "f00d"
+branch_labels = None
+depends_on = None
+def upgrade():
+    raise RuntimeError("fallo controlado E2E")
+def downgrade():
+    pass
+PY2
+git add backend/alembic/versions/f00e_e2e_failure.py
+git commit -m "E2E migración fallida"
+git push origin dev
+if ./deploy.sh deploy --ref origin/dev --yes; then fail "migración fallida reportó éxito"; fi
+[[ "$(python3 -c 'import json; print(json.load(open("/e2e/deployments/recovery-required"))["phase"])')" == migration ]] || fail "no se conservó fase crítica"
+if ./deploy.sh deploy --ref origin/dev --yes; then fail "reintento durante recuperación permitido"; fi
+[[ "$(docker exec "$PG_E2E" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT marca, extra FROM e2e_adopcion WHERE id = 1;"')" == 'persistir|7' ]] || fail "migración fallida alteró datos"
+printf 'OK fallo Alembic conserva marcador y bloquea reintentos\n'
+
 printf 'Residuos E2E (contenedores):\n'
 docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.ID}} {{.Names}} {{.Status}}'
 printf 'Residuos E2E (volúmenes):\n'
