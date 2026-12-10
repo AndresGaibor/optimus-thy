@@ -37,7 +37,7 @@ respaldo y volúmenes existentes. No imprime secretos.
    `optimus-thy_pgdata` sin `.env`. En esos casos aborta sin tocar datos.
 4. Genera `.env` desde `infra/deploy/env.produccion.plantilla` con contraseñas aleatorias,
    clave PII, credenciales S3, clave KMS y URL pública. Modo `600`.
-5. Copia `compose.server.example.yaml` como `compose.server.yaml` si no existe.
+5. Usa el overlay versionado del release; conserva `compose.server.yaml` local si existe (configuración personalizada, requiere revisión manual).
 6. Genera `infra/nginx/certs/dev.crt` y `dev.key` para el host; idempotente salvo `--forzar`.
 7. Crea `/etc/optimus-thy/backup.key` y `/var/backups/optimus-thy` con permisos restrictivos.
 8. Ejecuta `./deploy.sh check` y el primer `./deploy.sh deploy --yes`.
@@ -186,3 +186,41 @@ correo saliente desde Administración y probar autenticación, 2FA e inferencia
 con datos sintéticos. Para IA real, verificar dependencias de la arquitectura y
 los pesos autorizados (ia/scripts/descargar_modelos.py --destino var/modelos),
 configurar IA_INSTALAR_MODELOS=true antes del primer build y medir recursos.
+
+## Asistente y centro de operación
+
+Ejecutar como propietario del checkout, sin sudo:
+
+```bash
+./optimus.sh
+./instalar.sh --wizard
+./optimus.sh instalar --simular
+```
+
+El asistente solicita IPv4, puerto HTTPS interno, origen HTTPS público y
+política de actualizaciones. Muestra un resumen y solicita confirmación antes
+de ejecutar sudo. Si ya existe .env, no permite una instalación nueva.
+El instalador no interactivo sigue disponible; --sin-autoactualizar deja el
+timer pausado. El menú ofrece estado, comprobar, actualizar, reconstruir,
+respaldo, logs, pausa/reanudación y primer administrador. La opción recuperación
+solo muestra instrucciones; no restaura datos automáticamente.
+
+```bash
+./optimus.sh comprobar
+./optimus.sh actualizar
+./optimus.sh estado
+./optimus.sh respaldo
+./optimus.sh logs
+```
+
+Cambios de esquema: Alembic upgrade head con respaldo cifrado, control de head
+único y verificación posterior. Un cambio de la configuración de los servicios
+persistentes (incluido cambio de imagen de PostgreSQL o MinIO) se bloquea antes
+de migrar. El actualizador no recrea dichos contenedores al actualizar la app.
+Una actualización mayor de PostgreSQL requiere procedimiento de migración de
+motor, prueba de restauración y ventana de mantenimiento. Cambios manuales de
+.env u overlay requieren revisar configuración y respaldos de forma explícita.
+
+El sistema operativo no incluye OCR por ADR-020. No se eliminan contenedores
+heredados ni volúmenes automáticamente. Si hay un overlay local anterior que
+incluye OCR, revisar y adaptar antes de adoptar/actualizar.

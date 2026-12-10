@@ -4,7 +4,11 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="${APP_DIR:-$(cd -- "$SCRIPT_DIR/../.." && pwd)}"
 ENV_FILE="${ENV_FILE:-$APP_DIR/.env}"
-COMPOSE_SERVER="${COMPOSE_SERVER:-$APP_DIR/compose.server.yaml}"
+if [[ -f "$APP_DIR/compose.server.yaml" ]]; then
+  COMPOSE_SERVER="${COMPOSE_SERVER:-$APP_DIR/compose.server.yaml}"
+else
+  COMPOSE_SERVER="${COMPOSE_SERVER:-$APP_DIR/compose.server.example.yaml}"
+fi
 RELEASES_DIR="${RELEASES_DIR:-$APP_DIR/releases}"
 DEPLOYMENTS_DIR="${DEPLOYMENTS_DIR:-$APP_DIR/deployments}"
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-}"
@@ -80,6 +84,9 @@ compose() {
   [[ -n "$COMPOSE_PROJECT_NAME" ]] || die "COMPOSE_PROJECT_NAME vacío: carga/verifica el entorno antes de usar docker compose"
   local project_dir="${COMPOSE_PROJECT_DIR:-${RELEASE_DIR:-$APP_DIR}}"
   local project_compose_server="$COMPOSE_SERVER"
+  if [[ "$COMPOSE_SERVER" == "$APP_DIR/compose.server.example.yaml" ]]; then
+    project_compose_server="$project_dir/compose.server.example.yaml"
+  fi
   APP_DIR="$APP_DIR" RELEASE_DIR="$project_dir" RELEASE="${RELEASE:-}" \
     docker compose -p "$COMPOSE_PROJECT_NAME" --project-directory "$project_dir" --env-file "$ENV_FILE" \
       -f "$project_dir/docker-compose.yml" -f "$project_compose_server" "$@"
@@ -167,4 +174,15 @@ image_ids() {
   [[ -n "$IMAGE_PREFIX" ]] || die "IMAGE_PREFIX vacío: no se pueden calcular etiquetas de imagen"
   printf '{"backend":"%s-backend:%s","frontend":"%s-frontend:%s","ia":"%s-ia:%s"}' \
     "$IMAGE_PREFIX" "$release" "$IMAGE_PREFIX" "$release" "$IMAGE_PREFIX" "$release"
+}
+
+# A release can change app schema via Alembic; infrastructure changes require an
+# operator. Compare resolved persistent service configuration across releases.
+guard_persistent_changes() {
+  local previous="$1" target="$2" before after
+  [[ -n "$previous" ]] || return 0
+  [[ "$previous" =~ ^[0-9a-f]{40}$ && -d "$RELEASES_DIR/$previous" ]] || die "release previo no disponible"
+  before="$(RELEASE="$previous" RELEASE_DIR="$RELEASES_DIR/$previous" COMPOSE_PROJECT_DIR="$RELEASES_DIR/$previous" compose config --hash postgres storage)" || die "no se pudo verificar persistencia previa"
+  after="$(RELEASE="$target" RELEASE_DIR="$RELEASES_DIR/$target" COMPOSE_PROJECT_DIR="$RELEASES_DIR/$target" compose config --hash postgres storage)" || die "no se pudo verificar persistencia nueva"
+  [[ "$before" == "$after" ]] || die "cambió la configuración de PostgreSQL o MinIO; requiere mantenimiento planificado"
 }

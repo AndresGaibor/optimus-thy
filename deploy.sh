@@ -117,7 +117,7 @@ show_status() {
   else
     log "salud: no comprobada (sin release actual y/o entorno no verificado)"
   fi
-  [[ "$health_ok" == true || -z "$release" ]] || true
+  [[ "$health_ok" == true ]]
 }
 
 SCRIPT_DIR="$ROOT/infra/deploy"
@@ -200,9 +200,15 @@ PY
     [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$image_ids")" -eq 3 ]] || die "no se registraron todos los IDs de imagen"
     previous=''
     [[ -f "$DEPLOYMENTS_DIR/current.json" ]] && previous="$(json_get "$DEPLOYMENTS_DIR/current.json" release 2>/dev/null || true)"
+    guard_persistent_changes "$previous" "$sha"
     if stack_has_postgres; then
       running_services="$(compose ps --status running --services)" || die "no se pudo consultar el estado del stack"
       grep -Fxq postgres <<<"$running_services" || die "Postgres existe pero no está corriendo; no se migrará una base detenida"
+      grep -Fxq storage <<<"$running_services" || die "MinIO no está corriendo"
+      for service in postgres storage; do
+        cid="$(compose ps -q "$service")"
+        [[ -n "$cid" && "$(docker inspect --format '{{.State.Health.Status}}' "$cid")" == healthy ]] || die "$service no saludable"
+      done
       backup_json="$(run_backup)"
       log "respaldo previo verificado"
     else

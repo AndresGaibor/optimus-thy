@@ -42,6 +42,19 @@ else
   fail "instalador: salida inesperada: $salida_instalar"
 fi
 
+# El wizard debe mostrar la configuración sin crear secretos ni ejecutar Docker.
+salida_wizard="$(printf '100.64.0.1\n18443\nhttps://100.64.0.1:18443\nn\n' | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+if [[ "$salida_wizard" == *"SIMULACIÓN"* && "$salida_wizard" == *"autoactualización=false"* ]]; then
+  ok "wizard: simulación y autoactualización pausada"
+else
+  fail "wizard: salida inesperada"
+fi
+if "$ROOT/instalar.sh" --simular --usuario "$(id -un)" --ip 999.0.0.1 >/dev/null 2>&1; then
+  fail "instalador aceptó IP inválida"
+else
+  ok "instalador rechaza IP inválida"
+fi
+
 # --- Repositorio temporal -----------------------------------------------
 mkdir -p "$REPO/deployments" "$REPO/logs"
 cp "$ROOT/actualizar.sh" "$REPO/actualizar.sh"

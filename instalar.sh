@@ -18,6 +18,8 @@ HTTPS_PORT_EXPLICIT=false
 APP_USER=""
 SIN_DOCKER=false
 SIMULAR=false
+AUTO_UPDATE=true
+if [[ "${1:-}" == --wizard ]]; then shift; exec "$ROOT/optimus.sh" instalar "$@"; fi
 
 log() { printf '[instalar] %s\n' "$*"; }
 warn() { printf '[instalar] AVISO: %s\n' "$*" >&2; }
@@ -27,7 +29,8 @@ usage() {
   cat <<'EOF'
 Uso: sudo ./instalar.sh [--perfil labturingserver] [--url URL] [--ip IP]
                         [--https-port 18443] [--usuario USUARIO]
-                        [--sin-docker] [--simular]
+                        [--sin-docker] [--sin-autoactualizar] [--simular]
+       ./instalar.sh --wizard
 
   --perfil labturingserver  usuario ubuntu y puerto 18443 por defecto
   --url URL                 URL pública HTTPS (por defecto https://<ip>:<puerto>)
@@ -35,6 +38,8 @@ Uso: sudo ./instalar.sh [--perfil labturingserver] [--url URL] [--ip IP]
   --https-port PUERTO       puerto HTTPS del borde (18443)
   --usuario USUARIO         dueño del checkout y de los contenedores (ubuntu)
   --sin-docker              no instala Docker; exige que ya esté disponible
+  --sin-autoactualizar      deja pausado el timer de actualizaciones
+  --wizard                  instalación guiada (ejecutar sin sudo)
   --simular                 valida y muestra el plan sin escribir ni ejecutar nada
 
 El instalador opera sobre el checkout que lo contiene. Clona el repo en la ruta
@@ -50,6 +55,7 @@ while (($#)); do
     --https-port) (($# >= 2)) || die "--https-port requiere un valor"; HTTPS_PORT="$2"; HTTPS_PORT_EXPLICIT=true; shift 2 ;;
     --usuario) (($# >= 2)) || die "--usuario requiere un valor"; APP_USER="$2"; shift 2 ;;
     --sin-docker) SIN_DOCKER=true; shift ;;
+    --sin-autoactualizar) AUTO_UPDATE=false; shift ;;
     --simular) SIMULAR=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "argumento desconocido: $1" ;;
@@ -60,16 +66,16 @@ case "$PERFIL" in
   ""|labturingserver) ;;
   *) die "perfil desconocido: $PERFIL (usa labturingserver)" ;;
 esac
-[[ "$HTTPS_PORT" =~ ^[0-9]+$ ]] || die "puerto inválido: $HTTPS_PORT"
+if [[ ! "$HTTPS_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( HTTPS_PORT > 65535 )); then die "puerto inválido"; fi
 
 if [[ -n "$PUBLIC_URL" ]]; then
-  [[ "$PUBLIC_URL" == https://* ]] || die "--url debe empezar por https://"
+  [[ "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[1-9][0-9]{0,4})?$ ]] || die "--url debe ser un origen HTTPS sin ruta ni credenciales"
   resto="${PUBLIC_URL#https://}"
   hostpuerto="${resto%%/*}"
   if [[ "$hostpuerto" == *:* ]]; then
     host="${hostpuerto%:*}"
     url_port="${hostpuerto##*:}"
-    [[ "$url_port" =~ ^[0-9]+$ ]] || die "puerto inválido en --url: $url_port"
+    if [[ ! "$url_port" =~ ^[1-9][0-9]{0,4}$ ]] || (( url_port > 65535 )); then die "puerto inválido en --url"; fi
     if [[ "$HTTPS_PORT_EXPLICIT" == true && "$url_port" != "$HTTPS_PORT" ]]; then
       die "--https-port ($HTTPS_PORT) no coincide con el puerto de --url ($url_port)"
     fi
@@ -91,7 +97,11 @@ if [[ -z "$IP" ]]; then
     IP="${ips[0]}"
   fi
 fi
-[[ "$IP" =~ ^[0-9a-fA-F:.]+$ ]] || die "IP inválida: $IP"
+[[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "IP IPv4 inválida"
+IFS=. read -r -a octets <<<"$IP"
+for octet in "${octets[@]}"; do
+  if [[ ! "$octet" =~ ^(0|[1-9][0-9]{0,2})$ ]] || (( octet > 255 )); then die "IP IPv4 inválida"; fi
+done
 [[ -n "$PUBLIC_URL" ]] || PUBLIC_URL="https://$IP:$HTTPS_PORT"
 [[ -n "$host" ]] || host="${PUBLIC_URL#https://}"
 host="${host%%:*}"
@@ -118,6 +128,7 @@ if [[ "$SIMULAR" == true ]]; then
   IP=$IP
   HTTPS_PORT=$HTTPS_PORT
   perfil=${PERFIL:-ninguno}
+  autoactualización=$AUTO_UPDATE
   acciones: paquetes base; Docker si falta; guarda de adopción; .env si falta;
   certificado si falta; clave y directorio de respaldo; deploy.sh check;
   primer deploy si no hay release; unidades de respaldo y actualización.
@@ -126,6 +137,10 @@ EOF
 fi
 
 [[ "$EUID" -eq 0 ]] || die "ejecuta con sudo: sudo ./instalar.sh ..."
+# Validar antes de instalar paquetes o generar secretos.
+[[ "$(stat -c %u "$APP_DIR")" == "$(id -u "$APP_USER")" ]] || die "checkout de otro usuario"
+[[ "$(runuser -u "$APP_USER" -- git -C "$APP_DIR" symbolic-ref --short HEAD)" == main ]] || die "instala desde main"
+[[ -z "$(runuser -u "$APP_USER" -- git -C "$APP_DIR" status --porcelain --untracked-files=no)" ]] || die "checkout con cambios locales"
 
 # --- Sistema operativo ---------------------------------------------------
 # shellcheck source=/dev/null
@@ -245,9 +260,7 @@ chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
 
 # --- Overlay -------------------------------------------------------------
 if [[ ! -f "$APP_DIR/compose.server.yaml" ]]; then
-  log "creando compose.server.yaml desde el ejemplo"
-  install -m 0644 -o "$APP_USER" -g "$APP_USER" \
-    "$APP_DIR/compose.server.example.yaml" "$APP_DIR/compose.server.yaml"
+  log "overlay gestionado por release; no se congela una copia local"
 else
   log "conservando compose.server.yaml existente"
   if ! grep -Eq '^  worker:' "$APP_DIR/compose.server.yaml"; then
@@ -311,7 +324,12 @@ instalar_unidad "$SYSTEMD_SRC/optimus-thy-respaldo.timer"
 instalar_unidad "$SYSTEMD_SRC/optimus-thy-actualizar.service"
 instalar_unidad "$SYSTEMD_SRC/optimus-thy-actualizar.timer"
 systemctl daemon-reload
-systemctl enable --now optimus-thy-respaldo.timer optimus-thy-actualizar.timer
+systemctl enable --now optimus-thy-respaldo.timer
+if [[ "$AUTO_UPDATE" == true ]]; then
+  systemctl enable --now optimus-thy-actualizar.timer
+else
+  systemctl disable --now optimus-thy-actualizar.timer
+fi
 
 release_actual=""
 [[ -f "$APP_DIR/deployments/current.json" ]] && \
@@ -324,9 +342,10 @@ cat <<EOF
   APP_DIR:        $APP_DIR
   release:        ${release_actual:-sin release}
   estado:         ./deploy.sh status
-  actualización:  ./actualizar.sh --check
+  mantenimiento:  ./optimus.sh
+  actualización:  ./optimus.sh actualizar
   logs:           journalctl -u optimus-thy-actualizar -n 50
   secretos:       $APP_DIR/.env (600) y /etc/optimus-thy/backup.key (600)
 
-El timer revisa origin/main cada 30 minutos y autoriza migraciones con respaldo previo.
+Autoactualización habilitada: $AUTO_UPDATE. Periodicidad: 30 minutos; migraciones con respaldo previo.
 EOF
