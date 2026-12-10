@@ -35,7 +35,7 @@ assert_llamadas() {
 }
 
 # --- Simulador del instalador -------------------------------------------
-salida_instalar="$("$ROOT/instalar.sh" --simular --perfil labturingserver --ip 100.64.0.1 2>&1)"
+salida_instalar="$("$ROOT/instalar.sh" --simular --perfil labturingserver --usuario "$(id -un)" --ip 100.64.0.1 2>&1)"
 if [[ "$salida_instalar" == *"PUBLIC_URL=https://100.64.0.1:18443"* && "$salida_instalar" == *"SIMULACIÓN"* ]]; then
   ok "instalador: simulación sin efectos"
 else

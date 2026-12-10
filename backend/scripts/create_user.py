@@ -22,7 +22,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--correo", required=True)
     parser.add_argument("--rol", required=True)
     parser.add_argument("--institucion", required=True, help="Nombre/código de institución")
-    parser.add_argument("--create-only", action="store_true", help="No modificar usuarios existentes")
+    parser.add_argument(
+        "--create-only", action="store_true", help="No modificar usuarios existentes"
+    )
     args = parser.parse_args(argv)
 
     password = getpass.getpass("Contraseña: ")

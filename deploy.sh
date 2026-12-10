@@ -179,7 +179,7 @@ case "$command_name" in
     sha="$(preflight "$REF")"
     export RELEASE="$sha"
     export RELEASE_DIR="$RELEASES_DIR/$sha"
-    build_output="$(build_release "$sha")"
+    build_output="$(build_release "$sha")" || die "falló la construcción"
     [[ "$(printf '%s\n' "$build_output" | wc -l)" -eq 4 ]] || die "build no devolvió exactamente cuatro imágenes"
     image_ids='{}'
     while IFS='=' read -r service image_id; do
