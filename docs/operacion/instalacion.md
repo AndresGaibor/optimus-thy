@@ -170,3 +170,19 @@ atómica entre PostgreSQL y MinIO; para migraciones incompatibles planificar
 ventana sin escrituras y una restauración ensayada. Mantener clave y .env fuera
 del repo con copia custodiada; configurar copia externa cifrada y alertas.
 Vigilar espacio de Docker y releases; no usar prune global en hosts compartidos.
+
+### Primer administrador (solo instalación nueva)
+
+Cuando la base esté migrada, desde el host con acceso Docker autorizado:
+
+```bash
+docker exec -it optimus-thy-backend-1 python -m scripts.create_user \
+  --correo admin@institucion.example --rol admin --institucion ESPOCH --create-only
+```
+
+Usar correo e institución autorizados; la contraseña se solicita sin eco. No
+repetir sobre un usuario existente ni usar cuentas de demostración. Configurar
+correo saliente desde Administración y probar autenticación, 2FA e inferencia
+con datos sintéticos. Para IA real, verificar dependencias de la arquitectura y
+los pesos autorizados (ia/scripts/descargar_modelos.py --destino var/modelos),
+configurar IA_INSTALAR_MODELOS=true antes del primer build y medir recursos.
