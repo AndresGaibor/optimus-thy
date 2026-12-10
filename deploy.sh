@@ -64,16 +64,19 @@ PY
 stack_has_postgres() {
   local rows
   verify_environment
-  rows="$(compose ps -a --format json)"
-  python3 - "$rows" <<'PY'
+  rows="$(compose ps -a --format json)" || die "no se pudo detectar el estado de PostgreSQL"
+  local present
+  present="$(python3 - "$rows" <<'PY'
 import json, sys
 raw = sys.argv[1].strip()
 if raw:
     try: rows = json.loads(raw)
     except json.JSONDecodeError: rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
 else: rows = []
-raise SystemExit(0 if any(row.get('Service', row.get('service')) == 'postgres' for row in rows) else 1)
+print('yes' if any(row.get('Service', row.get('service')) == 'postgres' for row in rows) else 'no')
 PY
+)" || die "estado de Docker Compose ilegible"
+  [[ "$present" == yes ]]
 }
 
 show_status() {
@@ -212,6 +215,12 @@ PY
       backup_json="$(run_backup)"
       log "respaldo previo verificado"
     else
+      [[ -z "$previous" ]] || die "release registrado pero PostgreSQL ausente: no se inicializa una base nueva"
+      for volume in "${COMPOSE_PROJECT_NAME}_pgdata" "${COMPOSE_PROJECT_NAME}_miniodata"; do
+        if docker volume inspect "$volume" >/dev/null 2>&1; then
+          die "volumen existente sin PostgreSQL activo ($volume): usa el procedimiento de recuperación"
+        fi
+      done
       log "primer despliegue: inicializando postgres y storage antes de migrar; se omite el backup"
       compose up -d --no-build --wait --wait-timeout 180 postgres storage
     fi

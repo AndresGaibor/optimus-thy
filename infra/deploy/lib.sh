@@ -179,10 +179,14 @@ image_ids() {
 # A release can change app schema via Alembic; infrastructure changes require an
 # operator. Compare resolved persistent service configuration across releases.
 guard_persistent_changes() {
-  local previous="$1" target="$2" before after
+  local previous="$1" target="$2" before after hashes
   [[ -n "$previous" ]] || return 0
   [[ "$previous" =~ ^[0-9a-f]{40}$ && -d "$RELEASES_DIR/$previous" ]] || die "release previo no disponible"
-  before="$(RELEASE="$previous" RELEASE_DIR="$RELEASES_DIR/$previous" COMPOSE_PROJECT_DIR="$RELEASES_DIR/$previous" compose config --hash postgres storage)" || die "no se pudo verificar persistencia previa"
-  after="$(RELEASE="$target" RELEASE_DIR="$RELEASES_DIR/$target" COMPOSE_PROJECT_DIR="$RELEASES_DIR/$target" compose config --hash postgres storage)" || die "no se pudo verificar persistencia nueva"
+  before="$(RELEASE="$previous" RELEASE_DIR="$RELEASES_DIR/$previous" COMPOSE_PROJECT_DIR="$RELEASES_DIR/$previous" compose config --hash postgres,storage)" || die "no se pudo verificar persistencia previa"
+  after="$(RELEASE="$target" RELEASE_DIR="$RELEASES_DIR/$target" COMPOSE_PROJECT_DIR="$RELEASES_DIR/$target" compose config --hash postgres,storage)" || die "no se pudo verificar persistencia nueva"
+  for hashes in "$before" "$after"; do
+    grep -Eq '^postgres [0-9a-f]{64}$' <<<"$hashes" || die "no se obtuvo hash de PostgreSQL"
+    grep -Eq '^storage [0-9a-f]{64}$' <<<"$hashes" || die "no se obtuvo hash de MinIO"
+  done
   [[ "$before" == "$after" ]] || die "cambió la configuración de PostgreSQL o MinIO; requiere mantenimiento planificado"
 }

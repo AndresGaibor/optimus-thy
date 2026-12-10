@@ -46,3 +46,31 @@ if grep -Fxq ocr <<<"$servicios"; then
   exit 1
 fi
 printf 'OK\n'
+
+# Validar cambios de motor/almacenamiento sin iniciar contenedores.
+FIX="$(mktemp -d)"
+trap 'rm -f "$TMP"; rm -rf "$FIX"' EXIT
+old=1111111111111111111111111111111111111111
+new=2222222222222222222222222222222222222222
+mkdir -p "$FIX/$old" "$FIX/$new"
+for sha in "$old" "$new"; do
+  cp "$ROOT/docker-compose.yml" "$ROOT/compose.server.example.yaml" "$FIX/$sha/"
+done
+run_guard() {
+  APP_DIR="$ROOT" RELEASES_DIR="$FIX" ENV_FILE="$TMP" \
+    COMPOSE_SERVER="$ROOT/compose.server.example.yaml" \
+    bash -c 'source "$1/infra/deploy/lib.sh"; load_env; guard_persistent_changes "$2" "$3"' _ "$ROOT" "$old" "$new"
+}
+run_guard
+printf 'OK: servicios persistentes sin cambios\n'
+sed -i 's/image: postgres:16-alpine/image: postgres:17-alpine/' "$FIX/$new/docker-compose.yml"
+if run_guard; then
+  printf 'ERROR: se permitió cambiar PostgreSQL\n' >&2; exit 1
+fi
+printf 'OK: cambio de PostgreSQL bloqueado\n'
+cp "$ROOT/docker-compose.yml" "$FIX/$new/docker-compose.yml"
+sed -i 's|image: bitnamilegacy/minio@.*|image: minio/minio:latest|' "$FIX/$new/docker-compose.yml"
+if run_guard; then
+  printf 'ERROR: se permitió cambiar MinIO\n' >&2; exit 1
+fi
+printf 'OK: cambio de MinIO bloqueado\n'
