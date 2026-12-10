@@ -68,6 +68,8 @@ services:
       PURGA_HABILITADA: ${PURGA_HABILITADA:-false}
       CONSENTIMIENTO_REQUERIDO: ${CONSENTIMIENTO_REQUERIDO:-true}
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://tiroides2.andresgaibor.com}
+      S3_PRESIGNED_SECONDS: ${S3_PRESIGNED_SECONDS:-3600}
       IA_URL: ${IA_URL:-http://ia:8002}
       IA_TIMEOUT_SEGUNDOS: ${IA_TIMEOUT_SEGUNDOS:-120}
       MODELOS_DIR: /modelos
@@ -166,7 +168,10 @@ services:
     environment:
       HTTPS_PORT: "${HTTPS_PORT:-18443}"
       HTTP_PORT: "${HTTP_PORT:-8080}"
-      NGINX_ENVSUBST_FILTER: "^(HTTPS_PORT|HTTP_PORT)$"
+      S3_BUCKET: ${S3_BUCKET:-optimus}
+      ACCESS_PUBLIC_HOST: ${ACCESS_PUBLIC_HOST:-localhost}
+      ACCESS_ALLOW_OTHER_HOSTS: ${ACCESS_ALLOW_OTHER_HOSTS:-1}
+      NGINX_ENVSUBST_FILTER: "^(HTTPS_PORT|HTTP_PORT|S3_BUCKET|ACCESS_PUBLIC_HOST|ACCESS_ALLOW_OTHER_HOSTS)$"
     volumes:
       - ./infra/nginx:/etc/nginx/templates:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro

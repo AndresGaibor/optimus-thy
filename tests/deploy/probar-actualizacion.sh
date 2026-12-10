@@ -43,12 +43,21 @@ else
 fi
 
 # El wizard debe mostrar la configuración sin crear secretos ni ejecutar Docker.
-salida_wizard="$(printf '100.64.0.1\n18443\nhttps://100.64.0.1:18443\nn\n' | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+salida_wizard="$(printf 'direct\n100.64.0.1\n18443\nhttps://100.64.0.1:18443\nn\n' | "$ROOT/optimus.sh" instalar --simular 2>&1)"
 if [[ "$salida_wizard" == *"SIMULACIÓN"* && "$salida_wizard" == *"autoactualización=false"* ]]; then
   ok "wizard: simulación y autoactualización pausada"
 else
   fail "wizard: salida inesperada"
 fi
+for mode in tailnet cloudflare; do
+  if [[ "$mode" == tailnet ]]; then url=https://optimus.example.ts.net; else url=https://optimus.example.org; fi
+  salida_acceso="$(printf '%s\n%s\nn\n' "$mode" "$url" | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+  if [[ "$salida_acceso" == *"acceso=$mode"* && "$salida_acceso" == *"IP=127.0.0.1"* ]]; then
+    ok "wizard: $mode con origen privado"
+  else
+    fail "wizard: modo $mode"
+  fi
+done
 if "$ROOT/instalar.sh" --simular --usuario "$(id -un)" --ip 999.0.0.1 >/dev/null 2>&1; then
   fail "instalador aceptó IP inválida"
 else

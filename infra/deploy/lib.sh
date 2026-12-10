@@ -72,6 +72,15 @@ load_env() {
   local models="${IA_MODELOS_DIR:-$APP_DIR/var/modelos}"
   [[ "$models" == /* ]] || models="$APP_DIR/$models"
   export IA_MODELOS_DIR="$models"
+  # Los conectores deben conservar el Host canónico; no aceptar la URL anterior.
+  ACCESS_PUBLIC_HOST="${PUBLIC_URL#https://}"
+  ACCESS_ALLOW_OTHER_HOSTS=1
+  if [[ "${ACCESS_MODE:-direct}" != direct ]]; then
+    [[ "$ACCESS_PUBLIC_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9]+$ ]] || die "host canónico inválido"
+    [[ "$TAILSCALE_IP" == 127.0.0.1 ]] || die "origen proxy debe quedar en loopback"
+    ACCESS_ALLOW_OTHER_HOSTS=0
+  fi
+  export ACCESS_PUBLIC_HOST ACCESS_ALLOW_OTHER_HOSTS
 }
 
 lock_deploy() {
@@ -99,10 +108,10 @@ verify_compose_target() {
   export RELEASE="${RELEASE:-preflight}"
   export RELEASE_DIR="${RELEASE_DIR:-$APP_DIR}"
   compose_json="$(compose config --format json)" || die "docker compose config falló al verificar el target"
-  python3 - "$compose_json" "$COMPOSE_PROJECT_NAME" "$COMPOSE_NETWORK" "$IMAGE_PREFIX" "$TAILSCALE_IP" "${HTTPS_PORT:-18443}" "${S3_PUBLIC_PORT:-9100}" <<'PY'
+  python3 - "$compose_json" "$COMPOSE_PROJECT_NAME" "$COMPOSE_NETWORK" "$IMAGE_PREFIX" "$TAILSCALE_IP" "${HTTPS_PORT:-18443}" "${S3_PUBLIC_PORT:-9100}" "${ORIGIN_HTTP_PORT:-18081}" <<'PY'
 import json, sys
 config = json.loads(sys.argv[1])
-project, network, prefix, edge_ip, edge_port, s3_port = sys.argv[2:]
+project, network, prefix, edge_ip, edge_port, s3_port, origin_port = sys.argv[2:]
 if config.get('name') != project:
     raise SystemExit(f"compose name={config.get('name')!r} no coincide con COMPOSE_PROJECT_NAME={project!r}")
 networks = config.get('networks') or {}
@@ -133,7 +142,7 @@ for name, service in services.items():
         host_ip = str(port.get('host_ip') or port.get('hostIp') or '')
         pub = str(port.get('published') or port.get('target') or '')
         published.append((name, host_ip, pub))
-expected_ports = {('edge', edge_ip, edge_port), ('storage', '127.0.0.1', s3_port)}
+expected_ports = {('edge', edge_ip, edge_port), ('edge', '127.0.0.1', origin_port), ('storage', '127.0.0.1', s3_port)}
 if set(published) != expected_ports or len(published) != len(expected_ports):
     raise SystemExit(f"solo edge y storage loopback pueden publicar; esperado={sorted(expected_ports)!r} publicado={published!r}")
 PY

@@ -19,6 +19,7 @@ APP_USER=""
 SIN_DOCKER=false
 SIMULAR=false
 AUTO_UPDATE=true
+ACCESS_MODE=direct
 if [[ "${1:-}" == --wizard ]]; then shift; exec "$ROOT/optimus.sh" instalar "$@"; fi
 
 log() { printf '[instalar] %s\n' "$*"; }
@@ -27,12 +28,13 @@ die() { printf '[instalar] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-Uso: sudo ./instalar.sh [--perfil labturingserver] [--url URL] [--ip IP]
+Uso: sudo ./instalar.sh [--perfil labturingserver] [--acceso direct|tailnet|cloudflare] [--url URL] [--ip IP]
                         [--https-port 18443] [--usuario USUARIO]
                         [--sin-docker] [--sin-autoactualizar] [--simular]
        ./instalar.sh --wizard
 
   --perfil labturingserver  usuario ubuntu y puerto 18443 por defecto
+  --acceso MODO             direct (legado), tailnet o cloudflare (loopback)
   --url URL                 URL pública HTTPS (por defecto https://<ip>:<puerto>)
   --ip IP                   IP de la tailnet; si falta se lee de `tailscale ip -4`
   --https-port PUERTO       puerto HTTPS del borde (18443)
@@ -49,6 +51,7 @@ EOF
 
 while (($#)); do
   case "$1" in
+    --acceso) (($# >= 2)) || die "--acceso requiere valor"; ACCESS_MODE="$2"; shift 2 ;;
     --perfil) (($# >= 2)) || die "--perfil requiere un valor"; PERFIL="$2"; shift 2 ;;
     --url) (($# >= 2)) || die "--url requiere un valor"; PUBLIC_URL="$2"; shift 2 ;;
     --ip) (($# >= 2)) || die "--ip requiere un valor"; IP="$2"; shift 2 ;;
@@ -68,6 +71,16 @@ case "$PERFIL" in
 esac
 if [[ ! "$HTTPS_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( HTTPS_PORT > 65535 )); then die "puerto inválido"; fi
 
+case "$ACCESS_MODE" in
+  direct) ;;
+  tailnet|cloudflare)
+    [[ -n "$PUBLIC_URL" && "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || die "indica --url https://dominio sin puerto"
+    [[ -z "$IP" || "$IP" == 127.0.0.1 ]] || die "modo proxy solo permite loopback"
+    IP=127.0.0.1
+    if [[ "$ACCESS_MODE" == tailnet ]]; then [[ "$PUBLIC_URL" == *.ts.net ]] || die "tailnet requiere nombre MagicDNS .ts.net"; fi
+    ;;
+  *) die "modo de acceso inválido" ;;
+esac
 if [[ -n "$PUBLIC_URL" ]]; then
   [[ "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[1-9][0-9]{0,4})?$ ]] || die "--url debe ser un origen HTTPS sin ruta ni credenciales"
   resto="${PUBLIC_URL#https://}"
@@ -127,6 +140,7 @@ if [[ "$SIMULAR" == true ]]; then
   host=$host
   IP=$IP
   HTTPS_PORT=$HTTPS_PORT
+  acceso=$ACCESS_MODE
   perfil=${PERFIL:-ninguno}
   autoactualización=$AUTO_UPDATE
   acciones: paquetes base; Docker si falta; guarda de adopción; .env si falta;
@@ -181,6 +195,8 @@ if ! docker compose version >/dev/null 2>&1; then
   apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   systemctl enable --now docker
 fi
+systemctl enable --now docker
+if [[ "$ACCESS_MODE" != direct ]]; then "$ROOT/infra/deploy/access-tools.sh" "$ACCESS_MODE"; fi
 compose_ver="$(docker compose version --short 2>/dev/null || true)"
 compose_ver="${compose_ver#v}"
 IFS=. read -r comp_major comp_minor comp_patch <<<"$compose_ver"
@@ -235,6 +251,7 @@ if [[ ! -f "$APP_DIR/.env" ]]; then
     '@@S3_SECRET_KEY@@' "$s3_secret" \
     '@@MINIO_KMS_SECRET_KEY@@' "$kms_key" \
     '@@PUBLIC_URL@@' "$PUBLIC_URL" \
+    '@@ACCESS_MODE@@' "$ACCESS_MODE" \
     '@@IP@@' "$IP" \
     '@@HTTPS_PORT@@' "$HTTPS_PORT" <<'PY'
 import re

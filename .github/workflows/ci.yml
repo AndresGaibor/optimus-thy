@@ -335,9 +335,13 @@ jobs:
           docker run --rm \
             --add-host backend:127.0.0.1 \
             --add-host frontend:127.0.0.1 \
+            --add-host storage:127.0.0.1 \
             -e HTTPS_PORT=18443 \
             -e HTTP_PORT=8080 \
-            -e NGINX_ENVSUBST_FILTER='^(HTTPS_PORT|HTTP_PORT)$' \
+            -e S3_BUCKET=optimus \
+            -e ACCESS_PUBLIC_HOST=localhost \
+            -e ACCESS_ALLOW_OTHER_HOSTS=1 \
+            -e NGINX_ENVSUBST_FILTER='^(HTTPS_PORT|HTTP_PORT|S3_BUCKET|ACCESS_PUBLIC_HOST|ACCESS_ALLOW_OTHER_HOSTS)$' \
             -v "$PWD/infra/nginx:/etc/nginx/templates:ro" \
             -v "$PWD/infra/nginx/certs:/etc/nginx/certs:ro" \
             nginx:1.27-alpine nginx -t

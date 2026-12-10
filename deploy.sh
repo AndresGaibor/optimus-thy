@@ -168,7 +168,7 @@ case "$command_name" in
     load_env
     verify_environment
     confirm
-    [[ ! -e "$DEPLOYMENTS_DIR/recovery-required" ]] || die "recuperación pendiente; revisar $DEPLOYMENTS_DIR/recovery-required"
+    [[ ! -e "$DEPLOYMENTS_DIR/recovery-required" && ! -e "$DEPLOYMENTS_DIR/access-recovery-required" ]] || die "recuperación pendiente; revisar $DEPLOYMENTS_DIR/recovery-required"
     declare -g MIGRATION_STARTED=false
     recovery_notice() {
       local status=$?

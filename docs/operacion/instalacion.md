@@ -224,3 +224,56 @@ motor, prueba de restauración y ventana de mantenimiento. Cambios manuales de
 El sistema operativo no incluye OCR por ADR-020. No se eliminan contenedores
 heredados ni volúmenes automáticamente. Si hay un overlay local anterior que
 incluye OCR, revisar y adaptar antes de adoptar/actualizar.
+
+
+## Acceso privado: Tailscale o Cloudflare Tunnel
+
+El wizard ofrece tailnet, cloudflare y direct (legado). Instala Docker Engine,
+Compose, paquetes base y el conector elegido si faltan. En los modos proxy
+el origen HTTP queda en 127.0.0.1:18081; el conector termina HTTPS.
+No abrir puertos OCI/Internet de PostgreSQL, MinIO, backend ni del origen local.
+El borde valida el dominio canónico.
+
+### Tailscale
+
+1. Seleccionar tailnet. Si el equipo aún no pertenece a la red, ejecutar
+   `sudo ./infra/deploy/access-tools.sh tailnet` y `sudo tailscale up`;
+   completar la autorización del propietario.
+2. Habilitar MagicDNS y HTTPS en la consola. Usar el nombre real .ts.net.
+3. Revisar `tailscale serve status`. Solo si no hay una ruta raíz incompatible,
+   ejecutar `sudo tailscale serve --bg --https=443 http://127.0.0.1:18081`.
+   No usar Funnel. Restringir acceso mediante grants/ACL a personal autorizado.
+4. Probar desde otro dispositivo autorizado.
+
+### Cloudflare
+
+1. Seleccionar cloudflare e indicar el dominio HTTPS sin puerto ni ruta.
+2. Antes de publicar, crear Cloudflare Access con usuarios permitidos y MFA.
+3. En el túnel existente agregar un hostname hacia HTTP 127.0.0.1:18081.
+   Requiere cloudflared instalado en el mismo host (no otro servidor ni
+   un contenedor aislado). Mantener el Host original.
+4. Habilitar Protect with Access y desactivar caché de la aplicación e imágenes.
+   Si el conector no está conectado, utilizar el comando oficial de instalación
+   del servicio proporcionado por su panel de Cloudflare. No compartir tokens.
+5. Probar con navegador autorizado y no autorizado. Revisar tratamiento de
+   datos clínicos antes de exponer el sistema.
+
+### Cambiar acceso
+
+Ejecutar `./optimus.sh acceso`, elegir modo y URL. Se conserva una copia
+privada de .env; cambian URL, CORS, enlaces de correo y endpoint firmado.
+Solo backend y edge pueden recrearse. No se toca PostgreSQL ni MinIO.
+Si falla la salud local se intenta restaurar configuración anterior; ante
+fallo de recuperación queda un marcador que impide nuevos despliegues.
+Configurar el nuevo conector y retirar la ruta antigua después de comprobar
+el acceso. Las cookies no migran de dominio. La prueba local no verifica
+DNS, identidad, permisos ni conectividad externa.
+
+La ruta del bucket admite solo GET/HEAD con firma S3 temporal.
+No publicar puerto 9100 ni consola MinIO; no cachear archivos.
+
+Referencias oficiales:
+https://tailscale.com/docs/solutions/host-private-server-docker
+https://tailscale.com/docs/reference/tailscale-cli/serve
+https://developers.cloudflare.com/tunnel/get-started/
+https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/

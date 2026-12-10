@@ -188,7 +188,7 @@ if [[ "$LAST_SEEN" != "$target" ]]; then
 fi
 LAST_SEEN="$target"
 
-if [[ -f "$STATE_DIR/recovery-required" ]]; then
+if [[ -f "$STATE_DIR/recovery-required" || -f "$STATE_DIR/access-recovery-required" ]]; then
   finish "error" "recuperación pendiente: revisar deployments/recovery-required; no se reintenta automáticamente" "$current" "$target"
 fi
 if [[ "$SOLO_CHECK" == false && "$SI" == false && "$FORCE" == false ]] && (( now_epoch < NEXT_ATTEMPT )); then

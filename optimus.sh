@@ -21,6 +21,7 @@ OPTIMUS-THY | Instalación y mantenimiento
   ./optimus.sh pausar           pausar autoactualización
   ./optimus.sh reanudar         reanudar autoactualización
   ./optimus.sh admin            aprovisionar primer administrador
+  ./optimus.sh acceso           configurar tailnet o dominio sin tocar datos
   ./optimus.sh recuperar        instrucciones de recuperación (solo lectura)
 
 Ejecuta como dueño del checkout; sudo se solicita para acciones de sistema.
@@ -39,7 +40,7 @@ approve() {
   [[ "${answer,,}" == s || "${answer,,}" == si ]]
 }
 install_wizard() {
-  local simulate=false ip guess port url auto user
+  local simulate=false ip guess port url auto user mode dns
   case "${1:-}" in '') ;; --simular) simulate=true ;; *) die "opción no válida" ;; esac
   [[ "$simulate" == true || -t 0 ]] || die "usa terminal interactiva o instalar.sh con parámetros"
   [[ ! -e .env ]] || die "ya existe .env; no se sobrescribe. Usa estado o recuperación."
@@ -49,14 +50,35 @@ install_wizard() {
   guess="$(tailscale ip -4 2>/dev/null | head -1 || true)"
   note "OPTIMUS-THY | Asistente de instalación"
   note "1/4 · Red privada o proxy HTTPS. PostgreSQL y MinIO quedan privados."
-  ip="$(ask 'IP IPv4 del servidor (Tailscale o loopback para proxy local)' "${guess:-127.0.0.1}")"
-  port="$(ask 'Puerto HTTPS interno' 18443)"
-  url="$(ask 'URL pública HTTPS (sin ruta)' "https://$ip:$port")"
+  mode="$(ask 'Acceso (tailnet/cloudflare/direct)' tailnet)"
+  case "$mode" in
+    direct)
+      ip="$(ask 'IPv4 privada del servidor' "${guess:-127.0.0.1}")"
+      port="$(ask 'Puerto HTTPS interno' 18443)"
+      url="$(ask 'URL HTTPS' "https://$ip:$port")"
+      ;;
+    tailnet|cloudflare)
+      ip=127.0.0.1; port=18443
+      if [[ "$mode" == tailnet ]]; then
+        dns="$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("Self",{}).get("DNSName","").rstrip("."))' 2>/dev/null || true)"
+        if [[ -z "$dns" && "$simulate" == false ]]; then
+          note "Conecta el servidor a tu tailnet antes de configurar su URL."
+          note "Instalación de Tailscale: sudo ./infra/deploy/access-tools.sh tailnet"
+          note "Autorización inicial: sudo tailscale up"
+          note "Después vuelve a abrir este asistente."
+        fi
+        url="$(ask 'URL MagicDNS HTTPS' "https://${dns:-servidor.ejemplo.ts.net}")"
+      else
+        url="$(ask 'Dominio HTTPS de Cloudflare' 'https://optimus.ejemplo.com')"
+      fi
+      ;;
+    *) die "modo de acceso inválido" ;;
+  esac
   note "2/4 · Base de datos PostgreSQL y archivos MinIO administrados por Docker."
   note "Se crean secretos nuevos únicamente si no existe una instalación."
   note "3/4 · Actualizaciones pull desde main. Las migraciones se respaldan antes de aplicarse."
   auto="$(ask 'Habilitar actualizaciones cada 30 minutos (s/n)' s)"
-  local -a args=(--usuario "$user" --ip "$ip" --https-port "$port" --url "$url")
+  local -a args=(--acceso "$mode" --usuario "$user" --ip "$ip" --https-port "$port" --url "$url")
   case "${auto,,}" in s|si) ;; n|no) args+=(--sin-autoactualizar);; *) die "responde s o n";; esac
   # Reusar la validación del instalador sin ejecutar operaciones.
   note "4/4 · Resumen de configuración"
@@ -64,10 +86,41 @@ install_wizard() {
   [[ "$simulate" == false ]] || return 0
   approve '¿Instalar ahora?' || { note 'Instalación cancelada; no se realizaron cambios.'; return 0; }
   sudo "$ROOT/instalar.sh" "${args[@]}"
+  if [[ "$mode" != direct ]]; then access_instructions "$mode" "$url"; fi
   note "Instalación finalizada. Usa ./optimus.sh admin para el primer administrador."
 }
+access_instructions() {
+  local mode="$1" url="$2"
+  if [[ "$mode" == tailnet ]]; then
+    note "Tailscale Serve (solo tailnet, no Funnel):"
+    note "  sudo tailscale serve --bg --https=443 http://127.0.0.1:18081"
+    note "Verifica antes que la ruta HTTPS raíz no esté ocupada: tailscale serve status"
+    note "Activa MagicDNS y HTTPS en la consola de administración si se solicita."
+  else
+    note "Cloudflare: crea Access (usuarios autorizados, MFA) ANTES de publicar."
+    note "En el túnel existente añade el hostname ${url#https://} con servicio HTTP:"
+    note "  http://127.0.0.1:18081"
+    note "Activa Protect with Access y bypass de caché; no expongas otros puertos."
+    note "Si necesitas un nuevo túnel, ejecuta el comando de instalación de tu panel Cloudflare."
+    note "No reemplazamos cloudflared.service ni solicitamos tokens."
+  fi
+  note "Retira la ruta del dominio anterior en su conector cuando confirmes la nueva."
+  note "Comprueba el dominio desde un navegador autorizado: $url"
+}
+access_wizard() {
+  local mode url
+  mode="$(ask 'Nuevo acceso (tailnet/cloudflare)' tailnet)"
+  [[ "$mode" == tailnet || "$mode" == cloudflare ]] || die "modo inválido"
+  url="$(ask 'Nueva URL HTTPS sin puerto ni ruta' '')"
+  [[ "$url" =~ ^https://[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9]+$ ]] || die "dominio HTTPS inválido"
+  note "Se modificarán URL, CORS, enlaces de correo y firmas de archivos. Las sesiones del dominio anterior no se trasladan."
+  approve '¿Aplicar nueva configuración?' || return 0
+  sudo "$ROOT/infra/deploy/access-tools.sh" "$mode"
+  "$ROOT/infra/deploy/access.sh" "$mode" "$url"
+  access_instructions "$mode" "$url"
+}
 recovery_info() {
-  if [[ -f deployments/recovery-required ]]; then
+  if [[ -f deployments/recovery-required || -f deployments/access-recovery-required ]]; then
     note "ATENCIÓN: hay una recuperación pendiente. No fuerces ni elimines el marcador."
     note "Consulta ./deploy.sh status y logs; datos del intento en deployments/recovery-required."
   else
@@ -91,15 +144,16 @@ action() {
     respaldo) "$ROOT/deploy.sh" backup --yes ;;
     logs) sudo journalctl -u optimus-thy-actualizar.service -n 100 --no-pager ;;
     pausar) sudo systemctl disable --now optimus-thy-actualizar.timer ;;
-    reanudar) [[ ! -e deployments/recovery-required ]] || die "recuperación pendiente"; sudo systemctl enable --now optimus-thy-actualizar.timer ;;
+    reanudar) [[ ! -e deployments/recovery-required && ! -e deployments/access-recovery-required ]] || die "recuperación pendiente"; sudo systemctl enable --now optimus-thy-actualizar.timer ;;
     admin)
-      [[ -f deployments/current.json && ! -f deployments/recovery-required ]] || die "se requiere release sano"
+      [[ -f deployments/current.json && ! -f deployments/recovery-required && ! -f deployments/access-recovery-required ]] || die "se requiere release sano"
       local email institution
       email="$(ask 'Correo del administrador' '')"
       [[ "$email" == *@*.* ]] || die "correo no válido"
       institution="$(ask 'Institución (código o nombre)' ESPOCH)"
       docker exec -it optimus-thy-backend-1 python -m scripts.create_user --correo "$email" --rol admin --institucion "$institution" --create-only
       ;;
+    acceso) access_wizard ;;
     recuperar) recovery_info ;;
     help|-h|--help) usage ;;
     *) die "comando desconocido: $cmd (usa --help)" ;;
@@ -110,13 +164,13 @@ if (($#)); then action "$@"; exit; fi
 [[ -t 0 ]] || { usage; exit 0; }
 while true; do
   printf '\nOPTIMUS-THY | Centro de operación\n'
-  printf '  1  Instalar\n  2  Estado\n  3  Comprobar actualizaciones\n  4  Actualizar ahora\n  5  Respaldo\n  6  Logs\n  7  Pausar actualizaciones\n  8  Reanudar actualizaciones\n  9  Primer administrador\n 10  Recuperación\n 11  Reconstruir release\n  0  Salir\n'
+  printf '  1  Instalar\n  2  Estado\n  3  Comprobar actualizaciones\n  4  Actualizar ahora\n  5  Respaldo\n  6  Logs\n  7  Pausar actualizaciones\n  8  Reanudar actualizaciones\n  9  Primer administrador\n 10  Recuperación\n 11  Reconstruir release\n 12  Configurar acceso\n  0  Salir\n'
   choice="$(ask 'Opción' 0)"
   case "$choice" in
     0) exit 0 ;;
     1) cmd=instalar ;; 2) cmd=estado ;; 3) cmd=comprobar ;; 4) cmd=actualizar ;;
     5) cmd=respaldo ;; 6) cmd=logs ;; 7) cmd=pausar ;; 8) cmd=reanudar ;;
-    9) cmd="admin" ;; 10) cmd=recuperar ;; 11) cmd=reconstruir ;; *) note 'Opción no válida'; continue ;;
+    9) cmd="admin" ;; 10) cmd=recuperar ;; 11) cmd=reconstruir ;; 12) cmd=acceso ;; *) note 'Opción no válida'; continue ;;
   esac
   # Ejecutar en proceso separado: un error devuelve al menú sin ocultar su estado.
   if "$ROOT/optimus.sh" "$cmd"; then note 'Operación terminada.'; else note 'Operación no completada; revisa el mensaje anterior.'; fi
