@@ -43,7 +43,7 @@ else
 fi
 
 # El wizard debe mostrar la configuración sin crear secretos ni ejecutar Docker.
-salida_wizard="$(printf 'direct\n100.64.0.1\n18443\nhttps://100.64.0.1:18443\nn\n' | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+salida_wizard="$(printf '3\n100.64.0.1\n18443\n' | "$ROOT/optimus.sh" instalar --simular --sin-autoactualizar 2>&1)"
 if [[ "$salida_wizard" == *"SIMULACIÓN"* && "$salida_wizard" == *"autoactualización=false"* ]]; then
   ok "wizard: simulación y autoactualización pausada"
 else
@@ -51,7 +51,7 @@ else
 fi
 for mode in tailnet cloudflare; do
   if [[ "$mode" == tailnet ]]; then url=https://optimus.example.ts.net; else url=https://optimus.example.org; fi
-  salida_acceso="$(printf '%s\n%s\nn\n' "$mode" "$url" | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+  salida_acceso="$(printf '%s\n%s\n' "$mode" "$url" | "$ROOT/optimus.sh" instalar --simular 2>&1)"
   if [[ "$salida_acceso" == *"acceso=$mode"* && "$salida_acceso" == *"IP=127.0.0.1"* ]]; then
     ok "wizard: $mode con origen privado"
   else
@@ -62,6 +62,76 @@ if "$ROOT/instalar.sh" --simular --usuario "$(id -un)" --ip 999.0.0.1 >/dev/null
   fail "instalador aceptó IP inválida"
 else
   ok "instalador rechaza IP inválida"
+fi
+
+# Consola adaptativa: probar estados y errores sin tocar Docker, sudo ni el host.
+UI="$TMP/ui"
+mkdir -p "$UI/infra/deploy"
+cp "$ROOT/optimus.sh" "$UI/optimus.sh"
+chmod +x "$UI/optimus.sh"
+git init -q -b main "$UI"
+out="$("$UI/optimus.sh" --menu)"
+if [[ "$out" == *"instalación nueva"* && "$out" == *"Instalar OPTIMUS-THY"* && "$out" != *"Actualizar ahora"* ]]; then
+  ok "menú inicial: solo instalación y diagnóstico"
+else
+  fail "menú inicial incorrecto"
+fi
+printf 'PUBLIC_URL=https://optimus.example.org\nPOSTGRES_PASSWORD=secreto-de-prueba-no-mostrar\n' > "$UI/.env"
+out="$("$UI/optimus.sh" --menu)"
+if [[ "$out" == *"Continuar instalación"* && "$out" != *"secreto-de-prueba-no-mostrar"* ]]; then
+  ok "menú de instalación incompleta, sin secretos"
+else
+  fail "menú incompleto o fuga de secretos"
+fi
+mkdir -p "$UI/deployments"
+printf '{"release":"0123456789abcdef0123456789abcdef01234567"}\n' > "$UI/deployments/current.json"
+out="$("$UI/optimus.sh" --menu)"
+if [[ "$out" == *"Actualizar ahora"* && "$out" == *"Más opciones"* && "$out" != *"Reconstruir"* ]]; then
+  ok "menú normal con opciones avanzadas separadas"
+else
+  fail "menú normal incorrecto"
+fi
+cat > "$UI/infra/deploy/poll.sh" <<'SH'
+#!/usr/bin/env bash
+printf '{"result":"%s","detalle":"prueba controlada","commit_objetivo":"0123456789abcdef"}\n' "${MOCK_RESULT:-al-dia}"
+SH
+chmod +x "$UI/infra/deploy/poll.sh"
+out="$("$UI/optimus.sh" actualizar)"
+if [[ "$out" == *"Ya tienes la última versión."* ]]; then
+  ok "actualización: resultado legible"
+else
+  fail "actualización: resultado incorrecto"
+fi
+if out="$(MOCK_RESULT=bloqueado "$UI/optimus.sh" actualizar 2>&1)"; then
+  fail "actualización bloqueada se reportó como éxito"
+elif [[ "$out" == *"Actualización bloqueada."* ]]; then
+  ok "actualización bloqueada devuelve error y mensaje claro"
+else
+  fail "actualización bloqueada: mensaje incorrecto"
+fi
+touch "$UI/deployments/access-recovery-required"
+out="$("$UI/optimus.sh" --menu)"
+if [[ "$out" == *"requiere recuperación"* && "$out" != *"Actualizar ahora"* ]]; then
+  ok "recuperación: oculta operaciones que modifican datos"
+else
+  fail "menú recuperación incorrecto"
+fi
+if "$UI/optimus.sh" actualizar >/dev/null 2>&1; then
+  fail "se permitió actualizar durante recuperación"
+else
+  ok "recuperación: actualización bloqueada"
+fi
+out="$(printf '0\n' | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+if [[ "$out" == *"Cancelado."* && "$out" != *"SIMULACIÓN"* ]]; then
+  ok "wizard: salida segura"
+else
+  fail "wizard: cancelación incorrecta"
+fi
+out="$(printf '2\nhttps://example.org/ruta\noptimus.example.org\n' | "$ROOT/optimus.sh" instalar --simular 2>&1)"
+if [[ "$out" == *"Dominio no válido"* && "$out" == *"PUBLIC_URL=https://optimus.example.org"* ]]; then
+  ok "wizard: corrige dominio inválido sin reiniciar"
+else
+  fail "wizard: validación de dominio"
 fi
 
 # --- Repositorio temporal -----------------------------------------------

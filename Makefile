@@ -1,10 +1,10 @@
-.PHONY: up down check certificado-dev db-test respaldo-prueba comparar-academico tareas comentar help deploy-check deploy-status instalar actualizar actualizar-check prueba-deploy
+.PHONY: up down check certificado-dev db-test respaldo-prueba comparar-academico tareas comentar help deploy-check deploy-status instalar actualizar actualizar-check prueba-deploy menu estado
 
 
 ACADEMICO_DIR ?= /home/ubuntu/code/optimus-thy-academico
 
 help:
-	@printf '%s\n' 'Targets: up down check deploy-check deploy-status instalar actualizar actualizar-check prueba-deploy certificado-dev db-test respaldo-prueba comparar-academico tareas comentar'
+	@printf '%s\n' 'Targets: menu instalar estado actualizar actualizar-check prueba-deploy up down check deploy-check deploy-status certificado-dev db-test respaldo-prueba comparar-academico tareas comentar'
 
 deploy-check:
 	./deploy.sh check
@@ -13,13 +13,19 @@ deploy-status:
 	./deploy.sh status
 
 instalar:
-	./instalar.sh
+	./optimus.sh instalar
+
+menu:
+	./optimus.sh
+
+estado:
+	./optimus.sh estado
 
 actualizar:
-	./infra/deploy/poll.sh --si --force --json
+	./optimus.sh actualizar
 
 actualizar-check:
-	./actualizar.sh --check --json
+	./optimus.sh comprobar
 
 prueba-deploy:
 	bash tests/deploy/probar-actualizacion.sh
