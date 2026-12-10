@@ -31,7 +31,7 @@ preflight() {
     *) die "ACCESS_MODE inválido" ;;
   esac
 
-  GIT_TERMINAL_PROMPT=0 timeout 120 git -C "$APP_DIR" fetch "$REPO_REMOTE" --prune --tags
+  GIT_TERMINAL_PROMPT=0 timeout 120 git -C "$APP_DIR" fetch "$REPO_REMOTE" --prune --tags >&2 || die "no se pudo consultar el remoto; no se despliega un ref antiguo"
   [[ "$MAIN_REF" == "$REPO_REMOTE"/* ]] || die "MAIN_REF debe apuntar al remoto configurado"
   git -C "$APP_DIR" rev-parse --verify "$MAIN_REF^{commit}" >/dev/null 2>&1 || die "no se pudo resolver MAIN_REF"
   if [[ "$requested_ref" == main ]]; then requested_ref="$MAIN_REF"; fi
@@ -45,9 +45,22 @@ preflight() {
     die "se requieren al menos 10 GiB libres en APP_DIR"
   fi
 
+  local docker_root disk_path
+  docker_root="$(docker info --format '{{.DockerRootDir}}')" || die "no se pudo consultar espacio de Docker"
+  # El daemon puede ejecutarse en otro contenedor/host; si el directorio
+  # no es visible localmente, no inferir su espacio a partir de APP_DIR.
+  for disk_path in "$docker_root" "${BACKUP_DIR:-$APP_DIR}"; do
+    if [[ -d "$disk_path" ]]; then
+      free_kib="$(df -Pk "$disk_path" | awk 'NR==2 {print $4}')"
+      if [[ ! "$free_kib" =~ ^[0-9]+$ ]] || (( free_kib < 2 * 1024 * 1024 )); then die "espacio insuficiente en $disk_path (mínimo 2 GiB)"; fi
+    fi
+  done
+
   export RELEASE="${RELEASE:-preflight}" RELEASE_DIR="${RELEASE_DIR:-$APP_DIR}"
-  verify_compose_target
-  if compose ps --status running --services 2>/dev/null | grep -Fxq postgres; then
+  verify_compose_target || die "configuración Compose inválida"
+  local running
+  running="$(compose ps --status running --services)" || die "no se pudo consultar Docker Compose"
+  if grep -Fxq postgres <<<"$running"; then
     compose exec -T postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null || die "Postgres está corriendo pero no acepta conexiones"
   fi
   printf '%s\n' "$resolved"

@@ -141,6 +141,7 @@ chmod +x "$REPO/actualizar.sh"
 cat > "$REPO/deploy.sh" <<'SH'
 #!/usr/bin/env bash
 set -Eeuo pipefail
+if [[ "${1:-}" == status ]]; then [[ "${FALLO_SALUD:-0}" != 1 ]]; exit; fi
 printf '%s\n' "$*" >> "$(dirname "$0")/llamadas.log"
 [[ "${FALLO_DEPLOY:-0}" == "1" ]] && exit 1
 ref=""
@@ -189,6 +190,12 @@ commit_nuevo() {
 guardar_actual
 salida="$(cd "$REPO" && ./actualizar.sh --json --check)"
 assert_resultado "$salida" "al-dia" "sin cambios"
+if salida="$(cd "$REPO" && FALLO_SALUD=1 ./actualizar.sh --json --si)"; then
+  fail "release no saludable reportó éxito"
+else
+  assert_resultado "$salida" "error" "release al día pero no saludable"
+fi
+
 assert_llamadas 0 "sin cambios"
 
 commit_nuevo "docs/nota.md" "solo documentación"
@@ -292,6 +299,16 @@ git -C "$REPO" commit -qm "controlador"
 git -C "$REPO" push -q origin main
 git clone -q -b main "$REMOTE" "$TMP/consumer"
 commit_nuevo "app.txt" "cambio remoto para poll"
+# Un backup/deploy manual no puede coincidir con el fast-forward del controlador.
+consumer_before="$(git -C "$TMP/consumer" rev-parse HEAD)"
+(
+  cd "$TMP/consumer"
+  exec 7>.deploy.lock
+  flock -n 7
+  if ./infra/deploy/poll.sh --auto-migrate --json; then exit 1; fi
+)
+if [[ "$(git -C "$TMP/consumer" rev-parse HEAD)" == "$consumer_before" ]]; then ok "poll no modifica checkout durante mantenimiento"; else fail "poll ignoró lock de despliegue"; fi
+
 salida="$(cd "$TMP/consumer" && ./infra/deploy/poll.sh --auto-migrate --json)"
 if [[ "$salida" == "poll-ok --auto-migrate --json" ]]; then ok "poll ejecuta el controlador actualizado"; else fail "poll: $salida"; fi
 if [[ "$(git -C "$TMP/consumer" rev-parse HEAD)" == "$(git -C "$REPO" rev-parse HEAD)" ]]; then ok "poll fast-forward"; else fail "poll no actualizó HEAD"; fi

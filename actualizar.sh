@@ -208,6 +208,13 @@ if [[ "$current" == "$target" ]]; then
   NEXT_ATTEMPT=0
   LAST_SUCCESS="$now_iso"
   ATTEMPTS=0
+  if [[ "$SOLO_CHECK" == false ]]; then
+    if ! "$APP_DIR/deploy.sh" status >/dev/null 2>&1; then
+      ATTEMPTS=1
+      backoff 900
+      finish "error" "release activo no saludable; consulta ./optimus estado (no se reconstruye a ciegas)" "$current" "$target"
+    fi
+  fi
   finish "al-dia" "origin/main ya está desplegado" "$current" "$target"
 fi
 
@@ -230,6 +237,11 @@ if [[ "$solo_docs" == true ]]; then
   LAST_SUCCESS="$now_iso"
   ATTEMPTS=0
   NEXT_ATTEMPT=0
+  if [[ "$SOLO_CHECK" == false ]] && ! "$APP_DIR/deploy.sh" status >/dev/null 2>&1; then
+    ATTEMPTS=1
+    backoff 900
+    finish "error" "release activo no saludable; consulta ./optimus estado" "$current" "$target"
+  fi
   finish "omitido-docs" "solo cambian documentos; no se reconstruye" "$current" "$target"
 fi
 
@@ -255,6 +267,14 @@ if [[ -z "$backup_key" || ! -r "$backup_key" ]]; then
   finish "bloqueado" "BACKUP_KEY_FILE no existe o no es legible; no se despliega sin respaldo" "$current" "$target"
 fi
 
+# Acotar el registro local; bajo el lock del actualizador.
+if [[ -f "$LOG_FILE" ]] && (( $(stat -c %s "$LOG_FILE") > 10485760 )); then
+  for n in 3 2; do
+    prev_log="$LOG_FILE.$((n-1))"
+    if [[ -f "$prev_log" ]]; then mv -f "$prev_log" "$LOG_FILE.$n"; fi
+  done
+  mv -f "$LOG_FILE" "$LOG_FILE.1"
+fi
 {
   printf '\n=== %s actualización %s -> %s\n' "$now_iso" "$current" "$target"
 } >>"$LOG_FILE"
