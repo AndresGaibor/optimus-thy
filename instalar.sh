@@ -21,6 +21,9 @@ SIMULAR=false
 AUTO_UPDATE=true
 ACCESS_MODE=direct
 if [[ "${1:-}" == --wizard ]]; then shift; exec "$ROOT/optimus.sh" instalar "$@"; fi
+if (( $# == 0 && EUID != 0 )); then
+  exec "$ROOT/optimus.sh" instalar
+fi
 
 log() { printf '[instalar] %s\n' "$*"; }
 warn() { printf '[instalar] AVISO: %s\n' "$*" >&2; }

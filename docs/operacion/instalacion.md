@@ -14,7 +14,27 @@ El estado real del host sigue **pendiente de verificar en servidor**.
 - Pesos de IA en `var/modelos` si se quiere inferencia real; sin ellos `ia` arranca en degradado
   (copia los pesos y reinicia el servicio).
 
-## Instalación en un comando
+## Inicio rápido
+
+En el checkout de `main`, como propietario del directorio:
+
+```bash
+./optimus
+```
+
+El menú detecta si el sistema es nuevo, está instalado o requiere recuperación. Elige el tipo de acceso y confirma. Las actualizaciones cada 30 minutos y las migraciones con respaldo se habilitan por defecto. Para ensayar sin modificar el servidor: `./optimus instalar --simular`.
+
+| Acción | Comando |
+| --- | --- |
+| Menú | `./optimus` |
+| Instalar | `./optimus instalar` |
+| Estado | `./optimus estado` |
+| Actualizar | `./optimus actualizar` |
+| Respaldo | `./optimus respaldo` |
+| Cambiar acceso | `./optimus acceso` |
+| Ayuda | `./optimus ayuda` |
+
+## Instalación no interactiva (avanzada)
 
 ```bash
 git clone https://github.com/AndresGaibor/optimus-thy.git /opt/apps/optimus-thy
@@ -197,13 +217,13 @@ Ejecutar como propietario del checkout, sin sudo:
 ./optimus.sh instalar --simular
 ```
 
-El asistente solicita IPv4, puerto HTTPS interno, origen HTTPS público y
-política de actualizaciones. Muestra un resumen y solicita confirmación antes
-de ejecutar sudo. Si ya existe .env, no permite una instalación nueva.
-El instalador no interactivo sigue disponible; --sin-autoactualizar deja el
-timer pausado. El menú ofrece estado, comprobar, actualizar, reconstruir,
-respaldo, logs, pausa/reanudación y primer administrador. La opción recuperación
-solo muestra instrucciones; no restaura datos automáticamente.
+El asistente solicita únicamente los datos del tipo de acceso elegido. Con
+Tailscale detecta el DNS del nodo; con Cloudflare solicita el dominio; en modo
+directo solicita IPv4 y puerto. Muestra un resumen antes de confirmar. Las
+actualizaciones están activadas por defecto; `--sin-autoactualizar` las deja
+pausadas. Si la instalación queda incompleta, el menú ofrece diagnóstico y
+continuación segura. Las operaciones avanzadas quedan en un submenú y la
+recuperación solo muestra instrucciones: no restaura datos automáticamente.
 
 ```bash
 ./optimus.sh comprobar
