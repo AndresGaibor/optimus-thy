@@ -87,10 +87,20 @@ UUID y muestra etiquetas de revisión ambiguas.
 - La cabecera del resultado incluye «Ir a conclusión» como salto visible sin duplicar la acción de
   escritura. El lienzo no escala hacia arriba imágenes pequeñas y aprovecha más altura en viewports
   de al menos 1000 px sin cambiar el reparto de controles.
-- En la búsqueda P02.1 se permiten partículas (`de`, `del`, `la`, etc.) y nombres cortos junto a al
-  menos un término significativo de 3+ letras o números que no sea partícula. Una consulta formada
-  solo por partículas o términos cortos sigue rechazándose antes de llamar a la API, con el mismo
-  criterio en frontend y backend.
+ - En la búsqueda P02.1 se permiten partículas (`de`, `del`, `la`, etc.) y nombres cortos junto a al
+   menos un término significativo de 3+ letras o números que no sea partícula. Una consulta formada
+   solo por partículas o términos cortos sigue rechazándose antes de llamar a la API, con el mismo
+   criterio en frontend y backend.
+- Cierre técnico de fixtures: `_resultado` de `backend/app/jobs/manejadores.py` define que sin nódulos
+  el resultado es `sin_nodulo` con confianza nula; si existe algún nódulo `maligno`, el resultado es
+  `maligno` con la máxima `probabilidad_maligno` de los malignos; en otro caso es `benigno` con la
+  máxima `probabilidad_benigno`. Los fixtures válidos (`medicos-p022.ts`, `medicos-p023.ts`) se
+  alinean a esa regla sin cambiar el algoritmo de producción. La prueba
+  `src/test/coherencia-fixtures.test.ts` recorre los fixtures exportados y separa expresamente los
+  escenarios diseñados para datos inconsistentes (`inf-desc`, `inf-punt`, `inf-parcial`, `inf-div`).
+- El handler MSW del listado de pacientes acepta rutas con o sin prefijo `/api`, igual que el resto
+  de `API` en `handlers.ts`; esto permite cerrar los stories de Pacientes, Inferencia y flujos en la
+  validación completa del catálogo.
 
 ## Riesgos y mitigaciones
 

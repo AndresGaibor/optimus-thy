@@ -106,7 +106,8 @@ const imagenesArtefactos: ImagenCaso[] = [
 const inferenciasArtefactos: Inferencia[] = [
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-art-1', 'img-art-1', {
     creado_en: '2026-11-20T10:00:00Z',
-    confianza: 0.72,
+    resultado: 'maligno',
+    confianza: 0.78,
     nodulos: [
       nodulo(1, 'benigno', 0.71, 0.7, 0.3, { x: 388, y: 306, w: 232, h: 176 }, artefactosCompletos),
       nodulo(
@@ -128,6 +129,7 @@ const inferenciasArtefactos: Inferencia[] = [
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-art-2', 'img-art-1', {
     creado_en: '2026-11-20T10:00:00Z',
+    confianza: 0.9,
     nodulos: [nodulo(1, 'benigno', 0.9, 0.9, 0.1, { x: 388, y: 306, w: 232, h: 176 })],
   }),
   inferenciaDeCaso(inferenciasDemo[1]!, 'inf-art-3', 'img-art-2', {
@@ -201,6 +203,7 @@ const imagenFuera = imagenDeCaso(imagenesDemo[0]!, 'img-fuera', 'caso-fuera-marc
 const inferenciaFuera = inferenciaDeCaso(inferenciasDemo[0]!, 'inf-fuera', 'img-fuera', {
   ancho: 1024,
   alto: 768,
+  confianza: 0.9,
   nodulos: [nodulo(1, 'benigno', 0.9, 0.9, 0.1, { x: 1000, y: 740, w: 80, h: 80 })],
 });
 

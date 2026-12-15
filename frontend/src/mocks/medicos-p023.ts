@@ -73,7 +73,8 @@ export const casosP023: CasoResumen[] = [
 const inferenciasComplejas: Inferencia[] = [
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-complejo-1', 'img-complejo', {
     creado_en: '2026-11-20T10:00:15Z',
-    confianza: 0.72,
+    resultado: 'maligno',
+    confianza: 0.8,
     nodulos: [
       noduloComplejo(1, 'benigno', cajaComun),
       noduloComplejo(2, 'maligno', { x: 120, y: 96, w: 168, h: 140 }),
@@ -82,7 +83,7 @@ const inferenciasComplejas: Inferencia[] = [
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-complejo-2', 'img-complejo', {
     creado_en: '2026-11-20T10:00:42Z',
-    confianza: 0.9,
+    confianza: 0.7,
     nodulos: [noduloComplejo(1, 'benigno', cajaComun)],
   }),
 ];
@@ -90,14 +91,17 @@ const inferenciasComplejas: Inferencia[] = [
 const inferenciasHistorial: Inferencia[] = [
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-h-a', 'img-historial', {
     creado_en: '2026-11-20T10:00:15Z',
+    confianza: 0.7,
     nodulos: [noduloComplejo(1, 'benigno', cajaComun)],
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-h-b', 'img-historial', {
     creado_en: '2026-11-20T10:00:42Z',
+    confianza: 0.7,
     nodulos: [noduloComplejo(1, 'benigno', cajaComun)],
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-h-c', 'img-historial', {
     creado_en: '2026-11-20T05:00:15-05:00',
+    confianza: 0.7,
     nodulos: [noduloComplejo(1, 'benigno', cajaComun)],
   }),
 ];

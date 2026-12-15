@@ -37,7 +37,10 @@ oscurece los estados reales de correlación y disponibilidad.
   historial desambiguado por etiqueta visible, segundos e instante parseado; salto visible a
   conclusión para escenarios complejos; lienzo que aprovecha altura en pantallas altas sin estirar
   imágenes pequeñas; búsqueda por nombre con partículas y nombres cortos solo junto a un término
-  significativo.
+  significativo. Cierre técnico: fixtures válidos alineados con la clasificación global y puntuación
+  del contrato real de inferencia, con prueba de coherencia que separa los escenarios diseñados para
+  datos inconsistentes; ruta MSW del listado compatible con `/pacientes` y `/api/pacientes`; validación
+  completa del catálogo de componentes y matriz de aceptación con rutas verificadas contra el ZIP.
 
 ## Capabilities
 

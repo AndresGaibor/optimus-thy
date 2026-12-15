@@ -193,6 +193,26 @@ conservar la geometría del SVG y las marcas verificadas.
 - **THEN** la imagen conserva su relación de aspecto y queda contenida sin recorte
 - **AND** el SVG de hallazgos comparte la misma geometría
 
+### Requirement: Fixtures clínicos coherentes
+
+Los fixtures que representen resultados válidos SHALL cumplir la clasificación global y la
+puntuación derivadas del contrato de `_resultado` del job de inferencia: sin nódulos no clasifica,
+un nódulo maligno produce resultado maligno con la máxima probabilidad maligna, y sin malignos
+produce resultado benigno con la máxima probabilidad benigna. Los escenarios diseñados para probar
+datos inconsistentes SHALL quedar identificados expresamente fuera de esa garantía.
+
+#### Scenario: Fixture válido con nódulo maligno
+
+- **WHEN** un fixture válido contiene un nódulo de clase maligna
+- **THEN** su resultado global es `maligno`
+- **AND** su confianza es la máxima `probabilidad_maligno` de los nódulos malignos
+
+#### Scenario: Escenario diseñado para datos inconsistentes
+
+- **WHEN** un fixture representa un estado inválido o inconsistente a propósito
+- **THEN** la prueba de coherencia lo excluye mediante una lista explícita
+- **AND** no se usa como resultado válido del contrato
+
 ### Requirement: Ampliación única y reintentos diferenciados
 
 La barra SHALL ofrecer una única acción «Ampliar visor»; la vista ampliada SHALL conservar la

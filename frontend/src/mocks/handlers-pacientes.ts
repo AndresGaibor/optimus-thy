@@ -12,7 +12,7 @@ export function crearHandlerPacientes(
   pacientesVacios: PacientesListResponse,
 ) {
   return http.get<never, never, PacientesListResponse | ErrorResponse>(
-    /\/api\/pacientes(?:\?.*)?$/,
+    /\/(?:api\/)?pacientes(?:\?.*)?$/,
     async ({ request }) => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;

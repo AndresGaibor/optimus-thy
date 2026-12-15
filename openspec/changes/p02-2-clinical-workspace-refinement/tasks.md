@@ -86,3 +86,18 @@
 - [x] 7.5 Pruebas focalizadas, E2E Vite + MSW + Playwright con evidencia E01–E12, matriz y
   regeneración de capturas P02.1 en los tres puntos de entrada.
 - [x] 7.6 Commit selectivo local en `main`, empaquetado P02.3 y transferencia SSH con SHA-256.
+
+## 8. Cierre técnico P02.3
+
+- [x] 8.1 Alinear los fixtures válidos con la clasificación global y la puntuación de
+  `_resultado` de `backend/app/jobs/manejadores.py`: `inf-complejo-1` maligno/0.8,
+  `inf-complejo-2` y `inf-h-*` 0.7, `inf-art-1` maligno/0.78, `inf-art-2` y `inf-fuera` 0.9.
+- [x] 8.2 Añadir `src/test/coherencia-fixtures.test.ts` y separar expresamente los escenarios de
+  datos inconsistentes (`inf-desc`, `inf-punt`, `inf-parcial`, `inf-div`).
+- [x] 8.3 Corregir la ruta MSW `/pacientes` sin prefijo `/api` y cerrar la validación completa del
+  catálogo: `bun run catalogo:test` (103 archivos, 370 pruebas PASS).
+- [x] 8.4 Corregir las rutas de evidencia de la matriz P02.3 para que coincidan con archivos reales
+  del ZIP y verificar cada referencia.
+- [x] 8.5 Ejecutar pruebas afectadas y regenerar únicamente las capturas P02.3 afectadas por los
+  fixtures; actualizar logs y evidencia.
+- [x] 8.6 Validar OpenSpec con `--strict` y registrar commit local en `main` sin push ni despliegue.
