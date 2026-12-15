@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { SegmentedControl, type SegmentedControlOption } from '../molecules/SegmentedControl';
 
@@ -44,10 +44,20 @@ export function ChartSurface({
   footer,
   className,
 }: ChartSurfaceProps) {
-  const [vista, setVista] = useState<Vista>('grafico');
+  const [seleccion, setSeleccion] = useState<{ vista: Vista; animar: boolean }>({
+    vista: 'grafico',
+    animar: false,
+  });
+  const interaccion = useRef<'puntero' | null>(null);
+  const { vista, animar } = seleccion;
   const conmutable = table !== undefined;
   const mostrarTabla = conmutable && vista === 'tabla';
   const nombre = typeof title === 'string' ? title : 'datos';
+  const cambiarVista = (siguiente: Vista) => {
+    const animarCambio = interaccion.current === 'puntero';
+    interaccion.current = null;
+    setSeleccion({ vista: siguiente, animar: animarCambio });
+  };
   return (
     <section
       className={cn(
@@ -63,20 +73,35 @@ export function ChartSurface({
           ) : null}
         </div>
         {actions || conmutable ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div
+            className="flex shrink-0 flex-wrap items-center gap-2"
+            onPointerDownCapture={() => {
+              interaccion.current = 'puntero';
+            }}
+            onKeyDownCapture={() => {
+              interaccion.current = null;
+            }}
+          >
             {actions}
             {conmutable ? (
               <SegmentedControl
                 label={viewLabel ?? `Vista de ${nombre}`}
                 options={VISTAS}
                 value={vista}
-                onChange={setVista}
+                onChange={cambiarVista}
               />
             ) : null}
           </div>
         ) : null}
       </header>
-      <div className="min-w-0 flex-1 px-3 py-3 sm:px-4">
+      <div
+        key={vista}
+        className={cn(
+          'min-w-0 flex-1 px-3 py-3 sm:px-4',
+          animar &&
+            'starting:opacity-80 transition-opacity duration-fast ease-emphasized motion-reduce:transition-none motion-reduce:starting:opacity-100',
+        )}
+      >
         {mostrarTabla ? (
           <div
             role="region"
