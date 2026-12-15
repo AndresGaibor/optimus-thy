@@ -24,7 +24,9 @@ export const ConEventos: Story = {
     await expect(canvas.getAllByText('Sesión iniciada').length).toBeGreaterThan(0);
     await expect(canvas.getByRole('columnheader', { name: /fecha y hora/i })).toBeInTheDocument();
     await expect(canvas.getByRole('columnheader', { name: /acciones/i })).toBeInTheDocument();
-    await expect(canvas.getByText(/más reciente primero/i)).toBeInTheDocument();
+    const primeraFila = canvas.getAllByRole('row')[1];
+    await expect(primeraFila).toHaveTextContent(fechaHora('2026-06-10T15:18:00Z') ?? '');
+    await expect(primeraFila).toHaveTextContent('ana.garcia@example.test');
     await expect(canvas.queryAllByText('AUTH.SESSION_START')).toHaveLength(0);
   },
 };
@@ -41,7 +43,7 @@ export const ConDetalleAbierto: Story = {
     await expect(within(panel).getByText('AUTH.SESSION_START')).not.toBeVisible();
     await userEvent.click(within(panel).getByText('Detalles técnicos'));
     await expect(within(panel).getByText('AUTH.SESSION_START')).toBeVisible();
-    await expect(within(panel).getByText('Rol actual')).toBeVisible();
+    await expect(within(panel).getByText('Rol registrado en el evento')).toBeVisible();
     await expect(within(panel).getByText(fechaHora('2026-06-10T14:32:00Z') ?? '')).toBeVisible();
   },
 };

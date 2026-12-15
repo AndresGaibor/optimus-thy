@@ -72,8 +72,8 @@ async function abrirComparativa() {
   const titulo = await screen.findByRole('heading', { name: 'Comparación entre modelos' });
   const panel = titulo.closest('section');
   if (!panel) throw new Error('No se encontró el panel comparativo');
-  const resumen = within(panel).getByText('Ver tabla de datos');
-  if (!resumen.closest('details')?.open) await userEvent.setup().click(resumen);
+  expect(within(panel).queryByRole('table')).toBeNull();
+  await userEvent.setup().click(within(panel).getByRole('button', { name: 'Tabla' }));
   return screen.findByRole('table', { name: 'Comparación entre modelos' });
 }
 

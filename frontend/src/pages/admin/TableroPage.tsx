@@ -1,146 +1,135 @@
-import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Callout, PageHeader, Spinner } from '../../design-system';
-import { obtenerTablero, type TableroAdministrador } from '../../api/tablero';
-import { horaCorta } from '../../lib/fecha';
-import { TableroActividad, TableroModulos, TableroRanking } from './TableroActividad';
+import { Lock, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Button, Callout, EmptyState, PageHeader, Skeleton } from '../../design-system';
+import { instanteEnZona } from './tablero-datos';
+import { TableroActividad } from './TableroActividad';
 import { TableroServicios } from './TableroServicios';
 import { TableroVolumen } from './TableroVolumen';
+import { useTablero } from './useTablero';
 
-const PERIODOS = [7, 30, 90] as const;
-type Periodo = (typeof PERIODOS)[number];
+function EsqueletoTablero() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-5">
+      <Skeleton className="h-28 border border-border" />
+      <Skeleton className="h-24 border border-border" />
+      <Skeleton className="h-16 border border-border" />
+      <Skeleton className="h-72 border border-border" />
+      <div className="grid gap-4 @5xl:grid-cols-2">
+        <Skeleton className="h-72 border border-border" />
+        <Skeleton className="h-72 border border-border" />
+      </div>
+    </div>
+  );
+}
 
 export function TableroPage() {
-  const [ultimaCarga, setUltimaCarga] = useState<{
-    datos: TableroAdministrador;
-    dias: Periodo;
-    fecha: Date;
-  } | null>(null);
-  const tablero = ultimaCarga?.datos ?? null;
-  const periodoVisible = ultimaCarga?.dias ?? 7;
-  const solicitud = useRef(0);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState(false);
-  const [dias, setDias] = useState<Periodo>(7);
   const escenario = new URLSearchParams(window.location.search).get('escenario');
+  const [estado, acciones] = useTablero(escenario);
+  const { global, actividad, refrescando, errorGlobal, bloqueo } = estado;
+  const cargandoInicial = !global && refrescando && !bloqueo;
+  const pendiente = actividad !== null && estado.diasSolicitados !== actividad.periodo.dias;
+  const actualizado = global ? instanteEnZona(global.actualizadoEn, global.zonaHoraria) : null;
 
-  const cargar = useCallback(
-    async (periodo: Periodo = 7) => {
-      const actual = ++solicitud.current;
-      setCargando(true);
-      setError(false);
-      try {
-        const datos = await obtenerTablero(periodo, escenario);
-        if (actual !== solicitud.current) return;
-        setUltimaCarga({ datos, dias: periodo, fecha: new Date() });
-      } catch {
-        if (actual === solicitud.current) setError(true);
-      } finally {
-        if (actual === solicitud.current) setCargando(false);
-      }
-    },
-    [escenario],
-  );
-
-  useEffect(() => {
-    void cargar(dias);
-    return () => {
-      solicitud.current += 1;
-    };
-  }, [cargar, dias]);
+  const anuncio = cargandoInicial
+    ? 'Cargando el tablero…'
+    : refrescando
+      ? 'Actualizando el tablero…'
+      : pendiente && estado.cargandoActividad && actividad
+        ? `Cargando actividad de ${estado.diasSolicitados} días. Se muestran datos de ${actividad.periodo.dias} días.`
+        : '';
 
   return (
-    <section className="@container flex flex-col gap-4">
+    <section aria-busy={cargandoInicial || refrescando} className="@container flex flex-col gap-5">
       <PageHeader
         title="Tablero"
-        description="Totales acumulados y actividad por período."
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <div
-              role="group"
-              aria-label="Período de actividad solicitado"
-              className="inline-flex rounded-control border border-border bg-surface p-0.5"
-            >
-              {PERIODOS.map((periodo) => (
-                <Button
-                  key={periodo}
-                  type="button"
-                  size="sm"
-                  variant={dias === periodo ? 'default' : 'ghost'}
-                  aria-pressed={dias === periodo}
-                  onClick={() => setDias(periodo)}
-                  className="min-h-8 px-2.5 text-small"
-                >
-                  {periodo} d
-                </Button>
-              ))}
-            </div>
-            {ultimaCarga ? (
-              <span className="text-small text-muted-foreground">
-                Actualizado a las {horaCorta(ultimaCarga.fecha)}
-              </span>
-            ) : null}
-            <Button variant="secondary" onClick={() => void cargar(dias)} disabled={cargando}>
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Actualizar
-            </Button>
-          </div>
+          global ? (
+            <>
+              {actualizado ? (
+                <span className="text-small text-muted-foreground">Actualizado: {actualizado}</span>
+              ) : null}
+              <Button
+                variant="secondary"
+                onClick={acciones.actualizar}
+                disabled={refrescando}
+                className="min-w-36"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={refrescando ? 'animate-spin motion-reduce:animate-none' : ''}
+                />
+                {refrescando ? 'Actualizando…' : 'Actualizar'}
+              </Button>
+            </>
+          ) : null
         }
       />
+      <p role="status" aria-live="polite" className="sr-only">
+        {anuncio}
+      </p>
 
-      {error ? (
-        <Callout tone="danger" title="No se pudo actualizar" role="alert">
-          <div className="flex flex-col gap-3">
+      {bloqueo === 'permiso' ? (
+        <EmptyState
+          icon={Lock}
+          as="h2"
+          title="No tienes permiso para consultar el tablero."
+          description="Pide a un administrador que te asigne el permiso de auditoría."
+        />
+      ) : null}
+      {bloqueo === 'sesion' ? (
+        <EmptyState
+          icon={Lock}
+          as="h2"
+          title="Tu sesión expiró."
+          description="Inicia sesión de nuevo para consultar el tablero."
+          action={
+            <Button asChild>
+              <Link to="/login">Iniciar sesión</Link>
+            </Button>
+          }
+        />
+      ) : null}
+
+      {cargandoInicial ? <EsqueletoTablero /> : null}
+
+      {!global && !refrescando && errorGlobal && !bloqueo ? (
+        <Callout tone="danger" title="No pudimos cargar el tablero" role="alert">
+          <div className="flex flex-col items-start gap-3">
             <p>
-              {tablero
-                ? 'No se pudo actualizar. Se muestran los datos de la última carga satisfactoria.'
-                : 'No se pudo cargar el tablero. Inténtalo de nuevo.'}
+              {errorGlobal.tipo === 'red'
+                ? 'Comprueba tu conexión e inténtalo de nuevo.'
+                : 'Inténtalo de nuevo.'}
             </p>
-            <div>
-              <Button variant="outline" size="sm" onClick={() => void cargar(dias)}>
-                Reintentar
-              </Button>
-            </div>
+            <Button onClick={acciones.actualizar}>Reintentar</Button>
           </div>
         </Callout>
       ) : null}
 
-      {tablero && (cargando || periodoVisible !== dias) ? (
-        <p role="status" className="text-small text-muted-foreground">
-          {cargando ? `Consultando ${dias} días. ` : ''}
-          {`Se muestran los últimos ${periodoVisible} días de la carga anterior.`}
-        </p>
+      {global && errorGlobal ? (
+        <Callout tone="danger" role="alert">
+          No pudimos actualizar el tablero. Se muestran los datos de la última actualización.
+        </Callout>
       ) : null}
 
-      {!tablero && cargando ? <Spinner size="lg" label="Cargando el tablero" /> : null}
-
-      {tablero ? (
+      {global ? (
         <>
-          <TableroVolumen volumen={tablero.volumen} />
-          <div className="grid items-start gap-4 @5xl:grid-cols-12">
-            <div className="min-w-0 @5xl:col-span-8">
-              <TableroActividad
-                actividad={tablero.actividad}
-                actividadDiaria={tablero.actividad_diaria}
-                totalEventos={tablero.total_eventos}
-                dias={periodoVisible}
-              />
-            </div>
-            <div className="min-w-0 @5xl:col-span-4">
-              <TableroServicios
-                servicios={tablero.servicios}
-                desactualizado={cargando || error || periodoVisible !== dias}
-              />
-            </div>
-          </div>
-          <div className="grid items-start gap-4 @5xl:grid-cols-12">
-            <div className="min-w-0 @5xl:col-span-6">
-              <TableroRanking actividad={tablero.actividad} dias={periodoVisible} />
-            </div>
-            <div className="min-w-0 @5xl:col-span-6">
-              <TableroModulos actividadModulo={tablero.actividad_modulo} />
-            </div>
-          </div>
+          <TableroVolumen volumen={global.volumen} />
+          <TableroServicios
+            servicios={global.servicios}
+            comprobadoEn={global.servicios_comprobados_en}
+            zonaHoraria={global.zonaHoraria}
+            ultimoConocido={errorGlobal !== null}
+          />
+          {actividad ? (
+            <TableroActividad
+              actividad={actividad}
+              diasSolicitados={estado.diasSolicitados}
+              cargando={estado.cargandoActividad}
+              error={estado.errorActividad}
+              onCambiarPeriodo={acciones.cambiarPeriodo}
+              onReintentar={acciones.reintentarActividad}
+            />
+          ) : null}
         </>
       ) : null}
     </section>

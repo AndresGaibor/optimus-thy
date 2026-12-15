@@ -1,16 +1,9 @@
 import type { EChartsOption } from 'echarts';
-import { ChartSurface, EChart, type ChartOptionFactory, type ChartTheme } from './EChart';
+import { ChartSurface } from './ChartSurface';
+import { EChart, type ChartOptionFactory } from './EChart';
+import { eje } from './ejes';
 
 export type ChartPoint = { label: string; value: number };
-
-function eje(theme: ChartTheme) {
-  return {
-    axisLine: { lineStyle: { color: theme.border } },
-    axisTick: { show: false },
-    axisLabel: { color: theme.muted, fontSize: 11 },
-    splitLine: { lineStyle: { color: theme.border, type: 'dashed' as const } },
-  };
-}
 
 export interface TimeSeriesChartProps {
   title: string;
@@ -415,5 +408,3 @@ export function DonutChart({
     </ChartSurface>
   );
 }
-
-export { ChartSurface, EChart };

@@ -149,3 +149,21 @@ export type {
 
 export { MetricCard, MetricStrip } from './components/charts/MetricCards';
 export type { MetricCardProps, MetricStripProps } from './components/charts/MetricCards';
+export { SegmentedControl } from './components/molecules/SegmentedControl';
+export type {
+  SegmentedControlOption,
+  SegmentedControlProps,
+} from './components/molecules/SegmentedControl';
+export { Disclosure } from './components/molecules/Disclosure';
+export type { DisclosureProps } from './components/molecules/Disclosure';
+export { BarSeriesChart, ChartDataTable, ChartSurface, RankedBarList } from './components/charts';
+export type {
+  BarSeriesChartProps,
+  BarSeriesPoint,
+  ChartDataColumn,
+  ChartDataRow,
+  ChartDataTableProps,
+  ChartSurfaceProps,
+  RankedBarItem,
+  RankedBarListProps,
+} from './components/charts';

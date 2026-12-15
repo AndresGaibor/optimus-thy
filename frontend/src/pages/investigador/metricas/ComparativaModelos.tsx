@@ -1,9 +1,6 @@
 import type { EChartsOption } from 'echarts';
-import {
-  ChartSurface,
-  EChart,
-  type ChartOptionFactory,
-} from '../../../design-system/components/charts/EChart';
+import { ChartSurface } from '../../../design-system/components/charts/ChartSurface';
+import { EChart, type ChartOptionFactory } from '../../../design-system/components/charts/EChart';
 import type { MetricasModelo } from '../../../api/metricas';
 import {
   Table,

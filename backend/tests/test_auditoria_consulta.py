@@ -160,6 +160,21 @@ def test_filtros_combinables(client, mundo, db_session) -> None:
     assert por_recurso.json()["total"] == 0
 
 
+def test_filtros_fecha_se_interpretan_en_utc(client, mundo, db_session) -> None:
+    evento_dentro = _evento(
+        db_session,
+        mundo,
+        ocurrido_en=datetime(2026, 1, 1, 2, tzinfo=UTC),
+    )
+    _evento(db_session, mundo, ocurrido_en=datetime(2026, 1, 2, 2, tzinfo=UTC))
+    _entrar(client, mundo["admin"].email)
+
+    respuesta = client.get("/auditoria", params={"desde": "2026-01-01", "hasta": "2026-01-01"})
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert [item["id"] for item in respuesta.json()["items"]] == [evento_dentro.id]
+
+
 def test_paginacion(client, mundo, db_session) -> None:
     for indice in range(3):
         _evento(

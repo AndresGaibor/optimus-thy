@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -26,6 +26,7 @@ from app.models.pacientes import Paciente
 from app.models.usuarios import Rol, Usuario, UsuarioRol
 from app.security.passwords import hash_password
 from app.storage.s3 import get_storage
+from app.tiempo import ZONA_HORARIA_INSTITUCIONAL, ZONA_INSTITUCIONAL, inicio_dia_utc
 
 router = APIRouter(tags=["usuarios"])
 
@@ -525,6 +526,144 @@ def put_roles_usuario(
     return _usuario_to_item(usuario_loaded, roles_list)
 
 
+def _ahora_utc() -> datetime:
+    """Reloj único de la petición; las pruebas lo congelan con monkeypatch."""
+    return datetime.now(UTC)
+
+
+def _iso_utc(valor: datetime) -> str:
+    if valor.tzinfo is None:
+        valor = valor.replace(tzinfo=UTC)
+    return valor.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _fecha_iso(valor: object) -> str:
+    if isinstance(valor, datetime):
+        return valor.date().isoformat()
+    if isinstance(valor, date):
+        return valor.isoformat()
+    return str(valor)[:10]
+
+
+def _rango_local(dias: int, as_of: datetime) -> tuple[date, date, datetime, datetime]:
+    momento = as_of if as_of.tzinfo is not None else as_of.replace(tzinfo=UTC)
+    momento = momento.astimezone(UTC)
+    hoy = momento.astimezone(ZONA_INSTITUCIONAL).date()
+    inicio = hoy - timedelta(days=dias - 1)
+    return inicio, hoy, inicio_dia_utc(inicio), momento
+
+
+def _agregar_actividad(
+    db: Session,
+    institucion_id: UUID | None,
+    dias: int,
+    as_of: datetime,
+) -> dict[str, Any]:
+    """Agrega actividad en una sola consulta y agrupa por fecha civil local."""
+    inicio, hoy, desde_utc, momento = _rango_local(dias, as_of)
+    dia_local = func.date(func.timezone(ZONA_HORARIA_INSTITUCIONAL, Auditoria.ocurrido_en))
+    filas = (
+        db.query(
+            dia_local.label("dia"),
+            Auditoria.accion.label("accion"),
+            func.count(Auditoria.id).label("total"),
+            func.max(Auditoria.ocurrido_en).label("ultima"),
+        )
+        .filter(
+            Auditoria.institucion_id == institucion_id,
+            Auditoria.ocurrido_en >= desde_utc,
+            Auditoria.ocurrido_en <= momento,
+        )
+        .group_by(dia_local, Auditoria.accion)
+        .all()
+    )
+    por_accion: dict[str, tuple[int, datetime | None]] = {}
+    por_modulo: dict[str, int] = {}
+    por_dia: dict[str, int] = {}
+    total_eventos = 0
+    ultima_global: datetime | None = None
+    for dia, accion, total_fila, ultima in filas:
+        cantidad = int(total_fila)
+        total_eventos += cantidad
+        clave_dia = _fecha_iso(dia)
+        por_dia[clave_dia] = por_dia.get(clave_dia, 0) + cantidad
+        modulo = str(accion).split(".", 1)[0] or "OTRO"
+        por_modulo[modulo] = por_modulo.get(modulo, 0) + cantidad
+        total_accion, ultima_accion = por_accion.get(str(accion), (0, None))
+        if ultima is not None and (ultima_accion is None or ultima > ultima_accion):
+            ultima_accion = ultima
+        por_accion[str(accion)] = (total_accion + cantidad, ultima_accion)
+        if ultima is not None and (ultima_global is None or ultima > ultima_global):
+            ultima_global = ultima
+
+    def clave_accion(item: tuple[str, tuple[int, datetime | None]]) -> tuple[int, float, str]:
+        accion, (total, ultima) = item
+        marca = ultima.astimezone(UTC).timestamp() if ultima is not None else 0.0
+        return (-total, -marca, accion)
+
+    acciones = sorted(por_accion.items(), key=clave_accion)
+    actividad = [
+        {
+            "accion": accion,
+            "total": total,
+            "ultima": _iso_utc(ultima) if ultima is not None else None,
+        }
+        for accion, (total, ultima) in acciones[:10]
+    ]
+    actividad_modulo = [
+        {"modulo": modulo, "total": total}
+        for modulo, total in sorted(por_modulo.items(), key=lambda fila: (-fila[1], fila[0]))
+    ]
+    actividad_diaria = [
+        {
+            "fecha": (inicio + timedelta(days=indice)).isoformat(),
+            "total": por_dia.get((inicio + timedelta(days=indice)).isoformat(), 0),
+        }
+        for indice in range(dias)
+    ]
+    return {
+        "periodo": {
+            "dias": dias,
+            "zona_horaria": ZONA_HORARIA_INSTITUCIONAL,
+            "desde": inicio.isoformat(),
+            "hasta": hoy.isoformat(),
+            "consultado_en": _iso_utc(momento),
+            "ultimo_dia_en_curso": True,
+        },
+        "total_eventos": total_eventos,
+        "total_tipos_evento": len(acciones),
+        "ultima_actividad": _iso_utc(ultima_global)
+        if total_eventos > 0 and ultima_global is not None
+        else None,
+        "actividad": actividad,
+        "actividad_modulo": actividad_modulo,
+        "actividad_diaria": actividad_diaria,
+    }
+
+
+@router.get("/administrador/tablero/actividad", response_model=None)
+def actividad_tablero_administrador(
+    request: Request,
+    db: Annotated[Session, Depends(session_dep)],
+    actual: Annotated[SesionActual, Depends(requiere_permiso("auditoria.leer"))],
+    dias: Annotated[int, Query(ge=1, le=90)] = 7,
+) -> dict[str, Any]:
+    """Solo actividad del período; no recalcula volumen ni comprueba salud."""
+    as_of = _ahora_utc()
+    datos = _agregar_actividad(db, actual.usuario.institucion_id, dias, as_of)
+    registrar(
+        db,
+        request,
+        AuditAction.RECORD_READ,
+        AuditModule.ADMIN,
+        usuario=actual.usuario,
+        rol=actual.rol_activo.nombre if actual.rol_activo else None,
+        tipo_objeto=AuditObjectType.SYSTEM,
+        detalles={"resource_count": datos["total_eventos"]},
+    )
+    return datos
+
+
 @router.get("/administrador/tablero", response_model=None)
 def tablero_administrador(
     request: Request,
@@ -554,53 +693,8 @@ def tablero_administrador(
         .filter(Usuario.institucion_id == institucion_id)
         .scalar(),
     }
-    hoy = datetime.now(UTC)
-    inicio_dia = (hoy - timedelta(days=dias - 1)).date()
-    desde = datetime(inicio_dia.year, inicio_dia.month, inicio_dia.day, tzinfo=UTC)
-    filas = (
-        db.query(
-            Auditoria.accion,
-            func.count(Auditoria.id).label("total"),
-            func.max(Auditoria.ocurrido_en).label("ultima"),
-        )
-        .filter(
-            Auditoria.institucion_id == institucion_id,
-            Auditoria.ocurrido_en >= desde,
-        )
-        .group_by(Auditoria.accion)
-        .order_by(func.count(Auditoria.id).desc(), func.max(Auditoria.ocurrido_en).desc())
-        .all()
-    )
-    total_eventos = sum(int(total) for _, total, _ in filas)
-    actividad = [
-        {"accion": accion, "total": total, "ultima": ultima.isoformat()}
-        for accion, total, ultima in filas[:10]
-    ]
-    total_por_modulo: dict[str, int] = {}
-    for accion, total, _ in filas:
-        modulo = accion.split(".", 1)[0] or "OTRO"
-        total_por_modulo[modulo] = total_por_modulo.get(modulo, 0) + int(total)
-    actividad_modulo = [
-        {"modulo": modulo, "total": total}
-        for modulo, total in sorted(total_por_modulo.items(), key=lambda fila: (-fila[1], fila[0]))
-    ]
-    filas_diarias = (
-        db.query(func.date(Auditoria.ocurrido_en), func.count(Auditoria.id))
-        .filter(
-            Auditoria.institucion_id == institucion_id,
-            Auditoria.ocurrido_en >= desde,
-        )
-        .group_by(func.date(Auditoria.ocurrido_en))
-        .all()
-    )
-    por_dia = {str(fecha): total for fecha, total in filas_diarias}
-    actividad_diaria = [
-        {
-            "fecha": (inicio_dia + timedelta(days=indice)).isoformat(),
-            "total": por_dia.get((inicio_dia + timedelta(days=indice)).isoformat(), 0),
-        }
-        for indice in range(dias)
-    ]
+    as_of = _ahora_utc()
+    datos_actividad = _agregar_actividad(db, institucion_id, dias, as_of)
 
     try:
         db.execute(text("SELECT 1"))
@@ -621,6 +715,7 @@ def tablero_administrador(
         estado_almacenamiento = "ok"
     except Exception:
         estado_almacenamiento = "caido"
+    servicios_comprobados_en = _iso_utc(_ahora_utc())
 
     registrar(
         db,
@@ -630,17 +725,15 @@ def tablero_administrador(
         usuario=actual.usuario,
         rol=actual.rol_activo.nombre if actual.rol_activo else None,
         tipo_objeto=AuditObjectType.SYSTEM,
-        detalles={"resource_count": total_eventos},
+        detalles={"resource_count": datos_actividad["total_eventos"]},
     )
     return {
-        "total_eventos": total_eventos,
+        **datos_actividad,
         "volumen": volumen,
-        "actividad": actividad,
-        "actividad_modulo": actividad_modulo,
-        "actividad_diaria": actividad_diaria,
         "servicios": [
             {"nombre": "base_datos", "estado": estado_bd},
             {"nombre": "servicio_ia", "estado": estado_ia},
             {"nombre": "almacenamiento", "estado": estado_almacenamiento},
         ],
+        "servicios_comprobados_en": servicios_comprobados_en,
     }
