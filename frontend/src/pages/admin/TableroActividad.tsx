@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { ActividadTablero, DiasTablero, ErrorTablero } from '../../api/tablero';
-import { Button, Callout, EmptyState, SegmentedControl } from '../../design-system';
+import { Button, Callout, EmptyState, SegmentedControl, cn } from '../../design-system';
 import { urlAuditoria } from './auditoriaEnlaces';
 import { instanteEnZona, rangoCivil } from './tablero-datos';
 import { PanelAcciones, PanelModulos, PanelSerie } from './TableroPaneles';
@@ -41,10 +41,12 @@ export function TableroActividad({
   const { periodo } = actividad;
   const pendiente = diasSolicitados !== periodo.dias;
   const ultima = instanteEnZona(actividad.ultima_actividad, periodo.zona_horaria);
+  const cargandoCambio = pendiente && cargando;
+  const mensajeCarga = `Cargando actividad de ${diasSolicitados} días. Se muestran datos de ${periodo.dias} días.`;
   return (
     <section aria-labelledby="tablero-actividad" className="flex flex-col gap-4">
       <header className="flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 id="tablero-actividad" className="text-title text-foreground">
             Actividad de auditoría
           </h2>
@@ -53,13 +55,20 @@ export function TableroActividad({
             {periodo.ultimo_dia_en_curso ? ' · Hoy en curso' : ''} ·{' '}
             {desfaseZona(periodo.zona_horaria)}
           </p>
-          {ultima ? (
-            <p className="text-small text-muted-foreground">
-              Última actividad registrada: {ultima}
+          <div className="grid min-w-0 text-small text-muted-foreground">
+            <p aria-hidden="true" className="invisible col-start-1 row-start-1">
+              Cargando actividad de 90 días. Se muestran datos de 90 días.
             </p>
-          ) : null}
+            <p className="col-start-1 row-start-1 break-words">
+              {cargandoCambio
+                ? mensajeCarga
+                : ultima
+                  ? `Última actividad registrada: ${ultima}`
+                  : null}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 @3xl:shrink-0">
           <SegmentedControl
             label="Período de actividad"
             options={PERIODOS}
@@ -74,11 +83,6 @@ export function TableroActividad({
         </div>
       </header>
 
-      {pendiente && cargando ? (
-        <p className="text-small text-muted-foreground">
-          {`Cargando actividad de ${diasSolicitados} días. Se muestran datos de ${periodo.dias} días.`}
-        </p>
-      ) : null}
       {pendiente && error ? (
         <Callout tone="danger" role="alert">
           <div className="flex flex-col items-start gap-3">
@@ -94,17 +98,25 @@ export function TableroActividad({
         </Callout>
       ) : null}
 
-      {actividad.total_eventos === 0 ? (
-        <EmptyState title="No hay actividad registrada en este período." as="h3" />
-      ) : (
-        <>
-          <PanelSerie actividad={actividad} />
-          <div className="grid items-start gap-4 @5xl:grid-cols-2">
-            <PanelAcciones actividad={actividad} />
-            <PanelModulos actividad={actividad} />
-          </div>
-        </>
-      )}
+      <div
+        aria-busy={cargandoCambio}
+        className={cn(
+          'flex flex-col gap-4 transition-opacity duration-fast ease-standard motion-reduce:transition-none',
+          cargandoCambio ? 'opacity-90' : 'opacity-100',
+        )}
+      >
+        {actividad.total_eventos === 0 ? (
+          <EmptyState title="No hay actividad registrada en este período." as="h3" />
+        ) : (
+          <>
+            <PanelSerie actividad={actividad} />
+            <div className="grid items-start gap-4 @5xl:grid-cols-2">
+              <PanelAcciones actividad={actividad} />
+              <PanelModulos actividad={actividad} />
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

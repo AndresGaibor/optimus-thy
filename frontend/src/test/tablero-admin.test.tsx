@@ -45,6 +45,20 @@ function diferido<T>() {
   return { promesa, resolver, rechazar };
 }
 
+function seccionActividad(): HTMLElement {
+  const seccion = screen
+    .getByRole('heading', { name: 'Actividad de auditoría' })
+    .closest('section');
+  if (!seccion) throw new Error('No se encontró la sección de actividad');
+  return seccion;
+}
+
+function contenedorPaneles(): HTMLElement {
+  const contenedor = seccionActividad().querySelector<HTMLElement>('[aria-busy]');
+  if (!contenedor) throw new Error('No se encontró el contenedor estable de paneles');
+  return contenedor;
+}
+
 beforeEach(() => {
   obtener.mockResolvedValue(respuestaGlobal(7, 'ok'));
   obtenerAct.mockImplementation(async (dias) => respuestaActividad(dias, 'ok'));
@@ -92,26 +106,131 @@ describe('tablero del administrador', () => {
 
   it('conserva el período previo identificado mientras carga el nuevo y cuando falla', async () => {
     const pendiente = diferido<ActividadTablero>();
-    obtenerAct.mockReturnValueOnce(pendiente.promesa);
+    const reintento = diferido<ActividadTablero>();
+    obtenerAct.mockReturnValueOnce(pendiente.promesa).mockReturnValueOnce(reintento.promesa);
     renderTablero();
     await screen.findByRole('heading', { name: 'Actividad de auditoría' });
     fireEvent.click(screen.getByRole('button', { name: '90 días' }));
     expect(
-      await screen.findAllByText('Cargando actividad de 90 días. Se muestran datos de 7 días.'),
-    ).not.toHaveLength(0);
+      await within(seccionActividad()).findByText(
+        'Cargando actividad de 90 días. Se muestran datos de 7 días.',
+      ),
+    ).toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'true');
+    expect(contenedorPaneles().className).toContain('opacity-90');
     await act(async () => pendiente.rechazar(new ErrorTablero('servidor')));
     expect(
       await screen.findByText(
         'No pudimos cargar la actividad de 90 días. Se mantienen los datos de 7 días.',
       ),
     ).toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'false');
+    expect(contenedorPaneles().className).toContain('opacity-100');
     expect(screen.getByRole('button', { name: '90 días' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    await waitFor(() =>
-      expect(
-        screen.queryByText(/No pudimos cargar la actividad de 90 días/),
-      ).not.toBeInTheDocument(),
+    expect(
+      await within(seccionActividad()).findByText(
+        'Cargando actividad de 90 días. Se muestran datos de 7 días.',
+      ),
+    ).toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'true');
+    await act(async () => reintento.resolver(respuestaActividad(90, 'ok')));
+    await screen.findByRole('heading', { name: 'Eventos por semana' });
+    expect(screen.queryByText(/No pudimos cargar la actividad de 90 días/)).not.toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByRole('button', { name: '90 días' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('mantiene rango y vista diaria al resolver 90 aunque llegue 30 tarde', async () => {
+    const treinta = diferido<ActividadTablero>();
+    obtenerAct.mockReturnValueOnce(treinta.promesa);
+    renderTablero();
+    await screen.findByRole('heading', { name: 'Actividad de auditoría' });
+    const seccion = seccionActividad();
+    const medicion = within(seccion).getByText(
+      'Cargando actividad de 90 días. Se muestran datos de 90 días.',
     );
+    expect(medicion).toHaveAttribute('aria-hidden', 'true');
+
+    const panelInicial = (await screen.findByRole('heading', { name: 'Eventos por día' })).closest(
+      'section',
+    );
+    if (!panelInicial) throw new Error('No se encontró el primer panel');
+    fireEvent.click(within(panelInicial).getByRole('button', { name: 'Tabla' }));
+    expect(
+      within(panelInicial).getByRole('table', { name: /Eventos por día/ }),
+    ).toBeInTheDocument();
+
+    const grupoPeriodo = screen.getByRole('group', { name: 'Período de actividad' });
+    fireEvent.click(within(grupoPeriodo).getByRole('button', { name: '30 días' }));
+    expect(
+      await within(seccion).findByText(
+        'Cargando actividad de 30 días. Se muestran datos de 7 días.',
+      ),
+    ).toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'true');
+    expect(seccion.querySelector('header')).toHaveTextContent('9–15 dic 2026');
+    const enlaceAnterior = within(seccion).getByRole('link', { name: 'Ver auditoría' });
+    expect(enlaceAnterior.getAttribute('href')).toContain('desde=2026-12-09');
+    expect(enlaceAnterior.getAttribute('href')).toContain('hasta=2026-12-15');
+
+    fireEvent.click(within(grupoPeriodo).getByRole('button', { name: '90 días' }));
+    const panelFinal = (await screen.findByRole('heading', { name: 'Eventos por semana' })).closest(
+      'section',
+    );
+    if (!panelFinal) throw new Error('No se encontró el panel de 90 días');
+    await waitFor(() => expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'false'));
+    expect(contenedorPaneles().className).toContain('opacity-100');
+    expect(seccion.querySelector('header')).toHaveTextContent('17 sept – 15 dic 2026');
+    const enlaceFinal = within(seccion).getByRole('link', { name: 'Ver auditoría' });
+    expect(enlaceFinal.getAttribute('href')).toContain('desde=2026-09-17');
+    expect(enlaceFinal.getAttribute('href')).toContain('hasta=2026-12-15');
+    expect(within(panelFinal).getByRole('button', { name: 'Tabla' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const tablaDiaria = within(panelFinal).getByRole('table', { name: /Eventos por día/ });
+    expect(within(tablaDiaria).getAllByRole('row')).toHaveLength(91);
+
+    await act(async () => treinta.resolver(respuestaActividad(30, 'ok')));
+    expect(screen.getByRole('heading', { name: 'Eventos por semana' })).toBeInTheDocument();
+    expect(seccion.querySelector('header')).toHaveTextContent('17 sept – 15 dic 2026');
+    expect(within(panelFinal).getByRole('table', { name: /Eventos por día/ })).toBeInTheDocument();
+    expect(within(grupoPeriodo).getByRole('button', { pressed: true })).toHaveTextContent(
+      '90 días',
+    );
+    for (const grupo of screen.getAllByRole('group')) {
+      const botones = within(grupo).queryAllByRole('button');
+      if (!botones.some((boton) => boton.hasAttribute('aria-pressed'))) continue;
+      expect(within(grupo).getAllByRole('button', { pressed: true })).toHaveLength(1);
+    }
+  });
+
+  it('vuelve a 7 días durante la espera y descarta la respuesta pendiente de 30', async () => {
+    const treinta = diferido<ActividadTablero>();
+    obtenerAct.mockReturnValueOnce(treinta.promesa);
+    renderTablero();
+    await screen.findByRole('heading', { name: 'Actividad de auditoría' });
+    fireEvent.click(screen.getByRole('button', { name: '30 días' }));
+    expect(
+      await within(seccionActividad()).findByText(
+        'Cargando actividad de 30 días. Se muestran datos de 7 días.',
+      ),
+    ).toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '7 días' }));
+    expect(
+      within(seccionActividad()).queryByText(
+        'Cargando actividad de 30 días. Se muestran datos de 7 días.',
+      ),
+    ).not.toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'false');
+    expect(contenedorPaneles().className).toContain('opacity-100');
+    expect(screen.getByRole('button', { name: '7 días' })).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => treinta.resolver(respuestaActividad(30, 'ok')));
+    expect(screen.getByRole('heading', { name: 'Eventos por día' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '7 días' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('ignora una respuesta anterior que llega después de la selección más reciente', async () => {
@@ -148,6 +267,27 @@ describe('tablero del administrador', () => {
     expect(
       await screen.findByText('No hay actividad registrada en este período.'),
     ).toBeInTheDocument();
+  });
+
+  it('conserva el estado vacío en el contenedor estable durante una espera', async () => {
+    obtener.mockResolvedValue(respuestaGlobal(7, 'vacio'));
+    const treinta = diferido<ActividadTablero>();
+    obtenerAct.mockReturnValueOnce(treinta.promesa);
+    renderTablero();
+    await screen.findByText('No hay actividad registrada en este período.');
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'false');
+    fireEvent.click(screen.getByRole('button', { name: '30 días' }));
+    expect(
+      await within(seccionActividad()).findByText(
+        'Cargando actividad de 30 días. Se muestran datos de 7 días.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No hay actividad registrada en este período.')).toBeInTheDocument();
+    expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'true');
+    expect(contenedorPaneles().className).toContain('opacity-90');
+    await act(async () => treinta.resolver(respuestaActividad(30, 'vacio')));
+    await waitFor(() => expect(contenedorPaneles()).toHaveAttribute('aria-busy', 'false'));
+    expect(screen.getByText('No hay actividad registrada en este período.')).toBeInTheDocument();
   });
 
   it('muestra la etiqueta nominal y conserva el código de un módulo desconocido', async () => {

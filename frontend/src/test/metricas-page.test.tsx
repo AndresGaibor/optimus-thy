@@ -114,6 +114,23 @@ describe('métricas de acuerdo del investigador', () => {
     expect(screen.getByText('Distribuciones válidas')).toBeInTheDocument();
   });
 
+  it('vuelve a Gráfico desde la tabla y conserva el foco en el botón', async () => {
+    const usuario = userEvent.setup();
+    render(<MetricasPage />);
+    const tabla = await abrirComparativa();
+    const panel = tabla.closest('section');
+    if (!panel) throw new Error('No se encontró el panel comparativo');
+    const botonGrafico = within(panel).getByRole('button', { name: 'Gráfico' });
+
+    await usuario.click(botonGrafico);
+
+    expect(
+      screen.queryByRole('table', { name: 'Comparación entre modelos' }),
+    ).not.toBeInTheDocument();
+    expect(botonGrafico).toHaveFocus();
+    expect(within(panel).getByRole('img', { name: /Swin/i })).toBeInTheDocument();
+  });
+
   it('muestra la cohorte aplicada que llega en la URL', async () => {
     window.history.replaceState(
       {},
