@@ -78,7 +78,8 @@ describe('gestión de pacientes Fase 6.1', () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText('Todavía no hay pacientes');
-    const buscar = screen.getByLabelText('Buscar pacientes');
+    await usuario.click(screen.getByRole('button', { name: 'Código interno' }));
+    const buscar = screen.getByLabelText('Buscar por código interno');
 
     await usuario.type(buscar, 'PAC-1');
     await waitFor(() => expect(pendientes.has('PAC-1')).toBe(true), { timeout: 2000 });

@@ -57,6 +57,35 @@ export interface ListaPacientes {
   items: Paciente[];
 }
 
+export type TipoBusquedaIdentidad = 'nombre' | 'documento';
+
+/** Coincidencia clínica mínima: nunca trae documento completo ni fecha de nacimiento. */
+export interface CoincidenciaIdentidad {
+  id: string;
+  codigo: string;
+  nombres: string;
+  apellidos: string;
+  documento_enmascarado: string;
+  total_casos: number;
+  archivado_en?: string | null;
+}
+
+export interface BusquedaIdentidad {
+  total: number;
+  incompleta: boolean;
+  items: CoincidenciaIdentidad[];
+}
+
+export interface IdentidadPaciente {
+  nombres: string;
+  apellidos: string;
+  documento: string;
+  fecha_nacimiento: string;
+}
+
+export type ResultadoIdentidadApi<T> =
+  { ok: true; data: T } | { ok: false; status: number; error?: unknown };
+
 export type ApiErrorStatus = 401 | 403 | 404 | 409 | 422;
 
 export type ApiResult<T> =
@@ -228,4 +257,43 @@ export function archivarPaciente(id: string): Promise<ApiResult<Paciente>> {
 
 export function desarchivarPaciente(id: string): Promise<ApiResult<Paciente>> {
   return transicionarPaciente(id, '/pacientes/{id}/desarchivar');
+}
+
+export async function buscarIdentidadPaciente(params: {
+  tipo: TipoBusquedaIdentidad;
+  consulta: string;
+  incluir_archivados?: boolean;
+  limite?: number;
+  desplazamiento?: number;
+}): Promise<ResultadoIdentidadApi<BusquedaIdentidad>> {
+  const body = {
+    tipo: params.tipo,
+    consulta: params.consulta,
+    incluir_archivados: params.incluir_archivados ?? false,
+    limite: params.limite ?? 20,
+    desplazamiento: params.desplazamiento ?? 0,
+  };
+  const { data, error, response } = await client.POST('/pacientes/buscar-identidad', { body });
+  if (data) {
+    return { ok: true, data };
+  }
+  if (response) {
+    return { ok: false, status: response.status || 422, error };
+  }
+  return { ok: false, status: 422, error };
+}
+
+export async function obtenerIdentidadPaciente(
+  id: string,
+): Promise<ResultadoIdentidadApi<IdentidadPaciente>> {
+  const { data, error, response } = await client.GET('/pacientes/{id}/identidad', {
+    params: { path: { id } },
+  });
+  if (data && typeof data === 'object' && 'documento' in data) {
+    return { ok: true, data: data as IdentidadPaciente };
+  }
+  if (response) {
+    return { ok: false, status: response.status || 422, error };
+  }
+  return { ok: false, status: 422, error };
 }

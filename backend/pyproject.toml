@@ -63,3 +63,4 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = ["sin_postgres: prueba aislada sin dependencia del PostgreSQL de integración"]

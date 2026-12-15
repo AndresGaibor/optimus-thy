@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -40,6 +41,7 @@ from app.logging import configure_logging
 from app.schemas import Health
 from app.security.limites import (
     ESTADO_LIMITE_GLOBAL,
+    ESTADO_SEMAFORO_BUSQUEDA_IDENTIDAD,
     RUTAS_SIN_LIMITE,
     LimiteExcedido,
     VentanaDeslizante,
@@ -96,6 +98,17 @@ def create_app() -> FastAPI:
     # El estado del límite es de esta instancia, no de un global de módulo.
     app.state.limite_global = VentanaDeslizante(settings.rate_limit_por_minuto)
     app.state.limite_inferencia = VentanaDeslizante(settings.inferencia_por_minuto)
+    app.state.limite_busqueda_identidad = VentanaDeslizante(settings.busqueda_identidad_por_minuto)
+
+    setattr(
+        app.state,
+        ESTADO_SEMAFORO_BUSQUEDA_IDENTIDAD,
+        (
+            threading.BoundedSemaphore(settings.busqueda_identidad_concurrentes)
+            if settings.busqueda_identidad_concurrentes > 0
+            else None
+        ),
+    )
 
     @app.middleware("http")
     async def origin_middleware(

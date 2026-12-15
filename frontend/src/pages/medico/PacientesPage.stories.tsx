@@ -22,6 +22,21 @@ export const ConPacientes: Story = {
   },
 };
 
+export const BusquedaConHomonimos: Story = {
+  parameters: { msw: { handlers: crearHandlers('ok') } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const consulta = await canvas.findByLabelText('Buscar por nombre y apellidos');
+    await userEvent.type(consulta, 'Andrés Prueba');
+    await userEvent.click(canvas.getByRole('button', { name: 'Buscar' }));
+    await canvas.findByText('Selecciona el paciente correcto');
+    await canvas.findByText('******4567');
+    await canvas.findByText('***2345');
+    await canvas.findByText('***7890');
+    await expect(canvas.queryByText('0601234567')).not.toBeInTheDocument();
+  },
+};
+
 export const SinPacientes: Story = {
   parameters: { msw: { handlers: crearHandlers('vacio') } },
   play: async ({ canvasElement }) => {

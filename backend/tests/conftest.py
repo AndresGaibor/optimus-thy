@@ -49,6 +49,7 @@ def pytest_configure(config: pytest.Config) -> None:
     """
     os.environ.setdefault("RATE_LIMIT_POR_MINUTO", "0")
     os.environ.setdefault("INFERENCIA_POR_MINUTO", "0")
+    os.environ.setdefault("BUSQUEDA_IDENTIDAD_POR_MINUTO", "0")
     get_settings.cache_clear()
     if os.environ.get("REQUIRE_TEST_DB") == "1" and not os.environ.get("TEST_DATABASE_URL"):
         raise pytest.UsageError(
@@ -73,7 +74,7 @@ def test_engine():
         engine.dispose()
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def _apply_migrations_once(test_engine):
     from alembic.config import Config
 
@@ -96,7 +97,21 @@ def db_session(test_engine):
 
 
 @pytest.fixture(autouse=True)
-def _clean_db(test_engine):
+def _clean_db(request: pytest.FixtureRequest):
+    if request.node.get_closest_marker("sin_postgres"):
+        dependencias_db = {
+            "test_engine",
+            "db_session",
+            "client",
+            "bare_app",
+            "_apply_migrations_once",
+        }
+        if dependencias_db.intersection(request.fixturenames):
+            pytest.fail("Una prueba sin_postgres no puede usar fixtures de PostgreSQL")
+        yield
+        return
+    request.getfixturevalue("_apply_migrations_once")
+    test_engine = request.getfixturevalue("test_engine")
     with test_engine.begin() as conn:
         tables = []
         for table in reversed(Base.metadata.sorted_tables):

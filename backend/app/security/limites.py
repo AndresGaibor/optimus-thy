@@ -19,7 +19,7 @@ import math
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Final, cast
 
 from fastapi import Request
@@ -29,20 +29,26 @@ from app.auth.deps import SesionActual
 from app.config import get_settings
 
 __all__ = [
+    "ESTADO_LIMITE_BUSQUEDA_IDENTIDAD",
     "ESTADO_LIMITE_GLOBAL",
     "ESTADO_LIMITE_INFERENCIA",
+    "ESTADO_SEMAFORO_BUSQUEDA_IDENTIDAD",
     "MAX_CLAVES",
     "RUTAS_SIN_LIMITE",
     "VENTANA_SEGUNDOS",
     "LimiteExcedido",
     "VentanaDeslizante",
     "clave_de_peticion",
+    "cupo_concurrente_busqueda",
+    "limitar_busqueda_identidad",
     "limitar_inferencia",
     "obtener_limite",
 ]
 
 VENTANA_SEGUNDOS: Final[float] = 60.0
 """La ventana del límite: un minuto, como declara el nombre de la configuración."""
+
+ESTADO_SEMAFORO_BUSQUEDA_IDENTIDAD: Final[str] = "semaforo_busqueda_identidad"
 
 MAX_CLAVES: Final[int] = 10_000
 """Tope de claves retenidas; al superarlo se descarta la más antigua."""
@@ -52,6 +58,7 @@ RUTAS_SIN_LIMITE: Final[frozenset[str]] = frozenset({"/health", "/docs", "/opena
 
 ESTADO_LIMITE_GLOBAL: Final[str] = "limite_global"
 ESTADO_LIMITE_INFERENCIA: Final[str] = "limite_inferencia"
+ESTADO_LIMITE_BUSQUEDA_IDENTIDAD: Final[str] = "limite_busqueda_identidad"
 
 
 class LimiteExcedido(Exception):
@@ -169,3 +176,40 @@ def limitar_inferencia(request: Request, actual: SesionActual) -> None:
     permitido, segundos = limite.permitir(f"usuario:{actual.usuario.id}")
     if not permitido:
         raise LimiteExcedido(segundos)
+
+
+def limitar_busqueda_identidad(request: Request, actual: SesionActual) -> None:
+    """Cupo específico y anti-enumeración para la búsqueda de identidad.
+
+    La clave combina usuario e institución para que un cambio de ámbito no
+    herede el cupo ni mezcle intentos entre instituciones.
+    """
+    if get_settings().busqueda_identidad_por_minuto <= 0:
+        return
+    limite = obtener_limite(request.app, ESTADO_LIMITE_BUSQUEDA_IDENTIDAD)
+    clave = f"usuario:{actual.usuario.id}:institucion:{actual.usuario.institucion_id}"
+    permitido, segundos = limite.permitir(clave)
+    if not permitido:
+        raise LimiteExcedido(segundos)
+
+
+def cupo_concurrente_busqueda(request: Request) -> Iterator[None]:
+    """Acota las búsquedas de identidad simultáneas por proceso.
+
+    La ruta corre en el pool de hilos y puede descifrar hasta el tope operativo;
+    sin este cupo, varias búsquedas concurrentes agotan CPU y conexiones. Si no
+    hay cupo responde 429 con ``Retry-After`` mediante ``LimiteExcedido``.
+    """
+    semaforo = cast(
+        threading.BoundedSemaphore | None,
+        getattr(request.app.state, ESTADO_SEMAFORO_BUSQUEDA_IDENTIDAD, None),
+    )
+    if semaforo is None:
+        yield
+        return
+    if not semaforo.acquire(blocking=False):
+        raise LimiteExcedido(1)
+    try:
+        yield
+    finally:
+        semaforo.release()

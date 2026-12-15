@@ -9,14 +9,14 @@ objeto, y nadie puede corregir ese rastro después.
 | Grupo | Acciones |
 | --- | --- |
 | Sesión | `SESSION_START`, `SESSION_END`, `LOGIN_FAILED` |
-| Consultas | `PATIENT_READ`, `RECORD_READ`, `DOCUMENT_READ`, `IMAGE_READ`, `INFERENCE_READ` |
+| Consultas | `PATIENT_READ`, `PATIENT_IDENTITY_SEARCH`, `RECORD_READ`, `DOCUMENT_READ`, `IMAGE_READ`, `INFERENCE_READ` |
 | Cargas | `DOCUMENT_UPLOAD`, `IMAGE_UPLOAD` |
 | Consentimiento | `CONSENT_CREATE`, `CONSENT_REVOKE` |
 | Informes | `REPORT_DOWNLOAD` (descarga del PDF de una inferencia) |
 | Procesamiento | `INFERENCE_REQUEST` |
 | Exportaciones | `EXPORT` |
 | Administración | `USER_CREATE`, `USER_UPDATE`, `USER_ROLE_CHANGE`, `PERMISSION_CHANGE`, `SETTINGS_CHANGE` |
-| Datos personales | `PII_REVEAL` (consultar la identidad de un paciente) |
+| Datos personales | `PII_REVEAL` (consultar la identidad de un paciente o entregar una coincidencia en la búsqueda clínica) |
 | Bitácora | `AUDIT_READ` |
 | Accesos denegados | `ACCESS_DENIED` |
 
@@ -38,6 +38,13 @@ claves (`model_name`, `model_version`, `result_label`, `confidence`,
 `AuditError`, así que la bitácora no se convierte en una segunda copia de los
 datos clínicos. El rol vigente viaja como `role_code`, para no depender del
 estado actual del usuario.
+
+La búsqueda clínica de identidad (`POST /pacientes/buscar-identidad`, P02.1)
+registra siempre `PATIENTS.PATIENT_IDENTITY_SEARCH`, incluso con cero resultados,
+con únicamente `request_type` (`nombre` o `documento`) y `resource_count` (coincidencias
+entregadas en la página). No guarda la consulta, nombres, documento ni fecha de
+nacimiento. Cada coincidencia entregada genera además su `PATIENTS.PII_REVEAL`
+sobre el UUID del paciente, igual que la consulta explícita de identidad.
 
 ## Solo escritura
 

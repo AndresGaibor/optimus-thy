@@ -6,6 +6,7 @@ import { crearHandlersDatasets } from './datasets';
 import { crearHandlersErrores } from './errores';
 import { crearHandlersAuditoria } from './handlers-auditoria';
 import { crearHandlersClinicos } from './handlers-clinicos';
+import { crearHandlersIdentidad } from './handlers-identidad';
 import { crearHandlerPredicciones } from './predicciones';
 import { resultadosOk, resultadosVacios } from './resultados';
 import { cohortesDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
@@ -179,9 +180,7 @@ export const matrizRolesOk: MatrizRolesResponse = {
 };
 
 export const matrizRolesVacia: MatrizRolesResponse = { roles: [], permisos: [] };
-
 export const institucionDemoOk: InstitucionOut = { id: 'inst-demo-1', nombre: 'Hospital Demo' };
-
 export const institucionesAdminOk: InstitucionAdminOut[] = [
   {
     id: 'inst-demo-1',
@@ -436,6 +435,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       if (escenario === 'vacio') return HttpResponse.json<MatrizRolesResponse>(matrizRolesVacia);
       return HttpResponse.json<MatrizRolesResponse>(matrizRolesOk);
     }),
+    ...crearHandlersIdentidad(escenario, demorar, respuestaError),
     http.post<never, never, PacienteOut | ErrorResponse>(API.pacientes, () => resultadoCrear),
     http.get<never, never, UsuariosListResponse | ErrorResponse>(API.usuarios, async () => {
       const error = respuestaError(escenario, 'Permiso insuficiente');

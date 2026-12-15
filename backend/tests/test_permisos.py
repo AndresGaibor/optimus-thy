@@ -112,8 +112,14 @@ def test_la_matriz_solo_usa_permisos_del_catalogo():
         assert permisos <= set(PERMISOS), rol
 
 
+@pytest.fixture(scope="session")
+def hashes_sinteticos_por_rol():
+    """Un hash Argon2 real por identidad ficticia, no uno por cada ruta."""
+    return {nombre: hash_password(f"{nombre}@t.com", CLAVE) for nombre in MATRIZ}
+
+
 @pytest.fixture()
-def usuarios_por_rol(db_session):
+def usuarios_por_rol(db_session, hashes_sinteticos_por_rol):
     inst = Institucion(nombre="Hospital Prueba", codigo="hosp_prueba")
     db_session.add(inst)
     db_session.commit()
@@ -130,7 +136,7 @@ def usuarios_por_rol(db_session):
             nombre=nombre,
             institucion_id=inst.id,
             activo=True,
-            password_hash=hash_password(correo, CLAVE),
+            password_hash=hashes_sinteticos_por_rol[nombre],
         )
         db_session.add(usuario)
         db_session.commit()

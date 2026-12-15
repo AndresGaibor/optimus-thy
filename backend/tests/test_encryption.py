@@ -14,6 +14,8 @@ from app.models import IdentidadPaciente
 from app.security.encryption import PiiCipher, PiiDecryptionError, get_cipher
 from app.security.types import EncryptedBytes
 
+pytestmark = pytest.mark.sin_postgres
+
 CLAVE = "clave-de-prueba-suficientemente-larga"
 
 

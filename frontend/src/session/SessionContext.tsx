@@ -28,7 +28,7 @@ export interface SessionUsuario {
   nombre: string;
 }
 
-interface SessionValue {
+export interface SessionValue {
   estado: 'cargando' | 'anonimo' | 'autenticado';
   usuario: SessionUsuario | null;
   roles: Role[];
@@ -284,6 +284,11 @@ export function useSession(): SessionValue {
 
 export function usePermisosSesion(): string[] {
   return useContext(SessionContext)?.permisos ?? [];
+}
+
+/** Sesión si existe; permite limpiar estado sensible también fuera del proveedor (pruebas). */
+export function useSesionOpcional(): SessionValue | null {
+  return useContext(SessionContext);
 }
 
 export { homePathFor };

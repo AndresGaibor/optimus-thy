@@ -6,7 +6,6 @@ import {
   Dialog,
   Label,
   Pagination,
-  SearchInput,
   Spinner,
   Table,
   TableBody,
@@ -15,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../../design-system';
+import { BuscadorPacienteClinico } from '../BuscadorPacienteClinico';
 import { useListadoPacientes } from '../useListadoPacientes';
 
 interface BuscadorPacientesProps {
@@ -26,14 +26,26 @@ function BuscadorPacientes({ onSeleccionar }: BuscadorPacientesProps) {
   const listado = useListadoPacientes();
 
   return (
-    <div className="flex flex-col gap-4">
-      <SearchInput
-        value={listado.busqueda}
-        onChange={(evento) => listado.setBusqueda(evento.target.value)}
-        onClear={listado.limpiarBusqueda}
-        placeholder="Buscar por código de paciente..."
-        label="Buscar paciente para filtrar resultados"
-      />
+    <BuscadorPacienteClinico
+      busquedaCodigo={listado.busqueda}
+      onCambiarBusquedaCodigo={listado.setBusqueda}
+      onLimpiarBusquedaCodigo={listado.limpiarBusqueda}
+      incluirArchivados={listado.incluirArchivados}
+      onCambiarIncluirArchivados={listado.cambiarIncluirArchivados}
+      etiquetaAccion="Seleccionar"
+      onAbrirPaciente={(paciente) => onSeleccionar(paciente.id, paciente.codigo)}
+      footerListado={
+        !listado.cargando && listado.error === null && listado.total > 0 ? (
+          <Pagination
+            total={listado.total}
+            limit={listado.limite}
+            offset={listado.desplazamiento}
+            onOffsetChange={listado.setDesplazamiento}
+            itemLabel="paciente"
+          />
+        ) : undefined
+      }
+    >
       {listado.cargando ? (
         <div className="flex justify-center p-8">
           <Spinner size="lg" label="Cargando pacientes" />
@@ -88,16 +100,7 @@ function BuscadorPacientes({ onSeleccionar }: BuscadorPacientesProps) {
           </TableBody>
         </Table>
       )}
-      {!listado.cargando && listado.error === null && listado.total > 0 ? (
-        <Pagination
-          total={listado.total}
-          limit={listado.limite}
-          offset={listado.desplazamiento}
-          onOffsetChange={listado.setDesplazamiento}
-          itemLabel="paciente"
-        />
-      ) : null}
-    </div>
+    </BuscadorPacienteClinico>
   );
 }
 
@@ -148,7 +151,7 @@ export function SelectorPacienteFiltro({
           open
           onOpenChange={setAbierto}
           title="Elegir paciente"
-          description="Busca por código interno; el listado se pagina en el servidor."
+          description="Busca por nombre, documento o código; el resultado se filtra por UUID."
           size="lg"
         >
           <BuscadorPacientes
