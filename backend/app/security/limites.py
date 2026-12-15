@@ -29,6 +29,7 @@ from app.auth.deps import SesionActual
 from app.config import get_settings
 
 __all__ = [
+    "ESTADO_LIMITE_BUSQUEDA_IDENTIDAD",
     "ESTADO_LIMITE_GLOBAL",
     "ESTADO_LIMITE_INFERENCIA",
     "MAX_CLAVES",
@@ -37,6 +38,7 @@ __all__ = [
     "LimiteExcedido",
     "VentanaDeslizante",
     "clave_de_peticion",
+    "limitar_busqueda_identidad",
     "limitar_inferencia",
     "obtener_limite",
 ]
@@ -52,6 +54,7 @@ RUTAS_SIN_LIMITE: Final[frozenset[str]] = frozenset({"/health", "/docs", "/opena
 
 ESTADO_LIMITE_GLOBAL: Final[str] = "limite_global"
 ESTADO_LIMITE_INFERENCIA: Final[str] = "limite_inferencia"
+ESTADO_LIMITE_BUSQUEDA_IDENTIDAD: Final[str] = "limite_busqueda_identidad"
 
 
 class LimiteExcedido(Exception):
@@ -167,5 +170,20 @@ def limitar_inferencia(request: Request, actual: SesionActual) -> None:
         return
     limite = obtener_limite(request.app, ESTADO_LIMITE_INFERENCIA)
     permitido, segundos = limite.permitir(f"usuario:{actual.usuario.id}")
+    if not permitido:
+        raise LimiteExcedido(segundos)
+
+
+def limitar_busqueda_identidad(request: Request, actual: SesionActual) -> None:
+    """Cupo específico y anti-enumeración para la búsqueda de identidad.
+
+    La clave combina usuario e institución para que un cambio de ámbito no
+    herede el cupo ni mezcle intentos entre instituciones.
+    """
+    if get_settings().busqueda_identidad_por_minuto <= 0:
+        return
+    limite = obtener_limite(request.app, ESTADO_LIMITE_BUSQUEDA_IDENTIDAD)
+    clave = f"usuario:{actual.usuario.id}:institucion:{actual.usuario.institucion_id}"
+    permitido, segundos = limite.permitir(clave)
     if not permitido:
         raise LimiteExcedido(segundos)

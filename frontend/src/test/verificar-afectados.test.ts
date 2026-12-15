@@ -8,6 +8,7 @@ describe('selector de pruebas del frontend', () => {
     expect(plan.tests).toEqual([
       'src/test/pacientes-archivado.test.tsx',
       'src/test/pacientes-fase61.test.tsx',
+      'src/test/pacientes-identidad.test.tsx',
       'src/test/pacientes.test.tsx',
     ]);
   });

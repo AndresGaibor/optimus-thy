@@ -231,6 +231,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pacientes/buscar-identidad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buscar Identidad Paciente
+         * @description Busca coincidencias por nombre o documento solo dentro del ámbito institucional.
+         *
+         *     Recorre las identidades autorizadas en lotes con tope operativo, cuenta todas
+         *     las coincidencias antes de paginar y ordena por código con UUID como desempate.
+         */
+        post: operations["buscar_identidad_paciente_pacientes_buscar_identidad_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pacientes/{id}": {
         parameters: {
             query?: never;
@@ -1509,6 +1532,43 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * BuscarIdentidadRequest
+         * @description Consulta clínica de identidad; el POST evita PII en la URL.
+         */
+        BuscarIdentidadRequest: {
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "nombre" | "documento";
+            /** Consulta */
+            consulta: string;
+            /**
+             * Incluir Archivados
+             * @default false
+             */
+            incluir_archivados: boolean;
+            /**
+             * Limite
+             * @default 20
+             */
+            limite: number;
+            /**
+             * Desplazamiento
+             * @default 0
+             */
+            desplazamiento: number;
+        };
+        /** BusquedaIdentidadOut */
+        BusquedaIdentidadOut: {
+            /** Total */
+            total: number;
+            /** Incompleta */
+            incompleta: boolean;
+            /** Items */
+            items: components["schemas"]["CoincidenciaIdentidadOut"][];
+        };
         /** CajaOut */
         CajaOut: {
             /** X */
@@ -1600,6 +1660,26 @@ export interface components {
             total: number;
             /** Items */
             items: components["schemas"]["CohorteOut"][];
+        };
+        /**
+         * CoincidenciaIdentidadOut
+         * @description Coincidencia mínima autorizada; nunca incluye documento completo ni fecha de nacimiento.
+         */
+        CoincidenciaIdentidadOut: {
+            /** Id */
+            id: string;
+            /** Codigo */
+            codigo: string;
+            /** Nombres */
+            nombres: string;
+            /** Apellidos */
+            apellidos: string;
+            /** Documento Enmascarado */
+            documento_enmascarado: string;
+            /** Total Casos */
+            total_casos: number;
+            /** Archivado En */
+            archivado_en: string | null;
         };
         /** ConfiguracionIn */
         ConfiguracionIn: {
@@ -3196,6 +3276,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDuplicado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buscar_identidad_paciente_pacientes_buscar_identidad_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuscarIdentidadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusquedaIdentidadOut"];
                 };
             };
             /** @description Validation Error */

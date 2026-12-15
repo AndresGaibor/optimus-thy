@@ -104,6 +104,24 @@ class Settings(BaseSettings):
         ),
         ge=0,
     )
+    busqueda_identidad_por_minuto: int = Field(
+        default=30,
+        alias="BUSQUEDA_IDENTIDAD_POR_MINUTO",
+        description=(
+            "Búsquedas clínicas de identidad por minuto, por usuario e institución; "
+            "0 desactiva. Es por proceso y refuerza el cupo global."
+        ),
+        ge=0,
+    )
+    busqueda_identidad_limite_registros: int = Field(
+        default=5000,
+        alias="BUSQUEDA_IDENTIDAD_LIMITE_REGISTROS",
+        description=(
+            "Tope operativo de identidades autorizadas recorridas por búsqueda; "
+            "al alcanzarlo la respuesta se marca incompleta."
+        ),
+        ge=1,
+    )
     s3_endpoint: str = Field(default="http://storage:9000", alias="S3_ENDPOINT")
     s3_access_key: str = Field(default="cambiar-en-local", alias="S3_ACCESS_KEY")
     s3_secret_key: str = Field(default="cambiar-en-local", alias="S3_SECRET_KEY")

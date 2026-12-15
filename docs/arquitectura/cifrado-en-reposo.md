@@ -44,6 +44,28 @@ servicio, está en la columna.
 `identidades_paciente.clave_version` guarda `PiiCipher.key_id()` de la fila, de
 modo que se sabe con qué clave se escribió sin exponerla.
 
+## Búsqueda clínica sobre identidad cifrada (P02.1)
+
+La búsqueda explícita por nombre o documento (`POST /pacientes/buscar-identidad`)
+no usa SQL `ILIKE` ni almacena un índice en claro de nombres o documentos de baja
+entropía. El servidor filtra primero por institución y estado de archivado, recorre
+solo las identidades autorizadas en lotes de 200, descifra en memoria y compara
+con la consulta normalizada (Unicode NFKD, sin tildes, minúsculas y espacios
+simples para nombres; documento canónico con la función existente para
+documento). El tope operativo por defecto es 5000 identidades autorizadas por
+consulta y se informa `incompleta: true` si se alcanza y quedan filas, sin
+presentar un total falso ni paginar sobre una página aislada. La respuesta mínima
+solo lleva documento enmascarado (últimos 4 caracteres) y nunca fecha de
+nacimiento; la revelación completa sigue siendo la ruta explícita de identidad.
+
+No se añadió migración ni índice ciego HMAC en esta fase: el enfoque acotado
+cumple el ámbito institucional y el volumen medido sin introducir una nueva clave
+o índice de identidad. La búsqueda aplica un cupo específico por usuario e
+institución (30/minuto por defecto, configurable con
+`BUSQUEDA_IDENTIDAD_POR_MINUTO`) además del límite global y queda auditada sin
+valores sensibles. La revisión y las mediciones están en
+[`revisión de privacidad P02.1`](../cumplimiento/revision-privacidad-busqueda-identidad-p02.1.md).
+
 ## Gestión de la clave
 
 ```bash

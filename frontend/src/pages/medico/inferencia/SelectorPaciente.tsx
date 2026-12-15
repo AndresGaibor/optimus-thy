@@ -3,11 +3,9 @@ import { useState } from 'react';
 import {
   Button,
   Callout,
-  DataPanel,
   EmptyState,
   PageHeader,
   Pagination,
-  SearchInput,
   Spinner,
   Table,
   TableBody,
@@ -17,9 +15,11 @@ import {
   TableRow,
 } from '../../../design-system';
 import { crearCaso } from '../../../api/casos';
-import { obtenerPaciente } from '../../../api/pacientes';
+import { obtenerPaciente, type CoincidenciaIdentidad } from '../../../api/pacientes';
 import { fechaCorta } from '../../../lib/fecha';
+import { BuscadorPacienteClinico } from '../BuscadorPacienteClinico';
 import { useListadoPacientes } from '../useListadoPacientes';
+import { DialogoVerificacionPaciente } from './DialogoVerificacionPaciente';
 
 /** Entrada a Análisis de IA: cada análisis se asocia a un paciente y caso explícitos. */
 export function SelectorPaciente() {
@@ -27,6 +27,7 @@ export function SelectorPaciente() {
   const listado = useListadoPacientes();
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [porVerificar, setPorVerificar] = useState<CoincidenciaIdentidad | null>(null);
 
   const abrirAnalisis = async (pacienteId: string, cantidadCasos: number) => {
     if (ocupado) return;
@@ -77,18 +78,21 @@ export function SelectorPaciente() {
         </Callout>
       ) : null}
       <h2 className="text-base font-semibold text-foreground">Selecciona un paciente</h2>
-      <DataPanel
-        filters={
-          <SearchInput
-            value={listado.busqueda}
-            onChange={(evento) => listado.setBusqueda(evento.target.value)}
-            onClear={listado.limpiarBusqueda}
-            placeholder="Buscar por código de paciente..."
-            label="Buscar pacientes para análisis"
-            containerClassName="w-full"
-          />
-        }
-        footer={
+      <BuscadorPacienteClinico
+        busquedaCodigo={listado.busqueda}
+        onCambiarBusquedaCodigo={listado.setBusqueda}
+        onLimpiarBusquedaCodigo={listado.limpiarBusqueda}
+        incluirArchivados={listado.incluirArchivados}
+        onCambiarIncluirArchivados={listado.cambiarIncluirArchivados}
+        etiquetaAccion="Seleccionar"
+        onAbrirPaciente={(paciente, opciones) => {
+          if (opciones.homonimo) {
+            setPorVerificar(paciente);
+            return;
+          }
+          void abrirAnalisis(paciente.id, paciente.total_casos);
+        }}
+        footerListado={
           listado.error === null && !listado.cargando && listado.total > 0 ? (
             <Pagination
               total={listado.total}
@@ -176,7 +180,15 @@ export function SelectorPaciente() {
             </TableBody>
           </Table>
         )}
-      </DataPanel>
+      </BuscadorPacienteClinico>
+      <DialogoVerificacionPaciente
+        paciente={porVerificar}
+        onCerrar={() => setPorVerificar(null)}
+        onContinuar={(paciente) => {
+          setPorVerificar(null);
+          void abrirAnalisis(paciente.id, paciente.total_casos);
+        }}
+      />
     </section>
   );
 }

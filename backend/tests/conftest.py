@@ -49,6 +49,7 @@ def pytest_configure(config: pytest.Config) -> None:
     """
     os.environ.setdefault("RATE_LIMIT_POR_MINUTO", "0")
     os.environ.setdefault("INFERENCIA_POR_MINUTO", "0")
+    os.environ.setdefault("BUSQUEDA_IDENTIDAD_POR_MINUTO", "0")
     get_settings.cache_clear()
     if os.environ.get("REQUIRE_TEST_DB") == "1" and not os.environ.get("TEST_DATABASE_URL"):
         raise pytest.UsageError(

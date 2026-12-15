@@ -25,7 +25,33 @@ interface SesionFlujo {
   roles: RolBackendFlujo[];
   rol_activo: RolBackendFlujo;
   segundos_para_expirar: number | null;
+  permisos: string[];
 }
+
+export const PERMISOS_POR_ROL_FLUJO: Record<RolBackendFlujo, string[]> = {
+  doctor: [
+    'paciente.leer',
+    'paciente.escribir',
+    'paciente.archivar',
+    'ficha.leer',
+    'ficha.escribir',
+    'documento.leer',
+    'documento.cargar',
+    'imagen.leer',
+    'imagen.cargar',
+    'inferencia.ejecutar',
+    'inferencia.leer',
+    'reporte.generar',
+  ],
+  admin: [
+    'ajustes.gestionar',
+    'auditoria.leer',
+    'derechos.gestionar',
+    'rol.gestionar',
+    'usuario.gestionar',
+  ],
+  researcher: ['inferencia.leer', 'investigacion.exportar', 'investigacion.leer'],
+};
 
 interface CuentaDemo {
   correo: string;
@@ -82,11 +108,17 @@ function sesionInicial(opciones?: OpcionesFlujo): SesionFlujo | null {
     roles,
     rol_activo,
     segundos_para_expirar: 3600,
+    permisos: [...PERMISOS_POR_ROL_FLUJO[rol_activo]],
   };
 }
 
 function respuestaSesion(sesion: SesionFlujo): SesionFlujo {
-  return { ...sesion, usuario: { ...sesion.usuario }, roles: [...sesion.roles] };
+  return {
+    ...sesion,
+    usuario: { ...sesion.usuario },
+    roles: [...sesion.roles],
+    permisos: [...sesion.permisos],
+  };
 }
 
 function noAutenticado(): HttpResponse<ErrorResponse> {
@@ -123,6 +155,7 @@ export function crearHandlersFlujo(opciones?: OpcionesFlujo): HttpHandler[] {
       roles: [...cuenta.roles],
       rol_activo: cuenta.rolActivo,
       segundos_para_expirar: 3600,
+      permisos: [...PERMISOS_POR_ROL_FLUJO[cuenta.rolActivo]],
     };
     return HttpResponse.json(respuestaSesion(sesion));
   });
@@ -136,7 +169,11 @@ export function crearHandlersFlujo(opciones?: OpcionesFlujo): HttpHandler[] {
         status: 403,
       });
     }
-    sesion = { ...sesion, rol_activo: rol };
+    sesion = {
+      ...sesion,
+      rol_activo: rol,
+      permisos: [...PERMISOS_POR_ROL_FLUJO[rol]],
+    };
     return HttpResponse.json(respuestaSesion(sesion));
   });
 

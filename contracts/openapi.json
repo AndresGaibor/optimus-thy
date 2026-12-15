@@ -858,6 +858,53 @@
         }
       }
     },
+    "/pacientes/buscar-identidad": {
+      "post": {
+        "tags": [
+          "pacientes"
+        ],
+        "summary": "Buscar Identidad Paciente",
+        "description": "Busca coincidencias por nombre o documento solo dentro del ámbito institucional.\n\nRecorre las identidades autorizadas en lotes con tope operativo, cuenta todas\nlas coincidencias antes de paginar y ordena por código con UUID como desempate.",
+        "operationId": "buscar_identidad_paciente_pacientes_buscar_identidad_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuscarIdentidadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusquedaIdentidadOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
     "/pacientes/{id}": {
       "patch": {
         "tags": [
@@ -5002,6 +5049,75 @@
         ],
         "title": "Body_iniciar_paquete_modelos_ia_paquetes_post"
       },
+      "BuscarIdentidadRequest": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "nombre",
+              "documento"
+            ],
+            "title": "Tipo"
+          },
+          "consulta": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Consulta"
+          },
+          "incluir_archivados": {
+            "type": "boolean",
+            "title": "Incluir Archivados",
+            "default": false
+          },
+          "limite": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limite",
+            "default": 20
+          },
+          "desplazamiento": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Desplazamiento",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "consulta"
+        ],
+        "title": "BuscarIdentidadRequest",
+        "description": "Consulta clínica de identidad; el POST evita PII en la URL."
+      },
+      "BusquedaIdentidadOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "incompleta": {
+            "type": "boolean",
+            "title": "Incompleta"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CoincidenciaIdentidadOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "incompleta",
+          "items"
+        ],
+        "title": "BusquedaIdentidadOut"
+      },
       "CajaOut": {
         "properties": {
           "x": {
@@ -5371,6 +5487,58 @@
           "items"
         ],
         "title": "CohortesListOut"
+      },
+      "CoincidenciaIdentidadOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombres": {
+            "type": "string",
+            "title": "Nombres"
+          },
+          "apellidos": {
+            "type": "string",
+            "title": "Apellidos"
+          },
+          "documento_enmascarado": {
+            "type": "string",
+            "title": "Documento Enmascarado"
+          },
+          "total_casos": {
+            "type": "integer",
+            "title": "Total Casos"
+          },
+          "archivado_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "codigo",
+          "nombres",
+          "apellidos",
+          "documento_enmascarado",
+          "total_casos",
+          "archivado_en"
+        ],
+        "title": "CoincidenciaIdentidadOut",
+        "description": "Coincidencia mínima autorizada; nunca incluye documento completo ni fecha de nacimiento."
       },
       "ConfiguracionIn": {
         "properties": {

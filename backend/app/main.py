@@ -96,6 +96,7 @@ def create_app() -> FastAPI:
     # El estado del límite es de esta instancia, no de un global de módulo.
     app.state.limite_global = VentanaDeslizante(settings.rate_limit_por_minuto)
     app.state.limite_inferencia = VentanaDeslizante(settings.inferencia_por_minuto)
+    app.state.limite_busqueda_identidad = VentanaDeslizante(settings.busqueda_identidad_por_minuto)
 
     @app.middleware("http")
     async def origin_middleware(

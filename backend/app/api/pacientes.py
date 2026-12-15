@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import secrets
+import unicodedata
 import uuid
 from collections.abc import Callable
 from datetime import date, datetime
@@ -19,23 +21,28 @@ from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.audit.actions import AuditAction, AuditModule, AuditObjectType
-from app.audit.http import registrar
+from app.audit.http import _ip, registrar
+from app.audit.service import _MAX_AGENTE, AuditService
 from app.auth.deps import SesionActual, requiere_permiso
+from app.config import get_settings
 from app.db import session_dep
 from app.models.fichas import Caso
 from app.models.imagenes import DecisionMedica, Imagen, Inferencia, ModeloIA
 from app.models.pacientes import IdentidadPaciente, Paciente
 from app.security.encryption import get_cipher
+from app.security.limites import limitar_busqueda_identidad
 
 router = APIRouter(tags=["pacientes"])
 
 _LIMITE_MAXIMO = 100
 _INTENTOS_CODIGO = 5
+_LOTE_IDENTIDADES = 200
+_MAX_CONSULTA_NOMBRE = 120
 
 
 def _fecha_nacimiento_valida(valor: date) -> date:
@@ -103,6 +110,50 @@ class PacienteOut(BaseModel):
 class PacientesListOut(BaseModel):
     total: int
     items: list[PacienteOut]
+
+
+class BuscarIdentidadRequest(BaseModel):
+    """Consulta clínica de identidad; el POST evita PII en la URL."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    tipo: Literal["nombre", "documento"]
+    consulta: str = Field(min_length=1, max_length=_MAX_CONSULTA_NOMBRE)
+    incluir_archivados: bool = False
+    limite: int = Field(default=20, ge=1, le=_LIMITE_MAXIMO)
+    desplazamiento: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _validar_consulta(self) -> BuscarIdentidadRequest:
+        if self.tipo == "nombre":
+            normalizada = _normalizar_nombre(self.consulta)
+            utiles = sum(1 for caracter in normalizada if caracter.isalnum())
+            if utiles < 3:
+                raise ValueError("La consulta debe tener al menos 3 caracteres útiles")
+        else:
+            if not (5 <= len(self.consulta) <= 20) or not re.fullmatch(
+                r"^[A-Za-z0-9 .-]+$", self.consulta
+            ):
+                raise ValueError("Documento con formato no válido")
+        return self
+
+
+class CoincidenciaIdentidadOut(BaseModel):
+    """Coincidencia mínima autorizada; nunca incluye documento completo ni fecha de nacimiento."""
+
+    id: str
+    codigo: str
+    nombres: str
+    apellidos: str
+    documento_enmascarado: str
+    total_casos: int
+    archivado_en: datetime | None
+
+
+class BusquedaIdentidadOut(BaseModel):
+    total: int
+    incompleta: bool
+    items: list[CoincidenciaIdentidadOut]
 
 
 class ErrorDuplicadoDetalle(BaseModel):
@@ -188,6 +239,54 @@ def _total_casos(db: Session, paciente_id: uuid.UUID) -> int:
 
 def _documento_canonico(documento: str) -> str:
     return documento.upper().replace(" ", "").replace("-", "").replace(".", "")
+
+
+def _normalizar_nombre(valor: str) -> str:
+    """Normaliza nombres y consultas: Unicode, sin tildes, minúsculas y espacios simples."""
+    descompuesto = unicodedata.normalize("NFKD", valor)
+    sin_tildes = "".join(c for c in descompuesto if not unicodedata.combining(c))
+    return " ".join(sin_tildes.casefold().split())
+
+
+def _tokens_nombre(consulta: str) -> list[str]:
+    return _normalizar_nombre(consulta).split()
+
+
+def _coincide_nombre(tokens: list[str], nombres: str, apellidos: str) -> bool:
+    """Cada palabra de la consulta coincide con alguna palabra del nombre completo, sin orden."""
+    palabras = _normalizar_nombre(f"{nombres} {apellidos}").split()
+    return all(any(token in palabra for palabra in palabras) for token in tokens)
+
+
+def _documento_enmascarado(documento: str) -> str:
+    """Nunca devuelve el documento completo; conserva solo los últimos 4 caracteres."""
+    canonico = _documento_canonico(documento)
+    if len(canonico) <= 4:
+        return "*" * len(canonico)
+    return "*" * (len(canonico) - 4) + canonico[-4:]
+
+
+def _consulta_identidades(
+    db: Session,
+    institucion_id: uuid.UUID,
+    *,
+    incluir_archivados: bool,
+    ultimo_id: uuid.UUID | None,
+    columnas: tuple[Any, ...],
+    limite: int,
+) -> list[Any]:
+    """Autoriza (institución y archivado) ANTES de seleccionar/descifrar identidad."""
+    consulta = (
+        db.query(Paciente.id, Paciente.seudonimo, Paciente.archivado_en, *columnas)
+        .join(IdentidadPaciente, IdentidadPaciente.paciente_id == Paciente.id)
+        .filter(Paciente.institucion_id == institucion_id)
+    )
+    if not incluir_archivados:
+        consulta = consulta.filter(Paciente.archivado_en.is_(None))
+    if ultimo_id is not None:
+        consulta = consulta.filter(Paciente.id > ultimo_id)
+    filas = consulta.order_by(Paciente.id).limit(limite).all()
+    return cast(list[Any], filas)
 
 
 def _bloquear_documento(db: Session, institucion_id: uuid.UUID, documento: str) -> None:
@@ -293,6 +392,139 @@ def crear_paciente(
         detalles={"created_fields": "nombres+apellidos+documento+fecha_nacimiento"},
     )
     return _paciente_out(db, paciente)
+
+
+@router.post("/pacientes/buscar-identidad", response_model=BusquedaIdentidadOut)
+def buscar_identidad_paciente(
+    request: Request,
+    response: Response,
+    body: BuscarIdentidadRequest,
+    db: Annotated[Session, Depends(session_dep)],
+    actual: Annotated[SesionActual, Depends(requiere_permiso("paciente.leer"))],
+) -> BusquedaIdentidadOut:
+    """Busca coincidencias por nombre o documento solo dentro del ámbito institucional.
+
+    Recorre las identidades autorizadas en lotes con tope operativo, cuenta todas
+    las coincidencias antes de paginar y ordena por código con UUID como desempate.
+    """
+    limitar_busqueda_identidad(request, actual)
+    response.headers["Cache-Control"] = "no-store"
+    institucion_id = actual.usuario.institucion_id
+    tokens = _tokens_nombre(body.consulta) if body.tipo == "nombre" else []
+    documento_buscado = _documento_canonico(body.consulta) if body.tipo == "documento" else ""
+    columnas: tuple[Any, ...] = (
+        (IdentidadPaciente.nombres_cifrados, IdentidadPaciente.apellidos_cifrados)
+        if body.tipo == "nombre"
+        else (IdentidadPaciente.documento_cifrado,)
+    )
+    limite_operativo = get_settings().busqueda_identidad_limite_registros
+    coincidencias: list[tuple[str, uuid.UUID, datetime | None]] = []
+    leidos = 0
+    incompleta = False
+    ultimo_id: uuid.UUID | None = None
+    while leidos < limite_operativo:
+        tamano = min(_LOTE_IDENTIDADES, limite_operativo - leidos)
+        filas = _consulta_identidades(
+            db,
+            institucion_id,
+            incluir_archivados=body.incluir_archivados,
+            ultimo_id=ultimo_id,
+            columnas=columnas,
+            limite=tamano,
+        )
+        if not filas:
+            break
+        for fila in filas:
+            paciente_id, codigo, archivado_en = fila[0], fila[1], fila[2]
+            if body.tipo == "nombre":
+                coincide = _coincide_nombre(tokens, fila[3], fila[4])
+            else:
+                coincide = _documento_canonico(fila[3]) == documento_buscado
+            if coincide:
+                coincidencias.append((codigo, paciente_id, archivado_en))
+        leidos += len(filas)
+        ultimo_id = filas[-1][0]
+        if len(filas) < tamano:
+            break
+    if leidos >= limite_operativo and ultimo_id is not None:
+        restante = _consulta_identidades(
+            db,
+            institucion_id,
+            incluir_archivados=body.incluir_archivados,
+            ultimo_id=ultimo_id,
+            columnas=(),
+            limite=1,
+        )
+        incompleta = bool(restante)
+
+    coincidencias.sort(key=lambda item: (item[0], str(item[1])))
+    total = len(coincidencias)
+    pagina = coincidencias[body.desplazamiento : body.desplazamiento + body.limite]
+    ids = [paciente_id for _codigo, paciente_id, _archivado in pagina]
+    identidades: dict[uuid.UUID, tuple[str, str, str]] = {}
+    if ids:
+        for fila in (
+            db.query(
+                IdentidadPaciente.paciente_id,
+                IdentidadPaciente.nombres_cifrados,
+                IdentidadPaciente.apellidos_cifrados,
+                IdentidadPaciente.documento_cifrado,
+            ).filter(IdentidadPaciente.paciente_id.in_(ids))
+        ).all():
+            identidades[fila[0]] = (fila[1], fila[2], fila[3])
+    conteos = (
+        {
+            paciente_id: cantidad
+            for paciente_id, cantidad in db.query(Caso.paciente_id, func.count(Caso.id))
+            .filter(Caso.paciente_id.in_(ids))
+            .group_by(Caso.paciente_id)
+            .all()
+        }
+        if ids
+        else {}
+    )
+    items: list[CoincidenciaIdentidadOut] = []
+    for codigo, paciente_id, archivado_en in pagina:
+        nombres, apellidos, documento = identidades[paciente_id]
+        items.append(
+            CoincidenciaIdentidadOut(
+                id=str(paciente_id),
+                codigo=codigo,
+                nombres=nombres,
+                apellidos=apellidos,
+                documento_enmascarado=_documento_enmascarado(documento),
+                total_casos=int(conteos.get(paciente_id, 0)),
+                archivado_en=archivado_en,
+            )
+        )
+
+    ip = _ip(request)
+    agente = request.headers.get("user-agent")
+    agente_recortado = agente[:_MAX_AGENTE] if agente else None
+    rol = actual.rol_activo.nombre if actual.rol_activo else None
+    servicio = AuditService(db)
+    servicio.record(
+        AuditAction.PATIENT_IDENTITY_SEARCH,
+        AuditModule.PATIENTS,
+        usuario=actual.usuario,
+        rol=rol,
+        ip=ip,
+        agente_usuario=agente_recortado,
+        detalles={"request_type": body.tipo, "resource_count": len(items)},
+    )
+    for item in items:
+        servicio.record(
+            AuditAction.PII_REVEAL,
+            AuditModule.PATIENTS,
+            usuario=actual.usuario,
+            rol=rol,
+            tipo_objeto=AuditObjectType.PATIENT,
+            objeto_id=uuid.UUID(item.id),
+            ip=ip,
+            agente_usuario=agente_recortado,
+        )
+    db.commit()
+    return BusquedaIdentidadOut(total=total, incompleta=incompleta, items=items)
 
 
 @router.patch(
