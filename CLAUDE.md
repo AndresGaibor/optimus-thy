@@ -78,3 +78,9 @@ Prosa mínima en el chat; código, documentos, commits e issues en español norm
 - Sigue el flujo obligatorio de `docs/storybook/integracion-agentes.md`: buscar en catálogo → consultar API → leer ejemplos → revisar patrones → implementar con la librería real → escribir historias → probar → previsualizar → corregir → informar de documentación faltante. Si falta API o regla funcional, pide aclaración; no inventes props.
 - Antes de terminar: `bun run catalogo:test`, accesibilidad, `typecheck`, `lint`, `catalogo:build`, revisar la previsualización e informar de la documentación que falte.
 - No crear componentes duplicados, no saltarse el sistema de diseño, no tocar la inferencia clínica ni exponer datos sensibles.
+
+## Cierre de recursos temporales
+- Antes de iniciar servicios o bases de prueba, verifica si hay recursos compartidos autorizados; no duplicar procesos MCP, watchers ni navegadores.
+- Para integración usa PostgreSQL privado por ejecución, puerto libre, nombre/label único y el script de aislamiento del repo si existe. Registra PID/ID y propietario; instala limpieza con `trap EXIT INT TERM` o `finally`, incluso si falla o se cancela. Usa `make down`/Compose down únicamente para tu proyecto temporal, jamás para producción.
+- Antes de terminar o entregar a otro agente, cierra recursos propios, comprueba puertos y contenedores y entrega recibo de limpieza. Si conservar evidencia es necesario, retén sin borrar o documenta por qué sigue activo. No ejecutar prune global, ni borrar volúmenes, worktrees con cambios o recursos ajenos.
+- No debilitar pruebas, gates o aislamiento para ahorrar RAM. Mantener DeepSeek principal.

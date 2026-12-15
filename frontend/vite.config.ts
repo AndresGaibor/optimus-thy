@@ -7,6 +7,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // El chunk de entrada se publica como app-*: los chunks lazy lo importan
+        // por nombre. Un nombre index-<hash> ya cacheado como 404 en el CDN deja
+        // todas las rutas lazy sin cargar («Hay una versión nueva») tras un deploy.
+        entryFileNames: 'assets/app-[hash].js',
         // ECharts solo lo cargan las páginas analíticas; separarlo permite cachearlo
         // sin inflar el resto de chunks y deja visible su coste real.
         manualChunks(id) {

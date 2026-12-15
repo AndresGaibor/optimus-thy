@@ -71,11 +71,11 @@ curl -fsS -o /dev/null http://127.0.0.1:8000/health || die "el backend no respon
   die "la API no responde 401"
 
 # Lo servido debe ser el dist recién construido, no una caché ni un archivo viejo.
-bundle_dist="$(grep -m1 -oE 'assets/index-[A-Za-z0-9_-]+\.js' frontend/dist/index.html | cut -d/ -f2 || true)"
+bundle_dist="$(grep -m1 -oE 'assets/[A-Za-z0-9_-]+\.js' frontend/dist/index.html | cut -d/ -f2 || true)"
 [[ -n "$bundle_dist" ]] || die "no hay bundle en frontend/dist"
 bundle_publico=""
 for _ in $(seq 1 10); do
-  bundle_publico="$(curl -fsS "$PUBLIC_URL/" | grep -m1 -oE 'assets/index-[A-Za-z0-9_-]+\.js' | cut -d/ -f2 || true)"
+  bundle_publico="$(curl -fsS "$PUBLIC_URL/" | grep -m1 -oE 'assets/[A-Za-z0-9_-]+\.js' | cut -d/ -f2 || true)"
   [[ "$bundle_publico" == "$bundle_dist" ]] && break
   sleep 3
 done
