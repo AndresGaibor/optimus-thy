@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { ActividadTablero } from '../../api/tablero';
 import {
   BarSeriesChart,
@@ -51,7 +52,7 @@ function puntosSerie(actividad: ActividadTablero): {
   };
 }
 
-export function PanelSerie({ actividad }: { actividad: ActividadTablero }) {
+function PanelSerieBase({ actividad }: { actividad: ActividadTablero }) {
   const { periodo, total_eventos: total, actividad_diaria: diaria } = actividad;
   const { puntos, porSemana } = puntosSerie(actividad);
   const maximo = maximoDiario(diaria);
@@ -103,8 +104,9 @@ export function PanelSerie({ actividad }: { actividad: ActividadTablero }) {
     />
   );
 }
+export const PanelSerie = memo(PanelSerieBase);
 
-export function PanelAcciones({ actividad }: { actividad: ActividadTablero }) {
+function PanelAccionesBase({ actividad }: { actividad: ActividadTablero }) {
   const { actividad: filas, total_tipos_evento: tipos } = actividad;
   const maximo = filas.reduce((mayor, fila) => Math.max(mayor, fila.total), 0);
   const etiquetas = filas.map((fila) => etiquetaNominal(fila.accion));
@@ -163,8 +165,9 @@ export function PanelAcciones({ actividad }: { actividad: ActividadTablero }) {
     </ChartSurface>
   );
 }
+export const PanelAcciones = memo(PanelAccionesBase);
 
-export function PanelModulos({ actividad }: { actividad: ActividadTablero }) {
+function PanelModulosBase({ actividad }: { actividad: ActividadTablero }) {
   const { actividad_modulo: filas, total_eventos: total } = actividad;
   const etiquetas = filas.map((fila) => etiquetaModulo(fila.modulo));
   const items: RankedBarItem[] = filas.map((fila, indice) => {
@@ -207,3 +210,4 @@ export function PanelModulos({ actividad }: { actividad: ActividadTablero }) {
     </ChartSurface>
   );
 }
+export const PanelModulos = memo(PanelModulosBase);

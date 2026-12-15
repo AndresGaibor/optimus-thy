@@ -158,6 +158,44 @@ export const AdministradorTablero: Story = {
       await canvas.findByRole('group', { name: 'Totales institucionales' }),
     ).toBeInTheDocument();
     await expect(await canvas.findByText('Estado de los servicios')).toBeInTheDocument();
+
+    const panelInicial = (
+      await canvas.findByRole('heading', { name: 'Eventos por día' }, { timeout: 5000 })
+    ).closest('section');
+    if (!panelInicial) throw new Error('No se encontró el panel de serie diaria');
+    await userEvent.click(within(panelInicial).getByRole('button', { name: 'Tabla' }));
+    await expect(
+      within(panelInicial).getByRole('table', { name: /Eventos por día/ }),
+    ).toBeInTheDocument();
+
+    const periodo = canvas.getByRole('group', { name: 'Período de actividad' });
+    await userEvent.click(within(periodo).getByRole('button', { name: '90 días' }));
+    const panelSemanal = (
+      await canvas.findByRole('heading', { name: 'Eventos por semana' }, { timeout: 5000 })
+    ).closest('section');
+    if (!panelSemanal) throw new Error('No se encontró el panel de serie semanal');
+    await expect(within(panelSemanal).getByRole('button', { name: 'Tabla' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(
+      within(panelSemanal).getByRole('table', { name: /Eventos por día/ }),
+    ).toBeInTheDocument();
+    await expect(
+      within(panelSemanal).getByText(/la tabla muestra el detalle diario/i),
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(panelSemanal).getByRole('button', { name: 'Gráfico' }));
+    await expect(within(panelSemanal).queryByRole('table')).not.toBeInTheDocument();
+
+    await userEvent.click(within(periodo).getByRole('button', { name: '7 días' }));
+    await expect(
+      await canvas.findByRole('heading', { name: 'Eventos por día' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await expect(within(periodo).getByRole('button', { name: '7 días' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   },
 };
 
