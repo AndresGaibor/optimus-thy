@@ -58,7 +58,7 @@ export function SegmentedControl<T extends string | number>({
             aria-hidden="true"
             data-placa
             className={cn(
-              'pointer-events-none absolute inset-y-0 left-0 rounded-control border-b-2 border-primary bg-border-subtle',
+              'pointer-events-none absolute inset-y-0 left-0 rounded-control bg-border-subtle',
               'motion-safe:transition-transform motion-safe:duration-base motion-safe:ease-emphasized',
             )}
             style={{
