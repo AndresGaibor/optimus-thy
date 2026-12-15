@@ -95,7 +95,7 @@ export interface ReglaTablero {
   estado?: number;
   /** Falla de red (`Failed to fetch`) en lugar de una respuesta. */
   red?: boolean;
-  /** Retiene la respuesta hasta `liberar(token)`. */
+  /** Retiene la respuesta hasta `liberar(idRetencion)`. */
   retener?: string;
   escenario?: EscenarioTablero;
 }
@@ -109,7 +109,7 @@ export interface PeticionTablero {
 export interface ControlTablero {
   reglas: ReglaTablero[];
   peticiones: PeticionTablero[];
-  liberar: (token: string) => void;
+  liberar: (idRetencion: string) => void;
 }
 
 declare global {
@@ -134,22 +134,22 @@ function errorApi(estado: number): Response {
 /** Handlers del tablero: totales y salud en `/administrador/tablero`, actividad aparte. */
 export function crearHandlerTablero(escenarioBase: EscenarioApi = 'ok') {
   const retenciones = new Map<string, { promesa: Promise<void>; liberar: () => void }>();
-  const retencion = (token: string) => {
-    let existente = retenciones.get(token);
+  const retencion = (idRetencion: string) => {
+    let existente = retenciones.get(idRetencion);
     if (!existente) {
       let liberar = () => {};
       const promesa = new Promise<void>((resolver) => {
         liberar = resolver;
       });
       existente = { promesa, liberar };
-      retenciones.set(token, existente);
+      retenciones.set(idRetencion, existente);
     }
     return existente;
   };
   const control: ControlTablero = {
     reglas: [...(window.__tableroPrograma ?? [])],
     peticiones: [],
-    liberar: (token) => retencion(token).liberar(),
+    liberar: (idRetencion) => retencion(idRetencion).liberar(),
   };
   window.__tableroDemo = control;
 
