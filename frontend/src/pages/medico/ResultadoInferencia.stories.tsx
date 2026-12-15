@@ -70,7 +70,7 @@ export const SinNodulo: Story = {
     const canvas = within(canvasElement);
     await expect(
       canvas.getByText(
-        'El modelo no detectó nódulos en esta imagen. Esto no confirma ausencia de enfermedad.',
+        'La IA no detectó nódulos en esta imagen. Esto no confirma ausencia de enfermedad.',
       ),
     ).toBeInTheDocument();
     await expect(canvas.queryByText('Nódulo 1')).not.toBeInTheDocument();
@@ -80,16 +80,16 @@ export const SinNodulo: Story = {
 export const Benigno: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Clasificación del modelo: benigno')).toBeInTheDocument();
-    await expect(canvas.getByText('Clase benigno:')).toBeInTheDocument();
-    await expect(canvas.getByText('Clase maligno:')).toBeInTheDocument();
+    await expect(canvas.getByText('Clasificación global de IA: benigno')).toBeInTheDocument();
+    await expect(canvas.getByText('Benigno')).toBeInTheDocument();
+    await expect(canvas.getByText('Maligno')).toBeInTheDocument();
     await expect(
       canvas.getByText(
-        'Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.',
+        'Estas puntuaciones no representan riesgo clínico ni constituyen un diagnóstico.',
       ),
     ).toBeInTheDocument();
     await expect(canvas.queryByRole('meter')).not.toBeInTheDocument();
-    const selectorVista = canvas.getByLabelText('Vista de la ecografía');
+    const selectorVista = canvas.getByLabelText('Vista');
     await userEvent.selectOptions(selectorVista, 'hallazgos');
     const cajas = canvas.getByLabelText('Mostrar cajas de detección');
     await expect(cajas).toBeInTheDocument();
@@ -108,7 +108,7 @@ export const Maligno: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(
-      within(canvasElement).getByText('Clasificación del modelo: maligno'),
+      within(canvasElement).getByText('Clasificación global de IA: maligno'),
     ).toBeInTheDocument();
   },
 };

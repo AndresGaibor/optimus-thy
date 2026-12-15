@@ -4,10 +4,14 @@ export type CategoriaConclusion = 'acepta' | 'corrige' | 'descarta';
 export type Paso = 'consulta' | 'formulario' | 'confirmacion' | 'lectura';
 
 export const CATEGORIAS: Array<{ valor: CategoriaConclusion; etiqueta: string }> = [
-  { valor: 'acepta', etiqueta: 'Acepto el resultado' },
-  { valor: 'corrige', etiqueta: 'Corrijo el resultado' },
-  { valor: 'descarta', etiqueta: 'Descarto el resultado' },
+  { valor: 'acepta', etiqueta: 'Aceptado' },
+  { valor: 'corrige', etiqueta: 'Corregido' },
+  { valor: 'descarta', etiqueta: 'Descartado' },
 ];
+
+export function etiquetaDecision(decision: string): string {
+  return CATEGORIAS.find((opcion) => opcion.valor === decision)?.etiqueta ?? decision;
+}
 
 /** Reexporta la clasificación única para los consumidores de la conclusión. */
 export type { ClasificacionResultado as ResultadoInferencia } from '../resultadosFormato';
@@ -18,6 +22,14 @@ export const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
   dateStyle: 'medium',
   timeStyle: 'short',
 });
+
+/** Referencias clínicas legibles para verificar el contexto antes de escribir. */
+export interface ContextoClinicoConclusion {
+  pacienteCodigo?: string | null | undefined;
+  casoCodigo?: string | null | undefined;
+  imagenReferencia?: string | null | undefined;
+  inferenciaReferencia?: string | null | undefined;
+}
 
 /** Datos de la inferencia que la conclusión toma solo como referencia. */
 export interface InferenciaResumen {
@@ -41,6 +53,7 @@ export interface ConclusionMedicaProps {
   inferencia: InferenciaResumen;
   bloqueado?: boolean;
   contextoVerificado?: boolean;
+  contextoClinico?: ContextoClinicoConclusion | undefined;
   reintentoUsadoInicial?: boolean;
   onReintentoIncierto?: (() => void) | undefined;
   onRegistrada?: (decision: DecisionRegistrada) => void;

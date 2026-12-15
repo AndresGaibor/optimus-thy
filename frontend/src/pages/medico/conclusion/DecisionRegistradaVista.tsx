@@ -1,7 +1,7 @@
 import type { DecisionRegistrada } from '../../../api/decisiones';
 import { Badge, Callout } from '../../../design-system';
 import { partesFechaHora } from '../resultadosFormato';
-import { CATEGORIAS, type ResultadoInferencia } from './compartidos';
+import { etiquetaDecision, type ResultadoInferencia } from './compartidos';
 
 interface DecisionRegistradaVistaProps {
   decision: DecisionRegistrada;
@@ -10,7 +10,7 @@ interface DecisionRegistradaVistaProps {
 
 /** Conclusión ya guardada: solo lectura, sin controles de envío. */
 export function DecisionRegistradaVista({ decision, resultado }: DecisionRegistradaVistaProps) {
-  const etiqueta = CATEGORIAS.find((opcion) => opcion.valor === decision.decision)?.etiqueta ?? '—';
+  const observaciones = decision.observaciones?.trim();
 
   return (
     <div className="flex flex-col gap-4">
@@ -20,25 +20,21 @@ export function DecisionRegistradaVista({ decision, resultado }: DecisionRegistr
 
       <dl className="grid gap-3 text-sm">
         <div>
-          <dt className="text-muted-foreground">Categoría</dt>
-          <dd>{etiqueta}</dd>
+          <dt className="text-muted-foreground">Decisión sobre el resultado de IA</dt>
+          <dd>{etiquetaDecision(decision.decision)}</dd>
         </div>
+        {observaciones ? (
+          <div>
+            <dt className="text-muted-foreground">Observaciones</dt>
+            <dd className="whitespace-pre-wrap">{observaciones}</dd>
+          </div>
+        ) : null}
         <div>
-          <dt className="text-muted-foreground">Observaciones</dt>
-          <dd className="whitespace-pre-wrap">
-            {decision.observaciones?.trim() || 'Sin observaciones.'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Fecha</dt>
+          <dt className="text-muted-foreground">Fecha de registro</dt>
           <dd>{partesFechaHora(decision.creado_en).completa}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Identificador del autor</dt>
-          <dd className="break-all">{decision.autor.id}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Rol</dt>
+          <dt className="text-muted-foreground">Rol del autor</dt>
           <dd>{decision.autor.rol ?? 'Sin rol registrado'}</dd>
         </div>
         <div>

@@ -13,11 +13,12 @@ if (temaGuardado === 'oscuro') {
 
 async function arrancar(): Promise<void> {
   if (import.meta.env.DEV && import.meta.env.VITE_MSW === 'demo') {
-    const { worker } = await import('./mocks/browser');
+    const { worker, instalarFalloDemoDesdeUrl } = await import('./mocks/browser');
     await worker.start({
       onUnhandledRequest: 'bypass',
       serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
     });
+    instalarFalloDemoDesdeUrl();
   }
   const container = document.getElementById('root');
   if (!container) {

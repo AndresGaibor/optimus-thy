@@ -3,12 +3,13 @@ import type { NoduloInferencia } from '../../../api/resultados';
 
 export type TipoArtefacto = 'original' | 'hallazgos' | 'superposicion' | 'mascara' | 'mgac';
 
+/** Etiquetas clínicas cortas; los detalles técnicos viven en la disponibilidad y la ayuda. */
 export const ETIQUETAS: Record<TipoArtefacto, string> = {
-  original: 'Original (sin anotaciones)',
-  hallazgos: 'Hallazgos de IA (original + cajas SVG verificadas)',
-  superposicion: 'Superposición del modelo (PNG generado)',
-  mascara: 'Máscara de segmentación',
-  mgac: 'Contorno de segmentación',
+  original: 'Original',
+  hallazgos: 'Hallazgos de IA',
+  superposicion: 'Superposición',
+  mascara: 'Máscara',
+  mgac: 'Contorno',
 };
 
 /** URL firmada del recurso; `null` cuando esa representación no existe. */

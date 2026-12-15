@@ -1,3 +1,4 @@
+import { http, HttpResponse } from 'msw';
 import { setupWorker } from 'msw/browser';
 import { crearHandlersFlujo, type OpcionesFlujo, type RolBackendFlujo } from './flujos';
 import type { EscenarioApi } from './handlers';
@@ -55,3 +56,29 @@ function opcionesDesdeUrl(): OpcionesFlujo | undefined {
  * directamente y `?escenario=...` elige un estado de datos.
  */
 export const worker = setupWorker(...crearHandlersFlujo(opcionesDesdeUrl()));
+
+// Solo existe en la demo local: permite a las pruebas de aceptación simular fallos de recursos.
+function falloRecurso(fragmento: string, estado: number | 'error'): void {
+  const coincidencia = new RegExp(fragmento);
+  worker.use(
+    http.all(coincidencia, () =>
+      estado === 'error' ? HttpResponse.error() : new HttpResponse(null, { status: estado }),
+    ),
+  );
+}
+
+/** Instala un fallo de recurso antes del primer render para que las miniaturas no lo cacheen. */
+export function instalarFalloDemoDesdeUrl(): void {
+  const parametros = new URLSearchParams(window.location.search);
+  const fallo = parametros.get('fallo-recurso');
+  if (!fallo) return;
+  const [fragmento, modo] = fallo.split(':');
+  if (!fragmento) return;
+  const estado = modo === '403' ? 403 : modo === '404' ? 404 : 'error';
+  falloRecurso(fragmento, estado);
+}
+
+Object.assign(window, {
+  __optimusFalloRecurso: falloRecurso,
+  __optimusLimpiarFallos: () => worker.resetHandlers(),
+});

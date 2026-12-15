@@ -69,7 +69,12 @@ export function contextoDelResultado({
     } else {
       contextoResultado = 'Se está consultando un análisis anterior de esta ecografía.';
     }
-  } else if (resultado && intento && (estadoSeleccion !== null || preparando)) {
+  } else if (
+    !resultadoVerificado &&
+    resultado &&
+    intento &&
+    (estadoSeleccion !== null || preparando)
+  ) {
     contextoResultado = 'No se puede confirmar que este resultado corresponda al nuevo trabajo.';
   }
   return { resultadoPrevio, resultadoVerificado, contextoResultado };

@@ -1,8 +1,14 @@
-import { Maximize2 } from 'lucide-react';
 import type { NoduloInferencia } from '../../../api/resultados';
 import { Button, Spinner } from '../../../design-system';
 import { Anotaciones } from './ResultadoAnotaciones';
 import { ETIQUETAS, type TipoArtefacto } from './resultadoArtefactosTipos';
+import type { MotivoErrorImagen } from './resultadoVistas';
+import {
+  etiquetaRecurso,
+  MOTIVO_SIN_ARCHIVO,
+  MOTIVO_SIN_ORIGINAL,
+  textoPieVista,
+} from './resultadoVistas';
 
 interface ResultadoLienzoArtefactoProps {
   tipo: TipoArtefacto;
@@ -11,8 +17,10 @@ interface ResultadoLienzoArtefactoProps {
   intento: number;
   estado: 'cargando' | 'disponible' | 'no_disponible';
   actualizando: boolean;
+  motivoError?: MotivoErrorImagen | null | undefined;
   ancho: number;
   alto: number;
+  nodulo: NoduloInferencia | null;
   nodulos: NoduloInferencia[];
   indiceSeleccionado?: number | null | undefined;
   onSeleccionarIndice?: ((indice: number) => void) | undefined;
@@ -21,20 +29,19 @@ interface ResultadoLienzoArtefactoProps {
   onLoad: () => void;
   onError: () => void;
   onReintentar: () => void;
-  onAmpliar: () => void;
 }
 
 /**
  * ## Cuándo usarlo
- * Para representar una imagen original o un artefacto de una inferencia.
+ * Para representar una imagen original o un artefacto verificado de una inferencia.
  * ## Cuándo no usarlo
  * No usarlo para imágenes de paciente fuera del contexto verificado.
  * ## Anatomía
- * Lienzo, estado de carga/error, anotaciones verificadas y acción de ampliación.
+ * Lienzo proporcional, estado de carga o error, anotaciones verificadas y pie contextual.
  * ## Accesibilidad
- * La selección de cajas conserva foco y teclado; los estados se anuncian.
+ * La selección de cajas conserva foco y teclado; los estados de error se anuncian.
  * ## Responsive
- * Mantiene el lienzo contenido en el ancho disponible.
+ * Mantiene el lienzo contenido en el ancho disponible sin recortar ni deformar la evidencia.
  */
 export function ResultadoLienzoArtefacto({
   tipo,
@@ -43,8 +50,10 @@ export function ResultadoLienzoArtefacto({
   intento,
   estado,
   actualizando,
+  motivoError,
   ancho,
   alto,
+  nodulo,
   nodulos,
   indiceSeleccionado,
   onSeleccionarIndice,
@@ -53,9 +62,18 @@ export function ResultadoLienzoArtefacto({
   onLoad,
   onError,
   onReintentar,
-  onAmpliar,
 }: ResultadoLienzoArtefactoProps) {
   const esHallazgos = tipo === 'hallazgos';
+  const etiqueta = etiquetaRecurso(tipo, nodulo);
+  const mensajeAusencia = tipo === 'original' ? MOTIVO_SIN_ORIGINAL : MOTIVO_SIN_ARCHIVO;
+  const mensajeError =
+    motivoError === 'permiso'
+      ? 'No tienes permiso para ver esta imagen o el enlace expiró.'
+      : motivoError === 'ausente'
+        ? tipo === 'original'
+          ? 'La imagen original ya no está disponible para este análisis.'
+          : 'El recurso ya no está disponible para este análisis.'
+        : 'No se pudo cargar la imagen. Revisa la conexión e inténtalo de nuevo.';
 
   return (
     <>
@@ -83,7 +101,7 @@ export function ResultadoLienzoArtefacto({
             <img
               key={`${tipo}-${url}-${intento}`}
               src={url}
-              alt={`Recurso ${ETIQUETAS[tipo].toLowerCase()} de la inferencia`}
+              alt={etiqueta}
               className="resultado-lienzo-imagen"
               draggable={false}
               onLoad={onLoad}
@@ -91,37 +109,22 @@ export function ResultadoLienzoArtefacto({
             />
           )
         ) : null}
-        {!url ? (
+        {!url && !error ? (
           <p className="resultado-lienzo-estado resultado-lienzo-texto-muted text-sm">
-            No disponible para esta inferencia.
+            {mensajeAusencia}
           </p>
         ) : null}
         {error ? (
-          <div className="resultado-lienzo-estado flex flex-col items-center gap-2">
-            <p className="text-sm font-medium">No se pudo cargar la imagen. Inténtalo de nuevo.</p>
+          <div className="resultado-lienzo-estado flex flex-col items-center gap-2" role="alert">
+            <p className="text-sm font-medium">{mensajeError}</p>
             <Button variant="outline" size="sm" loading={actualizando} onClick={onReintentar}>
               Reintentar
             </Button>
           </div>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
-        <p className="text-caption text-muted-foreground">
-          {esHallazgos && mostrarAnotaciones && hayCajas
-            ? 'Cajas del modelo sobre la imagen original; no es una localización clínica validada.'
-            : nodulos.length > 0 && !hayCajas
-              ? 'No hay geometría verificable para dibujar hallazgos sobre el original.'
-              : 'Las representaciones derivadas conservan la evidencia original.'}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!url || error || estado !== 'disponible'}
-          onClick={onAmpliar}
-        >
-          <Maximize2 aria-hidden="true" />
-          Ampliar visor
-        </Button>
+      <div className="resultado-visor-pie">
+        <p className="text-caption text-muted-foreground">{textoPieVista(tipo, nodulo)}</p>
       </div>
     </>
   );

@@ -4,6 +4,7 @@ import type { Inferencia } from '../../api/resultados';
 import { ResultadoArtefactos } from './resultados/ResultadoArtefactos';
 import { ResultadoConclusion } from './resultados/ResultadoConclusion';
 import { ResultadoNodulo } from './ResultadoNodulo';
+import { contextoConclusionDesdeResultado } from './inferencia/contextoConclusion';
 
 interface ResultadoInferenciaProps {
   inferencia: Inferencia;
@@ -35,6 +36,16 @@ export function ResultadoInferencia({
   }, [inferencia.id, inferencia.nodulos]);
 
   const nodulo = inferencia.nodulos.find((item) => item.indice === indice) ?? null;
+  const conCodigos = inferencia as Inferencia & {
+    paciente_codigo?: string;
+    caso_codigo?: string;
+  };
+  const contextoClinico = contextoConclusionDesdeResultado({
+    pacienteCodigo: conCodigos.paciente_codigo,
+    casoCodigo: conCodigos.caso_codigo,
+    imagen: imagen ?? null,
+    resultado: inferencia,
+  });
 
   return (
     <div className="resultado-inferencia flex flex-col gap-4">
@@ -64,8 +75,15 @@ export function ResultadoInferencia({
             nodulo={nodulo}
             indiceSeleccionado={indice}
             onSeleccionarIndice={setIndice}
+            casoId={casoId}
+            recursoOriginalDisponible={Boolean(imagen?.url)}
           />
-          <ResultadoConclusion inferencia={inferencia} casoId={casoId} onRegistrada={onRefrescar} />
+          <ResultadoConclusion
+            inferencia={inferencia}
+            casoId={casoId}
+            contextoClinico={contextoClinico}
+            onRegistrada={onRefrescar}
+          />
         </div>
       </div>
     </div>

@@ -175,10 +175,12 @@ export const ConResultados: Story = {
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await expect(
       await canvas.findByText(
-        'Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.',
+        'Estas puntuaciones no representan riesgo clínico ni constituyen un diagnóstico.',
       ),
     ).toBeInTheDocument();
-    await expect(await canvas.findByText('Clasificación del modelo: benigno')).toBeInTheDocument();
+    await expect(
+      await canvas.findByText('Clasificación global de IA: benigno'),
+    ).toBeInTheDocument();
   },
 };
 

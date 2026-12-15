@@ -51,6 +51,7 @@ describe('identificación del resultado en el workspace', () => {
     });
     expect(salida.resultadoVerificado).toBe(true);
     expect(salida.resultadoPrevio).toBe(false);
+    expect(salida.contextoResultado).toBeUndefined();
   });
 
   it('permite consultar el historial anterior si la inferencia correlacionada ya está cargada', () => {

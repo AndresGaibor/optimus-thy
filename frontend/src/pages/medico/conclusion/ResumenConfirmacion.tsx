@@ -21,7 +21,7 @@ export function ResumenConfirmacion({
 
       <dl className="grid gap-3 text-sm">
         <div>
-          <dt className="text-muted-foreground">Categoría</dt>
+          <dt className="text-muted-foreground">Decisión sobre el resultado de IA</dt>
           <dd>{etiquetaCategoria}</dd>
         </div>
         <div>

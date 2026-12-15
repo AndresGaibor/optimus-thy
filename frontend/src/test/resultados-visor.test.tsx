@@ -64,11 +64,38 @@ describe('visor de resultados', () => {
     expect(formatearPuntuacion(1)).toBe('100 %');
   });
 
-  it('mantiene las cinco vistas y explica las representaciones deshabilitadas', () => {
+  it('con solo Original disponible muestra texto y disponibilidad bajo demanda', () => {
     render(
       <ResultadoControles
         tipo="original"
         onCambiar={vi.fn()}
+        mostrarAnotaciones
+        onAlternarAnotaciones={vi.fn()}
+        hayCajas={false}
+        imagen={imagen}
+        nodulo={nodulo}
+      />,
+    );
+
+    expect(screen.queryByLabelText('Vista')).not.toBeInTheDocument();
+    expect(screen.getByText('Original')).toBeInTheDocument();
+    expect(screen.queryByText(/No se puede verificar/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Otras vistas no disponibles' }));
+    expect(
+      screen.getByText('No se puede verificar la ubicación de las marcas del modelo.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText('No hay un archivo disponible para este análisis.').length,
+    ).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
+  });
+
+  it('con varias vistas usa «Vista» y explica las ausencias en divulgación', () => {
+    const onCambiar = vi.fn();
+    render(
+      <ResultadoControles
+        tipo="original"
+        onCambiar={onCambiar}
         mostrarAnotaciones
         onAlternarAnotaciones={vi.fn()}
         hayCajas
@@ -77,14 +104,19 @@ describe('visor de resultados', () => {
       />,
     );
 
-    const selector = screen.getByLabelText('Vista de la ecografía');
+    const selector = screen.getByLabelText('Vista');
     expect(selector).toHaveValue('original');
+    expect(screen.getByRole('option', { name: 'Hallazgos de IA' })).toBeEnabled();
+    expect(screen.getByRole('option', { name: 'Máscara' })).toBeDisabled();
+    expect(screen.getByRole('option', { name: 'Contorno' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Disponibilidad de vistas' }));
+    expect(screen.getByText('Máscara:')).toBeInTheDocument();
     expect(
-      screen.getByRole('option', { name: 'Hallazgos de IA (original + cajas SVG verificadas)' }),
-    ).toBeEnabled();
-    expect(screen.getByRole('option', { name: 'Máscara de segmentación' })).toBeDisabled();
-    expect(screen.getByText(/Máscara de segmentación: Falta el artefacto/)).toBeInTheDocument();
+      screen.getAllByText('No hay un archivo disponible para este análisis.').length,
+    ).toBeGreaterThanOrEqual(3);
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
+    fireEvent.change(selector, { target: { value: 'hallazgos' } });
+    expect(onCambiar).toHaveBeenCalledWith('hallazgos');
   });
 
   it('presenta valores inválidos como no disponibles sin calcular complementos', () => {
@@ -102,8 +134,11 @@ describe('visor de resultados', () => {
       />,
     );
 
-    expect(screen.getByText('Clase benigno:')).toBeInTheDocument();
-    expect(screen.getByText('Clase maligno:')).toBeInTheDocument();
+    expect(screen.getByText('Benigno')).toBeInTheDocument();
+    expect(screen.getByText('Maligno')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Puntuación global \(clase informada\): No disponible/),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('No disponible')).toHaveLength(2);
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
   });

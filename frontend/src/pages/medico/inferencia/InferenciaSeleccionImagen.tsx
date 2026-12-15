@@ -17,13 +17,14 @@ interface InferenciaSeleccionImagenProps {
   onRefrescar: () => Promise<void>;
   subidaBloqueada: boolean;
   seleccionBloqueada: boolean;
+  puedeSubir?: boolean;
   vistaResultado?: ReactNode;
-  contexto: { codigoCaso: string; codigoPaciente: string };
+  contexto?: { codigoCaso: string; codigoPaciente: string };
 }
 
 type EstadoImagen = 'cargando' | 'disponible' | 'error';
 
-/** Previsualización principal y franja de miniaturas de la ecografía elegida. */
+/** Encabezado, visor principal y franja de miniaturas de las ecografías del caso. */
 export function InferenciaSeleccionImagen({
   imagenes,
   cargando,
@@ -35,6 +36,7 @@ export function InferenciaSeleccionImagen({
   onRefrescar,
   subidaBloqueada,
   seleccionBloqueada,
+  puedeSubir = true,
   vistaResultado,
 }: InferenciaSeleccionImagenProps) {
   const [aviso, setAviso] = useState<string | null>(null);
@@ -80,6 +82,12 @@ export function InferenciaSeleccionImagen({
             </p>
           ) : null}
         </div>
+        {puedeSubir && imagenes.length > 0 ? (
+          <Button variant="outline" size="sm" onClick={onAbrirSubida} disabled={subidaBloqueada}>
+            <Upload aria-hidden="true" />
+            Subir ecografía
+          </Button>
+        ) : null}
       </div>
 
       {aviso ? (
@@ -111,7 +119,9 @@ export function InferenciaSeleccionImagen({
         <EmptyState
           title="Este caso todavía no tiene ecografías"
           description="Sube una ecografía PNG o JPEG para poder analizarla."
-          action={<Button onClick={onAbrirSubida}>Subir ecografía</Button>}
+          {...(puedeSubir
+            ? { action: <Button onClick={onAbrirSubida}>Subir ecografía</Button> }
+            : {})}
         />
       ) : (
         <div className="flex flex-col gap-3">
@@ -143,6 +153,17 @@ export function InferenciaSeleccionImagen({
               )}
             </div>
           )}
+          <p className="text-small text-muted-foreground">
+            {seleccionBloqueada
+              ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
+              : seleccionada
+                ? `Registrada el ${formatearFecha(seleccionada.creado_en)}${
+                    seleccionada.ancho > 0 && seleccionada.alto > 0
+                      ? ` · ${seleccionada.ancho} × ${seleccionada.alto} px`
+                      : ''
+                  }`
+                : 'Elige una ecografía para analizarla.'}
+          </p>
           {imagenes.length > 1 ? (
             <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
               {imagenes.map((imagen, indice) => (
@@ -159,23 +180,6 @@ export function InferenciaSeleccionImagen({
               ))}
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-small text-muted-foreground">
-              {seleccionBloqueada
-                ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
-                : seleccionada
-                  ? `Registrada el ${formatearFecha(seleccionada.creado_en)}${
-                      seleccionada.ancho > 0 && seleccionada.alto > 0
-                        ? ` · ${seleccionada.ancho} × ${seleccionada.alto} px`
-                        : ''
-                    }`
-                  : 'Elige una ecografía para analizarla.'}
-            </p>
-            <Button variant="outline" size="sm" onClick={onAbrirSubida} disabled={subidaBloqueada}>
-              <Upload aria-hidden="true" />
-              Subir ecografía
-            </Button>
-          </div>
         </div>
       )}
     </section>

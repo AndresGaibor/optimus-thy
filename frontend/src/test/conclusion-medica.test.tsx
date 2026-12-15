@@ -168,10 +168,12 @@ describe('ConclusionMedica', () => {
     await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
 
     expect(await screen.findByText('Conclusión ya registrada')).toBeInTheDocument();
-    expect(screen.getByText('Acepto el resultado')).toBeInTheDocument();
+    expect(screen.getByText('Aceptado')).toBeInTheDocument();
     expect(screen.getByText(OBSERVACIONES)).toBeInTheDocument();
-    expect(screen.getByText('usuario-7')).toBeInTheDocument();
     expect(screen.getByText('medico')).toBeInTheDocument();
+    expect(screen.queryByText('usuario-7')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Detalles técnicos' }));
+    expect(screen.getByText('usuario-7')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /enviar|reenviar/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/decision_existente|409/i)).not.toBeInTheDocument();
     expect(onAbiertaChange).not.toHaveBeenCalled();
@@ -184,6 +186,7 @@ describe('ConclusionMedica', () => {
     expect(await screen.findByText('Conclusión ya registrada')).toBeInTheDocument();
     expect(screen.getByText(OBSERVACIONES)).toBeInTheDocument();
     expect(screen.getByText('medico')).toBeInTheDocument();
+    expect(screen.queryByText('usuario-7')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revisar conclusión' })).not.toBeInTheDocument();
   });
 
@@ -212,25 +215,41 @@ describe('ConclusionMedica', () => {
     expect(screen.getByRole('button', { name: 'Registrar conclusión' })).toBeDisabled();
   });
 
-  it('identifica caso, inferencia e imagen antes de abrir y en el resumen previo', async () => {
+  it('no muestra UUID permanentes y ofrece referencias legibles y detalle técnico en el diálogo', async () => {
     const user = userEvent.setup();
     render(
-      <ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" contextoVerificado />,
+      <ResultadoConclusion
+        inferencia={INFERENCIA_COMPLETA}
+        casoId="caso-1"
+        contextoClinico={{
+          pacienteCodigo: 'PAC-0001',
+          casoCodigo: 'CASO-0001',
+          imagenReferencia: 'Ecografía 1 de 1 · registrada el 10 jun 2026, 09:00',
+          inferenciaReferencia: '10 jun 2026, 09:30 · Swin 1.0',
+        }}
+        contextoVerificado
+      />,
     );
 
-    expect(await screen.findByText('caso-1')).toBeInTheDocument();
-    expect(screen.getByText('inferencia-1')).toBeInTheDocument();
-    expect(screen.getByText('imagen-1')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Registrar conclusión' })).toBeEnabled();
+    expect(screen.queryByText('caso-1')).not.toBeInTheDocument();
+    expect(screen.queryByText('inferencia-1')).not.toBeInTheDocument();
+    expect(screen.queryByText('imagen-1')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
     const dialogo = await screen.findByRole('dialog');
+    expect(within(dialogo).getByText('PAC-0001')).toBeInTheDocument();
+    expect(within(dialogo).getByText('CASO-0001')).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText('Ecografía 1 de 1 · registrada el 10 jun 2026, 09:00'),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByText('10 jun 2026, 09:30 · Swin 1.0')).toBeInTheDocument();
+    expect(within(dialogo).queryByText('caso-1')).not.toBeInTheDocument();
+    await user.click(within(dialogo).getByRole('button', { name: 'Detalles técnicos' }));
     expect(within(dialogo).getByText('caso-1')).toBeInTheDocument();
     expect(within(dialogo).getByText('inferencia-1')).toBeInTheDocument();
     expect(within(dialogo).getByText('imagen-1')).toBeInTheDocument();
-    expect(within(dialogo).getByLabelText(/^Categoría/)).toHaveValue('');
     await completarYRevisar(user);
-    expect(within(dialogo).getByText('caso-1')).toBeInTheDocument();
-    expect(within(dialogo).getByText('inferencia-1')).toBeInTheDocument();
-    expect(within(dialogo).getByText('imagen-1')).toBeInTheDocument();
+    expect(within(dialogo).getByText('CASO-0001')).toBeInTheDocument();
   });
 
   it('reconcilia el timeout y permite un único reintento explícito si el GET no encuentra decisión', async () => {
@@ -376,6 +395,8 @@ describe('ResultadoConclusion con registro incierto', () => {
     const dialogo = await screen.findByRole('dialog');
     expect(await within(dialogo).findByText('Conclusión ya registrada')).toBeInTheDocument();
     expect(within(dialogo).getByText(OBSERVACIONES)).toBeInTheDocument();
+    expect(within(dialogo).queryByText('usuario-7')).not.toBeInTheDocument();
+    await user.click(within(dialogo).getByRole('button', { name: 'Detalles técnicos' }));
     expect(within(dialogo).getByText('usuario-7')).toBeInTheDocument();
     expect(
       within(dialogo).queryByRole('button', { name: 'Revisar conclusión' }),

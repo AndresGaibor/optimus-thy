@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <rect width="1024" height="768" fill="#05080b"/>
+  <g clip-path="url(#abanico-marcas)">
+    <circle cx="512" cy="384" r="360" fill="#46535c"/>
+    <ellipse cx="500" cy="368" rx="118" ry="86" fill="#232d35" opacity="0.9"/>
+    <ellipse cx="500" cy="368" rx="82" ry="58" fill="#121920" opacity="0.92"/>
+    <ellipse cx="508" cy="362" rx="24" ry="17" fill="#c7d0d6" opacity="0.75"/>
+  </g>
+  <g fill="none" stroke="#ffd166" stroke-width="4" stroke-dasharray="10 8">
+    <ellipse cx="508" cy="362" rx="142" ry="112"/>
+  </g>
+  <path d="M512 700 L150 90 A520 520 0 0 1 874 90 Z" fill="none" stroke="#4b5a64" stroke-width="3"/>
+  <text x="962" y="738" text-anchor="end" fill="#8d9aa3" font-family="system-ui, sans-serif" font-size="18">SINTÉTICA P02.2 · MARCAS PREEXISTENTES</text>
+</svg>

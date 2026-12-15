@@ -169,7 +169,9 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Análisis de IA' });
-    await expect(await canvas.findByText('Clasificación del modelo: benigno')).toBeInTheDocument();
+    await expect(
+      await canvas.findByText('Clasificación global de IA: benigno'),
+    ).toBeInTheDocument();
     await expect(await canvas.findByRole('button', { name: 'Nuevo análisis' })).toBeEnabled();
   },
 };
@@ -181,7 +183,9 @@ export const SinEcografias: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('Este caso todavía no tiene ecografías');
-    await expect(canvas.getByRole('button', { name: 'Subir ecografía' })).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Sube una ecografía PNG o JPEG para poder analizarla.'),
+    ).toBeInTheDocument();
   },
 };
 
@@ -209,7 +213,7 @@ export const SinConsentimiento: Story = {
       await new Promise<void>((resolve) => setTimeout(resolve, 50));
     }
     await expect(boton).toBeEnabled();
-    await expect(canvas.getByRole('link', { name: 'Abrir ficha del caso' })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: 'Abrir ficha' })).toBeInTheDocument();
   },
 };
 

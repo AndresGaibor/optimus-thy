@@ -10,11 +10,11 @@ export function ResultadoProbabilidades({ benigno, maligno }: ResultadoProbabili
   return (
     <dl className="resultado-puntuaciones">
       <div>
-        <dt>Clase benigno:</dt>
+        <dt>Benigno</dt>
         <dd>{formatearPuntuacion(benigno)}</dd>
       </div>
       <div>
-        <dt>Clase maligno:</dt>
+        <dt>Maligno</dt>
         <dd>{formatearPuntuacion(maligno)}</dd>
       </div>
     </dl>

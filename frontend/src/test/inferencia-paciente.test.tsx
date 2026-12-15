@@ -4,6 +4,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InferenciaPacientePage } from '../pages/medico/InferenciaPacientePage';
 
+vi.mock('../session/SessionContext', () => ({
+  usePermisosSesion: () => ['imagen.cargar', 'imagen.leer', 'inferencia.ejecutar'],
+  useSession: () => ({ permisos: ['imagen.cargar', 'imagen.leer', 'inferencia.ejecutar'] }),
+}));
+
 const PACIENTE = {
   id: 'pac-demo',
   codigo: 'PAC-0001',
@@ -201,19 +206,17 @@ describe('espacio de inferencia del paciente', () => {
     const user = await seleccionarPrimera();
 
     expect(screen.getByRole('heading', { name: 'Resultado de IA' })).toBeInTheDocument();
-    expect(screen.getByText('Clasificación del modelo: benigno')).toBeInTheDocument();
-    expect(screen.getByText(/Puntuación de la clase global/)).toBeInTheDocument();
-    expect(screen.getByText('Clase benigno:')).toBeInTheDocument();
-    expect(screen.getByText('Clase maligno:')).toBeInTheDocument();
+    expect(screen.getByText('Clasificación global de IA: benigno')).toBeInTheDocument();
+    expect(screen.getByText(/Puntuación global \(clase informada\)/)).toBeInTheDocument();
+    expect(screen.getByText('Benigno')).toBeInTheDocument();
+    expect(screen.getByText('Maligno')).toBeInTheDocument();
     expect(screen.getByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver informe e historial del caso' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Ver informe e historial' })).toHaveAttribute(
       'href',
       '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-demo',
     );
     expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeEnabled();
-    expect(
-      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Ecografía original' })).toBeInTheDocument();
 
     expect(user).toBeDefined();
   });
@@ -257,7 +260,9 @@ describe('espacio de inferencia del paciente', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /CASO-0001/ }));
     await user.click(screen.getByRole('button', { name: 'Abrir caso seleccionado' }));
-    expect(await screen.findByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
+    expect(await screen.findByText('Paciente PAC-0001')).toBeInTheDocument();
+    expect(screen.getByLabelText('Caso clínico')).toHaveValue('caso-demo');
+    expect(screen.getByRole('option', { name: /CASO-0001/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('?caso=caso-demo');
     const solicitudesPaciente = vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -339,9 +344,7 @@ describe('espacio de inferencia del paciente', () => {
     expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeDisabled();
     await waitFor(
       () =>
-        expect(
-          screen.getByRole('link', { name: 'Ver informe e historial del caso' }),
-        ).toHaveAttribute(
+        expect(screen.getByRole('link', { name: 'Ver informe e historial' })).toHaveAttribute(
           'href',
           '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-nueva',
         ),
@@ -412,7 +415,7 @@ describe('espacio de inferencia del paciente', () => {
     expect(
       screen.getByText('La imagen no parece una ecografía tiroidea. Selecciona una ecografía.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Análisis anterior/ })).toBeInTheDocument();
+    expect(screen.getByText('Análisis anterior')).toBeInTheDocument();
     expect(
       screen.getByText('El nuevo análisis falló. Este resultado pertenece a un análisis anterior.'),
     ).toBeInTheDocument();
@@ -444,11 +447,8 @@ describe('espacio de inferencia del paciente', () => {
     ];
     montarApp();
     const user = await seleccionarPrimera();
-    await user.selectOptions(
-      screen.getByLabelText('Historial de análisis (2)'),
-      'inferencia-anterior',
-    );
-    expect(screen.getByRole('link', { name: 'Ver informe e historial del caso' })).toHaveAttribute(
+    await user.selectOptions(screen.getByLabelText('Historial de análisis'), 'inferencia-anterior');
+    expect(screen.getByRole('link', { name: 'Ver informe e historial' })).toHaveAttribute(
       'href',
       '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-anterior',
     );

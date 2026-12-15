@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="tejido-cuadrada" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#8e9ba4"/>
+      <stop offset="55%" stop-color="#3c4851"/>
+      <stop offset="100%" stop-color="#0a1015"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="#05080b"/>
+  <g clip-path="url(#cuadrada)">
+    <circle cx="300" cy="285" r="260" fill="url(#tejido-cuadrada)"/>
+    <ellipse cx="292" cy="292" rx="92" ry="72" fill="#1b252d" opacity="0.9"/>
+    <ellipse cx="296" cy="288" rx="42" ry="32" fill="#c7d0d6" opacity="0.8"/>
+  </g>
+  <text x="580" y="580" text-anchor="end" fill="#8d9aa3" font-family="system-ui, sans-serif" font-size="16">SINTÉTICA P02.2 · CUADRADA</text>
+</svg>

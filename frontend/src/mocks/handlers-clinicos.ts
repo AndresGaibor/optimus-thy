@@ -11,6 +11,8 @@ import {
   inferenciaGeometriaDemo,
   pacienteDetalleDemo,
 } from './medicos-escenarios';
+import { casosP022, imagenesDelCasoP022, inferenciasDelCasoP022 } from './medicos-p022';
+import { crearHandlersDecisionesClinicas } from './decisiones-clinicas';
 import type { EscenarioApi } from './handlers';
 
 type Demorar = () => Promise<void>;
@@ -32,6 +34,15 @@ const CASOS_DEMO = new Set([
   'caso-sin-nodulo',
   'caso-tres-nodulos',
   'caso-geometria',
+  'caso-artefactos',
+  'caso-notas-largas',
+  'caso-desconocido',
+  'caso-puntajes',
+  'caso-parcial',
+  'caso-divergencia',
+  'caso-sin-original',
+  'caso-imagenes',
+  'caso-fuera-marco',
 ]);
 const IMAGENES_DEMO = new Set([
   'img-1',
@@ -40,6 +51,20 @@ const IMAGENES_DEMO = new Set([
   'img-sin-analisis',
   'img-sin-nodulo',
   'img-tres',
+  'img-geometria',
+  'img-art-1',
+  'img-art-2',
+  'img-nota',
+  'img-desc',
+  'img-punt',
+  'img-parcial',
+  'img-div',
+  'img-sin-original',
+  'img-cuadrada',
+  'img-pequena',
+  'img-marcas',
+  'img-retrato',
+  'img-fuera',
 ]);
 
 function segmentoDeCaso(url: string): string {
@@ -50,7 +75,10 @@ function segmentoDeCaso(url: string): string {
 
 /** Detalle sintético del paciente de demo; cada caso permite capturar un estado real. */
 function pacienteDemo(id: string): PacienteDetalle {
-  if (id === 'pac-001') return pacienteDetalleDemo;
+  if (id === 'pac-001') {
+    const casos = [...pacienteDetalleDemo.casos, ...casosP022];
+    return { ...pacienteDetalleDemo, total_casos: casos.length, casos };
+  }
   const casos = pacienteDetalleDemo.casos.filter((caso) =>
     id === 'pac-sin-eco'
       ? caso.id === 'caso-sin-eco'
@@ -70,6 +98,8 @@ function pacienteDemo(id: string): PacienteDetalle {
 }
 
 function imagenesDelCaso(casoId: string): ImagenCaso[] {
+  const extra = imagenesDelCasoP022(casoId);
+  if (extra) return extra;
   if (casoId === 'demo') return imagenesDemo;
   if (casoId === 'caso-sin-eco') return [];
   if (casoId === 'caso-sin-analisis') {
@@ -88,6 +118,8 @@ function imagenesDelCaso(casoId: string): ImagenCaso[] {
 }
 
 function inferenciasDelCaso(casoId: string): Inferencia[] {
+  const extra = inferenciasDelCasoP022(casoId);
+  if (extra) return extra;
   if (casoId === 'demo') return inferenciasDemo;
   if (casoId === 'caso-sin-analisis') return [];
   if (casoId === 'caso-multiples') return inferenciasMultiplesDemo;
@@ -104,27 +136,6 @@ export function crearHandlersClinicos(
 ) {
   let trabajoImagenId: string | null = null;
   let trabajoCasoId: string | null = null;
-  const conArtefactosDemo = (items: Inferencia[]): Inferencia[] =>
-    items.map((inferencia) =>
-      inferencia.id === 'inf-1' || inferencia.id === 'inf-tres'
-        ? {
-            ...inferencia,
-            nodulos: inferencia.nodulos.map((nodulo) =>
-              nodulo.indice === 1
-                ? {
-                    ...nodulo,
-                    artefactos: {
-                      ...nodulo.artefactos,
-                      mascara_url: '/demo/artefactos/mascara-1.svg',
-                      mgac_url: '/demo/artefactos/mgac-1.svg',
-                      superposicion_url: '/demo/artefactos/superposicion-1.svg',
-                    },
-                  }
-                : nodulo,
-            ),
-          }
-        : inferencia,
-    );
   const inferenciaGenerada = (): Inferencia | null => {
     if (!trabajoImagenId || !trabajoCasoId) return null;
     const base =
@@ -165,36 +176,13 @@ export function crearHandlersClinicos(
       const casoId = segmentoDeCaso(request.url);
       if (!CASOS_DEMO.has(casoId)) return undefined;
       const generada = trabajoCasoId === casoId ? inferenciaGenerada() : null;
-      const items = conArtefactosDemo(
+      const items =
         escenario === 'vacio'
           ? []
-          : [...(generada ? [generada] : []), ...inferenciasDelCaso(casoId)],
-      );
+          : [...(generada ? [generada] : []), ...inferenciasDelCaso(casoId)];
       return HttpResponse.json({ total: items.length, items });
     }),
-    http.get(
-      /\/(?:api\/)?casos\/[^/]+\/inferencias\/[^/]+\/decision(?:\?.*)?$/,
-      async ({ request }) => {
-        const error = respuestaError(escenario, 'Permiso insuficiente');
-        if (error) return error;
-        await demorar();
-        const partes = new URL(request.url).pathname.split('/').filter(Boolean);
-        if (!CASOS_DEMO.has(segmentoDeCaso(request.url))) return undefined;
-        const inferenciaId = partes[partes.indexOf('inferencias') + 1] ?? '';
-        if (inferenciaId === 'inf-2' || inferenciaId === 'inf-multi-1') {
-          return HttpResponse.json(
-            { error: { code: 'decision_no_encontrada', message: 'Sin conclusión registrada.' } },
-            { status: 404 },
-          );
-        }
-        return HttpResponse.json({
-          decision: 'benigno',
-          observaciones: 'Conclusión sintética para la demo; no es un caso clínico real.',
-          creado_en: '2026-11-19T10:30:00Z',
-          autor: { id: 'usr-demo', rol: 'doctor' },
-        });
-      },
-    ),
+    ...crearHandlersDecisionesClinicas(escenario, demorar, respuestaError, CASOS_DEMO),
     http.get(/\/(?:api\/)?casos\/[^/]+\/consentimientos(?:\?.*)?$/, async ({ request }) => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
       if (error) return error;
@@ -228,16 +216,9 @@ export function crearHandlersClinicos(
       if (!imagenId || !IMAGENES_DEMO.has(imagenId)) return undefined;
       trabajoImagenId = imagenId;
       trabajoCasoId =
-        Object.keys({
-          demo: true,
-          'caso-sin-eco': true,
-          'caso-sin-analisis': true,
-          'caso-multiples': true,
-          'caso-sin-nodulo': true,
-          'caso-tres-nodulos': true,
-          'caso-geometria': true,
-        }).find((casoId) => imagenesDelCaso(casoId).some((imagen) => imagen.id === imagenId)) ??
-        'demo';
+        [...CASOS_DEMO].find((casoId) =>
+          imagenesDelCaso(casoId).some((imagen) => imagen.id === imagenId),
+        ) ?? 'demo';
       await demorar();
       return HttpResponse.json(
         {

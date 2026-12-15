@@ -16,13 +16,13 @@ import {
 import { useEnvioConclusion } from './conclusion/useEnvioConclusion';
 import { useReinicioIdentidadConclusion } from './conclusion/useReinicioIdentidadConclusion';
 import { validarConclusion } from './conclusion/validacion';
-
 export function ConclusionMedica({
   abierta,
   onAbiertaChange,
   inferencia,
   bloqueado = false,
   contextoVerificado = true,
+  contextoClinico,
   reintentoUsadoInicial = false,
   onReintentoIncierto,
   onRegistrada,
@@ -200,6 +200,7 @@ export function ConclusionMedica({
       incierto={incierto}
       inferencia={inferencia}
       resultado={resultado}
+      contextoClinico={contextoClinico}
       etiquetaCategoria={etiquetaCategoria}
       categoria={categoria}
       nota={nota}

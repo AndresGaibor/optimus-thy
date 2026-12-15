@@ -9,6 +9,7 @@ interface InferenciaContextoProps {
   casoId: string;
   onCambiarCaso: (id: string) => void;
   cambiarBloqueado: boolean;
+  contextoDisponible?: boolean;
 }
 
 /** Barra clínica compacta: paciente, caso, fecha y accesos del espacio. */
@@ -18,8 +19,13 @@ export function InferenciaContexto({
   casoId,
   onCambiarCaso,
   cambiarBloqueado,
+  contextoDisponible = true,
 }: InferenciaContextoProps) {
   const caso = casos.find((item) => item.id === casoId) ?? null;
+  const codigoPaciente = pacienteCodigo?.trim() ? pacienteCodigo : 'Código no disponible';
+  const codigoCaso = caso?.codigo?.trim() ? caso.codigo : null;
+  const accionesBloqueadas = !contextoDisponible || codigoCaso === null;
+  const variosCasos = casos.length > 1;
 
   return (
     <section
@@ -28,16 +34,26 @@ export function InferenciaContexto({
     >
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-lg font-semibold text-foreground">
-          Paciente {pacienteCodigo} · Caso {caso?.codigo ?? casoId}
+          {variosCasos ? (
+            <>Paciente {codigoPaciente}</>
+          ) : (
+            <>
+              Paciente {codigoPaciente} · Caso {codigoCaso ?? 'Código no disponible'}
+            </>
+          )}
         </p>
-        {caso ? (
+        {variosCasos ? (
+          codigoCaso === null ? (
+            <p className="text-small text-muted-foreground">Código no disponible</p>
+          ) : null
+        ) : caso ? (
           <p className="text-small text-muted-foreground">
             Fecha del caso: {fecha(caso.creado_en)}
           </p>
         ) : null}
       </div>
 
-      {casos.length > 1 ? (
+      {variosCasos ? (
         <div className="flex min-w-48 max-w-xs flex-1 flex-col gap-0.5">
           <label
             htmlFor="inferencia-caso"
@@ -54,7 +70,7 @@ export function InferenciaContexto({
           >
             {casos.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.codigo}
+                {item.codigo ? `${item.codigo} · ${fecha(item.creado_en)}` : 'Código no disponible'}
               </option>
             ))}
           </Select>
@@ -62,9 +78,15 @@ export function InferenciaContexto({
       ) : null}
 
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="sm">
-          <Link to={`/medico/casos/${casoId}`}>Abrir ficha del caso</Link>
-        </Button>
+        {accionesBloqueadas ? (
+          <Button variant="outline" size="sm" disabled>
+            Abrir ficha
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/medico/casos/${casoId}`}>Abrir ficha</Link>
+          </Button>
+        )}
         <Button asChild variant="link" size="sm" className="h-8 px-0">
           <Link to="/medico/inferencia">Cambiar paciente</Link>
         </Button>

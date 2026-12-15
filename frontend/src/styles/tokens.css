@@ -1100,7 +1100,7 @@ body {
 .inferencia-workspace {
   display: grid;
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 }
 
 @container (min-width: 900px) {
@@ -1164,11 +1164,25 @@ body {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--surface);
+}
+
+.resultado-visor-barra {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 8px;
+}
+
+.resultado-visor-pie {
+  padding: 9px 12px 11px;
 }
 
 .resultado-visor-superficie .resultado-lienzo {
@@ -1179,9 +1193,11 @@ body {
 .resultado-lienzo {
   position: relative;
   display: flex;
-  min-height: clamp(300px, 38vw, 560px);
+  min-height: clamp(300px, 48dvh, 520px);
+  height: clamp(300px, 48dvh, 520px);
   align-items: center;
   justify-content: center;
+  padding: 10px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
@@ -1190,29 +1206,36 @@ body {
 
 .resultado-lienzo-ampliado {
   min-height: min(70vh, 680px);
+  height: min(70vh, 680px);
 }
 
 .resultado-lienzo-imagen {
   display: block;
+  width: auto;
+  height: 100%;
   max-width: 100%;
-  max-height: min(70vh, 560px);
+  max-height: 100%;
   object-fit: contain;
 }
 
 .resultado-lienzo-svg {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: min(70vh, 560px);
+  height: 100%;
+  max-height: none;
 }
 
 .resultado-controles-vista {
   display: flex;
   min-width: 0;
+  flex: 1 1 18rem;
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
-  padding: 12px 12px 0;
+}
+
+.resultado-controles-vista > div:first-child {
+  max-width: 100%;
 }
 
 .resultado-controles-vista > :first-child {
@@ -1292,7 +1315,11 @@ body {
 }
 
 .resultado-lienzo-ampliado .resultado-lienzo-imagen {
-  max-height: min(70vh, 680px);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
 }
 
 .resultado-lienzo-estado {
@@ -1319,11 +1346,11 @@ body {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
   background: var(--surface);
-  padding: 20px;
+  padding: 16px;
 }
 
 .resultado-detalles {
@@ -1375,5 +1402,5 @@ body {
 
 /* P07: ampliar las anotaciones con la misma geometría original. */
 .resultado-lienzo-ampliado .resultado-lienzo-svg {
-  max-height: min(70vh, 720px);
+  max-height: none;
 }

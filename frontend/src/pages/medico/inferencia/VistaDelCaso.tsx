@@ -1,13 +1,13 @@
 import { Callout } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
+import { usePermisosSesion } from '../../../session/SessionContext';
+import { contextoConclusionDesdeResultado } from './contextoConclusion';
 import { useEstadoWorkspaceCaso } from './useEstadoWorkspaceCaso';
 import { AvisoUltimoResultado } from './AvisoUltimoResultado';
-import { DialogoSubida } from './DialogoSubida';
-
+import { DialogoSubidaCaso } from './DialogoSubidaCaso';
 import { InferenciaContexto } from './InferenciaContexto';
 import { WorkspacePanelCaso } from './WorkspacePanelCaso';
 import { InferenciaSeleccionImagen } from './InferenciaSeleccionImagen';
-
 import { ResultadoArtefactos } from '../resultados/ResultadoArtefactos';
 import { seguimientoActivo } from '../seguimientoTipos';
 import { useCasoClinico } from '../useCasoClinico';
@@ -30,6 +30,7 @@ export function VistaDelCaso({
   onCambiarCaso,
 }: VistaDelCasoProps) {
   const clinico = useCasoClinico(casoSeleccionado.id);
+  const permisos = usePermisosSesion();
   const workspace = useEstadoWorkspaceCaso({
     imagenes: clinico.imagenes,
     resultados: clinico.resultados,
@@ -75,6 +76,13 @@ export function VistaDelCaso({
     ? clinico.imagenes.find((imagen) => imagen.id === ultimoResultado.imagen_id)
     : undefined;
 
+  const contextoConclusion = contextoConclusionDesdeResultado({
+    pacienteCodigo: paciente.codigo,
+    casoCodigo: casoSeleccionado.codigo,
+    imagenes: clinico.imagenes,
+    resultado: mostrarResultado ? resultado : null,
+  });
+
   const cambiarCaso = (id: string) => {
     if (bloqueado) return;
     onCambiarCaso(id);
@@ -98,6 +106,7 @@ export function VistaDelCaso({
         casoId={casoSeleccionado.id}
         onCambiarCaso={cambiarCaso}
         cambiarBloqueado={bloqueado}
+        contextoDisponible={identidadVerificada}
       />
       {seleccionadaId === null && ultimoResultado && imagenDelUltimo ? (
         <AvisoUltimoResultado
@@ -136,6 +145,7 @@ export function VistaDelCaso({
               ) : undefined
             }
             onAbrirSubida={clinico.subida.abrir}
+            puedeSubir={permisos.includes('imagen.cargar')}
             onReintentar={() => void clinico.cargarImagenes()}
             onRefrescar={async () => {
               await clinico.cargarImagenes();
@@ -147,6 +157,8 @@ export function VistaDelCaso({
           <WorkspacePanelCaso
             casoId={casoSeleccionado.id}
             casoCodigo={casoSeleccionado.codigo}
+            pacienteCodigo={paciente.codigo}
+            contextoConclusion={contextoConclusion}
             imagenId={seleccionadaId}
             imagen={seleccionada}
             imagenes={clinico.imagenes}
@@ -186,7 +198,10 @@ export function VistaDelCaso({
               !clinico.errorResultados &&
               (resultadoVerificado ||
                 seleccionHistorial ||
-                (estadoSeleccion === null && !clinico.preparando))
+                (estadoSeleccion === null && !clinico.preparando) ||
+                (resultadoPrevio &&
+                  resultado?.imagen_id === seleccionadaId &&
+                  seguimientoActivo(estadoSeleccion)))
             }
             onIniciar={iniciar}
             onReintentarConsulta={clinico.reintentarConsulta}
@@ -198,17 +213,7 @@ export function VistaDelCaso({
           />
         </div>
       </div>
-      <DialogoSubida
-        abierto={clinico.subida.abierta}
-        archivos={clinico.subida.archivos}
-        guardando={clinico.subida.guardando}
-        errorReconciliacion={clinico.subida.errorReconciliacion}
-        onCambiarApertura={clinico.subida.cambiarApertura}
-        onArchivo={clinico.subida.elegir}
-        onRechazo={clinico.subida.rechazar}
-        onQuitar={clinico.subida.quitar}
-        onSubir={() => void clinico.subida.subir()}
-      />
+      <DialogoSubidaCaso subida={clinico.subida} />
     </div>
   );
 }

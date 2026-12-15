@@ -4,7 +4,13 @@ import type { ClasificacionResultado } from '../resultadosFormato';
 import { ContenidoConclusion } from './ContenidoConclusion';
 import { IdentificacionConclusion } from './IdentificacionConclusion';
 import { PieConclusion } from './PieConclusion';
-import type { CategoriaConclusion, Errores, InferenciaResumen, Paso } from './compartidos';
+import type {
+  CategoriaConclusion,
+  ContextoClinicoConclusion,
+  Errores,
+  InferenciaResumen,
+  Paso,
+} from './compartidos';
 
 interface ConclusionVistaProps {
   abierta: boolean;
@@ -21,6 +27,7 @@ interface ConclusionVistaProps {
   categoria: CategoriaConclusion | '';
   nota: string;
   errores: Errores;
+  contextoClinico?: ContextoClinicoConclusion | undefined;
   onCategoriaChange: (categoria: CategoriaConclusion | '') => void;
   onNotaChange: (nota: string) => void;
   onConsultar: () => void;
@@ -48,6 +55,7 @@ export function ConclusionVista({
   categoria,
   nota,
   errores,
+  contextoClinico,
   onCategoriaChange,
   onNotaChange,
   onConsultar,
@@ -100,6 +108,8 @@ export function ConclusionVista({
         casoId={inferencia.caso_id}
         inferenciaId={inferencia.id}
         imagenId={inferencia.imagen_id}
+        contextoClinico={contextoClinico}
+        autorId={decision?.autor.id}
       />
       {!puedeRegistrar ? (
         <Callout tone="warning" title="No se pudo verificar el contexto clínico." role="alert">
@@ -108,7 +118,6 @@ export function ConclusionVista({
       ) : null}
       <ContenidoConclusion
         paso={paso}
-
         puedeRegistrar={puedeRegistrar}
         decision={decision}
         errorConsulta={errorConsulta}

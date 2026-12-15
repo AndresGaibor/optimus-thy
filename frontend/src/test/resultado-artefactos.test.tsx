@@ -73,18 +73,14 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'original');
-    fireEvent.error(
-      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
-    );
+    await user.selectOptions(screen.getByLabelText('Vista'), 'original');
+    fireEvent.error(screen.getByRole('img', { name: 'Ecografía original' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescarImagenes).toHaveBeenCalledTimes(1));
     expect(onRefrescar).not.toHaveBeenCalled();
 
-    fireEvent.error(
-      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
-    );
+    fireEvent.error(screen.getByRole('img', { name: 'Ecografía original' }));
     const reintentar = await screen.findByRole('button', { name: 'Reintentar' });
     await waitFor(() => expect(reintentar).toBeEnabled());
     await user.click(reintentar);
@@ -107,10 +103,8 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'mascara');
-    fireEvent.error(
-      screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
-    );
+    await user.selectOptions(screen.getByLabelText('Vista'), 'mascara');
+    fireEvent.error(screen.getByRole('img', { name: 'Máscara del nódulo 1' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescar).toHaveBeenCalledTimes(1));
@@ -129,10 +123,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'original');
-    fireEvent.error(
-      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
-    );
+    fireEvent.error(screen.getByRole('img', { name: 'Ecografía original' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescar).toHaveBeenCalledTimes(1));
@@ -152,10 +143,8 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'mascara');
-    fireEvent.error(
-      screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
-    );
+    await user.selectOptions(screen.getByLabelText('Vista'), 'mascara');
+    fireEvent.error(screen.getByRole('img', { name: 'Máscara del nódulo 1' }));
     expect(screen.getByText(/No se pudo cargar la imagen/)).toBeInTheDocument();
 
     rerender(
@@ -171,8 +160,9 @@ describe('ResultadoArtefactos', () => {
     await waitFor(() =>
       expect(screen.queryByText(/No se pudo cargar la imagen/)).not.toBeInTheDocument(),
     );
-    expect(
-      screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
-    ).toHaveAttribute('src', NODULO_2.artefactos.mascara_url);
+    expect(screen.getByRole('img', { name: 'Máscara del nódulo 2' })).toHaveAttribute(
+      'src',
+      NODULO_2.artefactos.mascara_url,
+    );
   });
 });

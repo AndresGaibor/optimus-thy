@@ -55,8 +55,8 @@ type Story = StoryObj<typeof meta>;
 export const Maligno: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Clase benigno:')).toBeInTheDocument();
-    await expect(canvas.getByText('Clase maligno:')).toBeInTheDocument();
+    await expect(canvas.getByText('Benigno')).toBeInTheDocument();
+    await expect(canvas.getByText('Maligno')).toBeInTheDocument();
     await expect(canvas.getByText(/92/)).toBeInTheDocument();
     await expect(canvas.queryByRole('meter')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Detalles técnicos' }));

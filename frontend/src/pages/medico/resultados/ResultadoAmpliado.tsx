@@ -5,6 +5,7 @@ import { Button, Dialog } from '../../../design-system';
 import { useVistaEcografia } from '../visor/useVistaEcografia';
 import { Anotaciones } from './ResultadoAnotaciones';
 import { ETIQUETAS, type TipoArtefacto } from './resultadoArtefactosTipos';
+import type { MotivoErrorImagen } from './resultadoVistas';
 
 interface ResultadoAmpliadoProps {
   abierto: boolean;
@@ -15,6 +16,7 @@ interface ResultadoAmpliadoProps {
   alto: number;
   url: string;
   error: boolean;
+  motivoError?: MotivoErrorImagen | null | undefined;
   onError: () => void;
   anotaciones?:
     | {
@@ -27,7 +29,21 @@ interface ResultadoAmpliadoProps {
     | undefined;
 }
 
-/** Vista ampliada de la representación visible, con zoom y desplazamiento compartidos. */
+/**
+ * Vista ampliada de la representación visible, con zoom y desplazamiento compartidos.
+ *
+ * ## Cuándo usarlo
+ * Cuando el médico necesita inspeccionar con zoom la representación ya validada del visor.
+ * ## Cuándo no usarlo
+ * No sustituye al visor principal ni cambia la representación o el nódulo activos.
+ * ## Anatomía
+ * Diálogo ancho, barra de zoom/restablecer y lienzo con la misma geometría del visor.
+ * ## Accesibilidad
+ * Conserva foco, Escape, nombres accesibles de zoom y porcentaje anunciado; el arrastre ignora
+ * controles interactivos.
+ * ## Responsive
+ * El lienzo ocupa el ancho disponible con alto acotado a la ventana; el diálogo gestiona scroll.
+ */
 export function ResultadoAmpliado({
   abierto,
   onOpenChange,
@@ -37,6 +53,7 @@ export function ResultadoAmpliado({
   alto,
   url,
   error,
+  motivoError,
   onError,
   anotaciones,
 }: ResultadoAmpliadoProps) {
@@ -53,6 +70,14 @@ export function ResultadoAmpliado({
   const viewBox = dimensionesValidas
     ? `${(ancho - anchoVisible) / 2 - vista.pan.x / vista.zoom} ${(alto - altoVisible) / 2 - vista.pan.y / vista.zoom} ${anchoVisible} ${altoVisible}`
     : undefined;
+  const conNodulo = tipo === 'mascara' || tipo === 'mgac';
+  const etiqueta = `${ETIQUETAS[tipo]}${conNodulo && indiceNodulo != null ? ` del nódulo ${indiceNodulo}` : ''}`;
+  const mensajeError =
+    motivoError === 'permiso'
+      ? 'No tienes permiso para ver esta imagen o el enlace expiró.'
+      : motivoError === 'ausente'
+        ? 'El recurso ya no está disponible para este análisis.'
+        : 'No se pudo cargar el recurso ampliado.';
 
   const iniciarArrastre = (evento: PointerEvent<HTMLDivElement>) => {
     if (evento.button !== 0 || !dimensionesValidas) return;
@@ -85,8 +110,8 @@ export function ResultadoAmpliado({
     <Dialog
       open={abierto}
       onOpenChange={onOpenChange}
-      title={`${ETIQUETAS[tipo]}${tipo !== 'original' && tipo !== 'hallazgos' && indiceNodulo != null ? ` · Nódulo ${indiceNodulo}` : ''}`}
-      description="Vista ampliada del recurso de la inferencia."
+      title={etiqueta}
+      description="Vista ampliada de la representación seleccionada."
       size="wide"
     >
       <div className="flex flex-col gap-3">
@@ -126,7 +151,9 @@ export function ResultadoAmpliado({
           </Button>
         </div>
         {error ? (
-          <p className="text-sm text-muted-foreground">No se pudo cargar el recurso ampliado.</p>
+          <p className="text-sm text-muted-foreground" role="alert">
+            {mensajeError}
+          </p>
         ) : (
           <div
             className="resultado-lienzo resultado-lienzo-ampliado visor-clinical"
@@ -149,14 +176,14 @@ export function ResultadoAmpliado({
                 className="resultado-lienzo-svg"
                 viewBox={viewBox}
                 role="img"
-                aria-label={`Vista ampliada: ${ETIQUETAS[tipo].toLowerCase()}`}
+                aria-label={`Vista ampliada: ${etiqueta}`}
               >
                 <image href={url} x={0} y={0} width={ancho} height={alto} onError={onError} />
               </svg>
             ) : (
               <img
                 src={url}
-                alt={`Vista ampliada: ${ETIQUETAS[tipo].toLowerCase()}`}
+                alt={`Vista ampliada: ${etiqueta}`}
                 className="resultado-lienzo-imagen"
                 draggable={false}
                 onError={onError}

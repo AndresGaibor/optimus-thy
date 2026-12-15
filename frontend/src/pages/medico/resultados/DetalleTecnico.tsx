@@ -1,69 +1,92 @@
 import { ChevronDown, FileDown } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 import { Button } from '../../../design-system';
 import { HashCopiable } from '../../admin/HashCopiable';
 import { clasificarResultado, formatearNumero, formatearSegundos } from '../resultadosFormato';
+import { cajaDe, ETIQUETAS_UMBRAL, recursosDetalle, regionDe, texto } from './detalleTecnicoUtils';
 import { formatearPuntuacion } from './resultadoPuntuaciones';
-
-function texto(valor: unknown): string {
-  return valor === null || valor === undefined || valor === '' ? 'No disponible' : String(valor);
-}
-
-function cajaDe(nodulo: NoduloInferencia): string {
-  const { x, y, w, h } = nodulo.caja;
-  return `x ${texto(x)} px · y ${texto(y)} px · ancho ${texto(w)} px · alto ${texto(h)} px`;
-}
-
-function regionDe(nodulo: NoduloInferencia): string {
-  const region = nodulo.region_analizada;
-  if (!region) return 'No disponible';
-  const { xmin, ymin, xmax, ymax } = region;
-  if (
-    typeof xmin !== 'number' ||
-    typeof ymin !== 'number' ||
-    typeof xmax !== 'number' ||
-    typeof ymax !== 'number'
-  ) {
-    return 'No disponible';
-  }
-  const ancho = xmax - xmin;
-  const alto = ymax - ymin;
-  return `${formatearNumero(ancho)} × ${formatearNumero(alto)} px desde (${formatearNumero(xmin)}, ${formatearNumero(ymin)})`;
-}
-
-const ETIQUETAS_UMBRAL: Record<string, string> = { max_nodulos: 'Máximo de nódulos' };
+import { ValorCopiable } from './ValorCopiable';
 
 interface DetalleTecnicoProps {
   inferencia: Inferencia;
   nodulo: NoduloInferencia | null;
+  casoId?: string | null | undefined;
+  /** Enlace u acción secundaria a la izquierda del control de detalles. */
+  accionIzquierda?: ReactNode;
+  /** Disponibilidad de la imagen original ya verificada por el visor. */
+  recursoOriginalDisponible?: boolean | undefined;
 }
 
-/** Detalles técnicos plegables; conserva valores y coordenadas reales. */
-export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
+/**
+ * ## Cuándo usarlo
+ * Para consultar identificadores completos, parámetros y disponibilidad sin ocupar la lectura clínica.
+ * ## Cuándo no usarlo
+ * No para mostrar URLs firmadas ni como sustituto de la identificación clínica legible.
+ * ## Anatomía
+ * Fila con acción opcional y botón divulgable; lista técnica desplegable con copia accesible.
+ * ## Accesibilidad
+ * El botón usa `aria-expanded` y `aria-controls`, conserva foco visible y cada copia tiene nombre propio.
+ * ## Responsive
+ * La fila envuelve en anchos estrechos y los valores largos rompen línea sin desbordar.
+ */
+export function DetalleTecnico({
+  inferencia,
+  nodulo,
+  casoId,
+  accionIzquierda,
+  recursoOriginalDisponible,
+}: DetalleTecnicoProps) {
   const [abierto, setAbierto] = useState(false);
+  const panelId = useId();
   const umbrales = Object.entries(inferencia.umbrales ?? {});
+  const recursos = recursosDetalle(inferencia, nodulo, recursoOriginalDisponible);
 
   return (
     <div className="resultado-detalles">
-      <Button
-        variant="ghost"
-        className="w-full justify-between"
-        aria-expanded={abierto}
-        onClick={() => setAbierto((valor) => !valor)}
-      >
-        Detalles técnicos
-        <ChevronDown
-          aria-hidden="true"
-          className={`size-4 transition-transform motion-reduce:transition-none ${abierto ? 'rotate-180' : ''}`}
-        />
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {accionIzquierda ? <div className="min-w-0">{accionIzquierda}</div> : null}
+        <Button
+          variant="link"
+          size="sm"
+          className="h-8 px-0"
+          aria-expanded={abierto}
+          aria-controls={panelId}
+          onClick={() => setAbierto((valor) => !valor)}
+        >
+          Detalles técnicos
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-4 transition-transform motion-reduce:transition-none ${
+              abierto ? 'rotate-180' : ''
+            }`}
+          />
+        </Button>
+      </div>
       {abierto ? (
-        <div className="mt-3 flex flex-col gap-3">
+        <div id={panelId} className="mt-3 flex flex-col gap-3">
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
+              <dt className="text-muted-foreground">Caso</dt>
+              <dd>
+                {casoId ? <ValorCopiable valor={casoId} etiqueta="ID de caso" /> : 'No disponible'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Imagen</dt>
+              <dd>
+                {inferencia.imagen_id ? (
+                  <ValorCopiable valor={inferencia.imagen_id} etiqueta="ID de imagen" />
+                ) : (
+                  'No disponible'
+                )}
+              </dd>
+            </div>
+            <div>
               <dt className="text-muted-foreground">Inferencia</dt>
-              <dd className="break-all">{inferencia.id}</dd>
+              <dd>
+                <ValorCopiable valor={inferencia.id} etiqueta="ID de inferencia" />
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Clase informada por el modelo</dt>
@@ -120,7 +143,7 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Umbrales</dt>
+              <dt className="text-muted-foreground">Umbrales y parámetros</dt>
               <dd>
                 {umbrales.length === 0
                   ? 'No registrados'
@@ -129,6 +152,17 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
                         ([clave, valor]) => `${ETIQUETAS_UMBRAL[clave] ?? clave}: ${texto(valor)}`,
                       )
                       .join(' · ')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Disponibilidad de recursos</dt>
+              <dd>
+                {recursos
+                  .map(
+                    (recurso) =>
+                      `${recurso.nombre}: ${recurso.disponible ? 'Disponible' : 'No disponible'}`,
+                  )
+                  .join(' · ')}
               </dd>
             </div>
             {nodulo ? (

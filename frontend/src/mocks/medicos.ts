@@ -72,8 +72,8 @@ export const inferenciasDemo: Inferencia[] = [
         confianza: 0.94,
         probabilidad_benigno: 0.94,
         probabilidad_maligno: 0.06,
-        caja: { x: 388, y: 306, w: 232, h: 176 },
-        region_analizada: { x: 388, y: 306, w: 232, h: 176 },
+        caja: { x: null, y: null, w: null, h: null },
+        region_analizada: null,
         pixeles_mascara: 18_420,
         artefactos: {
           mascara_url: null,

@@ -8,7 +8,7 @@ export const pacienteDetalleDemo: PacienteDetalle = {
   id: 'pac-001',
   codigo: 'PAC-0001',
   creado_en: '2026-03-10T10:15:00Z',
-  total_casos: 6,
+  total_casos: 7,
   casos: [
     {
       id: 'caso-sin-eco',
@@ -103,7 +103,15 @@ export const inferenciaTresNodulosDemo: Inferencia = inferenciaDeCaso(
   'img-tres',
   {
     nodulos: [
-      inferenciasDemo[1]!.nodulos[0]!,
+      {
+        ...inferenciasDemo[1]!.nodulos[0]!,
+        artefactos: {
+          mascara_url: '/demo/artefactos/mascara-1.svg',
+          mgac_url: '/demo/artefactos/mgac-1.svg',
+          xml_url: null,
+          superposicion_url: '/demo/artefactos/superposicion-1.svg',
+        },
+      },
       {
         ...inferenciasDemo[0]!.nodulos[0]!,
         indice: 2,
