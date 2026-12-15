@@ -14,9 +14,11 @@ export interface CasoResumen {
 export function CasosDelPaciente({
   casos,
   puedeAnalizar = true,
+  onNavegar,
 }: {
   casos: CasoResumen[];
   puedeAnalizar?: boolean;
+  onNavegar?: () => void;
 }) {
   if (casos.length === 0) {
     return (
@@ -50,13 +52,18 @@ export function CasosDelPaciente({
                 <Link
                   to={`/medico/pacientes/${caso.paciente_id}/inferencia?caso=${encodeURIComponent(caso.id)}`}
                   aria-label={`Abrir análisis del caso ${caso.codigo}`}
+                  onClick={onNavegar}
                 >
                   Abrir análisis
                 </Link>
               </Button>
             ) : null}
             <Button asChild variant="ghost" size="sm" className="text-primary">
-              <Link to={`/medico/casos/${caso.id}`} aria-label={`Abrir caso ${caso.codigo}`}>
+              <Link
+                to={`/medico/casos/${caso.id}`}
+                aria-label={`Abrir caso ${caso.codigo}`}
+                onClick={onNavegar}
+              >
                 Abrir caso
                 <ChevronRight aria-hidden="true" className="size-4" />
               </Link>

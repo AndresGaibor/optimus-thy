@@ -80,6 +80,7 @@ export function DialogoDetallePaciente({
               <CasosDelPaciente
                 casos={paciente.casos}
                 puedeAnalizar={paciente.archivado_en == null}
+                onNavegar={() => onAbiertoChange(false)}
               />
             </section>
           </>
