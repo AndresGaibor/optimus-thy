@@ -232,7 +232,7 @@ if ((import.meta as ImportMeta & { main?: boolean }).main === true) {
       const tests = plan.reason === 'imports' ? plan.tests : [];
       const run = spawnSync(
         'bun',
-        ['run', 'test', ...(args.includes('--iter') ? ['--maxWorkers=2'] : []), ...tests],
+        ['run', args.includes('--iter') ? 'test:perfil' : 'test', ...tests],
         { cwd: RAIZ, stdio: 'inherit' },
       );
       if (run.status !== 0) process.exit(run.status ?? 1);

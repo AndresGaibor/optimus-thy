@@ -25,13 +25,22 @@ CLAVE = "claveSegura-123"
 NOMBRES = "Andrés Prueba"
 
 
-def _usuario(db, institucion, correo: str, rol: Rol) -> str:
+@pytest.fixture(scope="module")
+def hashes_usuarios_sinteticos() -> dict[str, str]:
+    # Cinco identidades de prueba fijas. Reutilizar solo los hashes sintéticos
+    # en memoria; cada prueba vuelve a sembrar su propia base y autentica con
+    # Argon2 real. No se modifica el hasher ni la política de producción.
+    correos = ("medico@t.com", "otro@t.com", "solca@t.com", "admin@t.com", "inv@t.com")
+    return {correo: hash_password(correo, CLAVE) for correo in correos}
+
+
+def _usuario(db, institucion, correo: str, rol: Rol, hash_sintetico: str) -> str:
     usuario = Usuario(
         email=correo,
         nombre=correo,
         institucion_id=institucion.id,
         activo=True,
-        password_hash=hash_password(correo, CLAVE),
+        password_hash=hash_sintetico,
     )
     db.add(usuario)
     db.commit()
@@ -42,7 +51,7 @@ def _usuario(db, institucion, correo: str, rol: Rol) -> str:
 
 
 @pytest.fixture()
-def mundo(db_session):
+def mundo(db_session, hashes_usuarios_sinteticos):
     espoch = Institucion(nombre="ESPOCH", codigo="ESPOCH")
     solca = Institucion(nombre="SOLCA", codigo="SOLCA")
     db_session.add_all([espoch, solca])
@@ -57,11 +66,41 @@ def mundo(db_session):
         "institucion": espoch,
         "solca": solca,
         "roles": roles,
-        "medico": _usuario(db_session, espoch, "medico@t.com", roles["doctor"]),
-        "otro_medico": _usuario(db_session, espoch, "otro@t.com", roles["doctor"]),
-        "medico_solca": _usuario(db_session, solca, "solca@t.com", roles["doctor"]),
-        "admin": _usuario(db_session, espoch, "admin@t.com", roles["admin"]),
-        "investigador": _usuario(db_session, espoch, "inv@t.com", roles["researcher"]),
+        "medico": _usuario(
+            db_session,
+            espoch,
+            "medico@t.com",
+            roles["doctor"],
+            hashes_usuarios_sinteticos["medico@t.com"],
+        ),
+        "otro_medico": _usuario(
+            db_session,
+            espoch,
+            "otro@t.com",
+            roles["doctor"],
+            hashes_usuarios_sinteticos["otro@t.com"],
+        ),
+        "medico_solca": _usuario(
+            db_session,
+            solca,
+            "solca@t.com",
+            roles["doctor"],
+            hashes_usuarios_sinteticos["solca@t.com"],
+        ),
+        "admin": _usuario(
+            db_session,
+            espoch,
+            "admin@t.com",
+            roles["admin"],
+            hashes_usuarios_sinteticos["admin@t.com"],
+        ),
+        "investigador": _usuario(
+            db_session,
+            espoch,
+            "inv@t.com",
+            roles["researcher"],
+            hashes_usuarios_sinteticos["inv@t.com"],
+        ),
     }
 
 
