@@ -183,7 +183,10 @@ async function agregarRegla(pagina: Page, regla: Regla): Promise<void> {
 
 async function liberar(pagina: Page, idRetencion: string): Promise<void> {
   await pagina.evaluate((t) => {
-    const control: { liberar: (idRetencion: string) => void } = Reflect.get(window, '__tableroDemo');
+    const control: { liberar: (idRetencion: string) => void } = Reflect.get(
+      window,
+      '__tableroDemo',
+    );
     control.liberar(t);
   }, idRetencion);
 }

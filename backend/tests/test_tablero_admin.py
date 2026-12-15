@@ -355,19 +355,26 @@ def test_actividad_no_consulta_servicios(client, mundo, monkeypatch) -> None:
     assert client.get("/administrador/tablero/actividad").status_code == 200
 
 
-def test_filtro_de_auditoria_usa_el_mismo_dia_local(client, db_session: Session, mundo) -> None:
+def test_filtro_de_auditoria_sigue_usando_dias_utc(client, db_session: Session, mundo) -> None:
     _sembrar(
         db_session,
         mundo["institucion"],
         [
-            ("TEST.DENTRO", datetime(2026, 12, 15, 4, 59, tzinfo=UTC)),  # 14 dic 23:59 local
-            ("TEST.FUERA", datetime(2026, 12, 15, 5, 0, tzinfo=UTC)),  # 15 dic 00:00 local
+            ("TEST.DIA_LOCAL_ANTERIOR", datetime(2026, 12, 15, 4, 59, tzinfo=UTC)),
+            ("TEST.MEDIANOCHE_LOCAL", datetime(2026, 12, 15, 5, 0, tzinfo=UTC)),
         ],
     )
     entrar(client, mundo["admin"].email)
 
     cuerpo = client.get(
+        "/auditoria", params={"desde": "2026-12-15", "hasta": "2026-12-15", "accion": "TEST."}
+    ).json()
+    dia_anterior = client.get(
         "/auditoria", params={"desde": "2026-12-14", "hasta": "2026-12-14", "accion": "TEST."}
     ).json()
 
-    assert [fila["accion"] for fila in cuerpo["items"]] == ["TEST.DENTRO"]
+    assert {fila["accion"] for fila in cuerpo["items"]} == {
+        "TEST.DIA_LOCAL_ANTERIOR",
+        "TEST.MEDIANOCHE_LOCAL",
+    }
+    assert dia_anterior["items"] == []
