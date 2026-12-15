@@ -191,6 +191,14 @@ describe('búsqueda clínica de pacientes', () => {
     ).toBeInTheDocument();
     expect(llamadasBusqueda()).toHaveLength(0);
 
+    await usuario.clear(consulta);
+    await usuario.type(consulta, 'a e i');
+    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(
+      screen.getByText('Escribe al menos 3 letras o números para buscar por nombre y apellidos.'),
+    ).toBeInTheDocument();
+    expect(llamadasBusqueda()).toHaveLength(0);
+
     await usuario.click(screen.getByRole('button', { name: 'Documento' }));
     const documento = screen.getByLabelText('Buscar por documento');
     await usuario.type(documento, '12');

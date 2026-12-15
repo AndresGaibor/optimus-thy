@@ -100,6 +100,7 @@ const CATEGORIAS: { titulo: string; codigos: string[] }[] = [
     titulo: 'Pacientes y casos',
     codigos: [
       'PATIENTS.PATIENT_READ',
+      'PATIENTS.PATIENT_IDENTITY_SEARCH',
       'PATIENTS.PATIENT_CREATE',
       'PATIENTS.PATIENT_UPDATE',
       'PATIENTS.PATIENT_ARCHIVE',

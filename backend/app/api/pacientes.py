@@ -35,7 +35,7 @@ from app.models.fichas import Caso
 from app.models.imagenes import DecisionMedica, Imagen, Inferencia, ModeloIA
 from app.models.pacientes import IdentidadPaciente, Paciente
 from app.security.encryption import get_cipher
-from app.security.limites import limitar_busqueda_identidad
+from app.security.limites import cupo_concurrente_busqueda, limitar_busqueda_identidad
 
 router = APIRouter(tags=["pacientes"])
 
@@ -127,9 +127,11 @@ class BuscarIdentidadRequest(BaseModel):
     def _validar_consulta(self) -> BuscarIdentidadRequest:
         if self.tipo == "nombre":
             normalizada = _normalizar_nombre(self.consulta)
-            utiles = sum(1 for caracter in normalizada if caracter.isalnum())
-            if utiles < 3:
-                raise ValueError("La consulta debe tener al menos 3 caracteres útiles")
+            tokens = normalizada.split()
+            if not tokens or any(
+                sum(1 for caracter in token if caracter.isalnum()) < 3 for token in tokens
+            ):
+                raise ValueError("Cada palabra debe tener al menos 3 caracteres útiles")
         else:
             if not (5 <= len(self.consulta) <= 20) or not re.fullmatch(
                 r"^[A-Za-z0-9 .-]+$", self.consulta
@@ -401,6 +403,7 @@ def buscar_identidad_paciente(
     body: BuscarIdentidadRequest,
     db: Annotated[Session, Depends(session_dep)],
     actual: Annotated[SesionActual, Depends(requiere_permiso("paciente.leer"))],
+    _cupo: Annotated[None, Depends(cupo_concurrente_busqueda)],
 ) -> BusquedaIdentidadOut:
     """Busca coincidencias por nombre o documento solo dentro del ámbito institucional.
 
@@ -510,18 +513,21 @@ def buscar_identidad_paciente(
         rol=rol,
         ip=ip,
         agente_usuario=agente_recortado,
-        detalles={"request_type": body.tipo, "resource_count": len(items)},
+        detalles={"request_type": body.tipo, "resource_count": total},
     )
-    for item in items:
+    if items:
         servicio.record(
             AuditAction.PII_REVEAL,
             AuditModule.PATIENTS,
             usuario=actual.usuario,
             rol=rol,
             tipo_objeto=AuditObjectType.PATIENT,
-            objeto_id=uuid.UUID(item.id),
             ip=ip,
             agente_usuario=agente_recortado,
+            detalles={
+                "resource_count": len(items),
+                "resource_ids": "+".join(item.id for item in items),
+            },
         )
     db.commit()
     return BusquedaIdentidadOut(total=total, incompleta=incompleta, items=items)

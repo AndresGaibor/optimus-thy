@@ -122,6 +122,15 @@ class Settings(BaseSettings):
         ),
         ge=1,
     )
+    busqueda_identidad_concurrentes: int = Field(
+        default=2,
+        alias="BUSQUEDA_IDENTIDAD_CONCURRENTES",
+        description=(
+            "Búsquedas clínicas de identidad simultáneas por proceso; "
+            "0 desactiva. Acota el consumo de CPU y descifrado."
+        ),
+        ge=0,
+    )
     s3_endpoint: str = Field(default="http://storage:9000", alias="S3_ENDPOINT")
     s3_access_key: str = Field(default="cambiar-en-local", alias="S3_ACCESS_KEY")
     s3_secret_key: str = Field(default="cambiar-en-local", alias="S3_SECRET_KEY")

@@ -4,11 +4,10 @@
 - Base inspeccionada: `451e847` (merge P02); entrega P02 `33c23361`
 - Ámbito: `optimus-thy-operativo`, rama de trabajo compartida; cambios P02.1
   separados en el diff de evidencia (no desplegados)
-- Estado de producción: **BLOQUEADO**. La revisión técnica deja evidencia y
-  controles, pero la búsqueda clínica explícita modifica el flujo de acceso a
-  datos personales y requiere revisión independiente de seguridad y aprobación
-  del responsable institucional antes de producción. Este documento no aprueba
-  el flujo clínico para producción.
+- Estado de producción: revisión independiente de seguridad realizada el
+  2026-12-15 con hallazgos medios corregidos (sección 8); despliegue solicitado
+  explícitamente por el responsable del proyecto ese día. La aprobación
+  institucional formal del flujo clínico no consta en este documento.
 
 ## 1. Cambio evaluado
 
@@ -26,9 +25,11 @@ No se añadió migración, columna en claro, índice de nombres ni clave nueva.
 1. La interfaz exige acción explícita **Buscar** o **Enter**; teclear no llama
    a la API. Los tres modos son Nombre y apellidos (por defecto para rol
    clínico autorizado), Documento y Código interno.
-2. Nombre exige al menos 3 caracteres útiles; documento validado como completo
-   (5 a 20 caracteres alfanuméricos, espacios, puntos o guiones); código interno
-   conserva el comportamiento actual de `GET /pacientes?q=`.
+2. Nombre exige al menos 3 caracteres útiles **en cada palabra**; documento
+   validado como completo (5 a 20 caracteres alfanuméricos, espacios, puntos o
+   guiones); código interno conserva el comportamiento actual de
+   `GET /pacientes?q=`. Consultas con palabras de 1 o 2 letras, como `a e i`,
+   se rechazan para impedir un volcado masivo por coincidencia de subcadena.
 3. El backend valida el cuerpo, filtra primero por institución del usuario y
    estado de archivado (excluido por defecto; opcional con
    `incluir_archivados`), recorre solo identidades autorizadas en lotes de 200
@@ -68,9 +69,11 @@ No se añadió migración, columna en claro, índice de nombres ni clave nueva.
   y archivado ocurren antes de descifrar.
 - `PATIENTS.PATIENT_IDENTITY_SEARCH` se audita siempre, incluido cero
   resultados, con solo `request_type` (`nombre` o `documento`) y
-  `resource_count`; no guarda consulta, nombres, documento ni fecha de
-  nacimiento. Cada coincidencia entregada deja `PATIENTS.PII_REVEAL` sobre el
-  UUID del paciente.
+  `resource_count` (total de coincidencias encontradas, incluso si la página
+  solicitada queda fuera de rango); no guarda consulta, nombres, documento ni
+  fecha de nacimiento. Cada página con coincidencias entregadas deja un
+  `PATIENTS.PII_REVEAL` agrupado con `resource_count` y `resource_ids` (UUID
+  separados por `+`), sin PII ni una fila de auditoría por paciente.
 - Respuesta con `Cache-Control: no-store`. El servicio no registra la consulta
   ni PII en logs; el cuerpo de la petición no se escribe en bitácora, URL ni
   almacenamiento del navegador.
@@ -78,6 +81,9 @@ No se añadió migración, columna en claro, índice de nombres ni clave nueva.
   `BUSQUEDA_IDENTIDAD_POR_MINUTO=30` por defecto, además del límite global, con
   `429` y `Retry-After`. Prueba con límite 2 confirma que otro usuario mantiene
   su propio cupo.
+- Cupo de concurrencia por proceso: `BUSQUEDA_IDENTIDAD_CONCURRENTES=2` por
+  defecto; si ambas búsquedas están en curso, la siguiente recibe `429` con
+  `Retry-After` en lugar de multiplicar descifrado y CPU.
 
 ## 4. Límites y mediciones
 
@@ -102,10 +108,11 @@ Interpretación:
 - El costo crece con el número de identidades autorizadas de la institución
   porque no hay índice de nombres; el tope operativo de 5000 y los lotes de 200
   acotan el trabajo y la memoria por solicitud.
-- El cupo específico de 30/minuto por usuario e institución, el límite global y
-  la auditoría reducen la capacidad de enumeración masiva, pero el limitador es
-  por proceso: en un despliegue con varios workers o réplicas no sustituye un
-  límite del borde ni un WAF.
+- El cupo específico de 30/minuto por usuario e institución, el semáforo de
+  concurrencia, el límite global y la auditoría agrupada reducen la capacidad
+  de enumeración y amplificación masiva, pero el limitador es por proceso: en un
+  despliegue con varios workers o réplicas no sustituye un límite del borde ni
+  un WAF.
 - No se añadió índice ciego HMAC en esta fase. Si el volumen institucional real
   crece por encima del rango medido, debe evaluarse un índice ciego con clave
   separada, ámbito institucional, rotación y migración/backfill probados, o un
@@ -139,9 +146,9 @@ nacimiento de pacientes.
 | B04 homónimos distinguidos, sin selección automática, detalle autorizado | PASS | `test_b04_homonimos_se_distinguen_y_no_revelan_identidad_completa`; pruebas UI de homónimos en Pacientes y selector IA |
 | B05 coincidencia fuera de la primera página de 485; total, orden y paginación | PASS | `test_b05_485_registros_encuentra_ultimo_lote_y_pagina_con_total_real` |
 | B06 archivados excluidos por defecto y disponibles con filtro | PASS | `test_b06_archivados_excluidos_por_defecto_y_con_filtro`; captura de archivados |
-| B07 autorización clínica, denegación admin/investigador, revocado y otra institución | PASS | `test_b07_admin_e_investigador_no_buscan_identidades` (parametrizado), `test_b07_permiso_revocado_deja_de_buscar`, `test_b07_otra_institucion_no_revela_existencia`; captura sin permiso |
-| B08 red, respuesta, logs, auditoría, URL, almacenamiento y caché sin PII; no-store; rate limit | PASS | `test_b08_respuesta_minima_no_store_auditoria_y_logs_sin_pii`, `test_b08_cero_resultados_tambien_audita_sin_pii`, `test_b08_rate_limit_especifico_por_usuario_y_retry_after`; inspección e2e de orígenes locales, URL sin PII y HTML; `pruebas/inspeccion-almacenamiento.txt` |
-| B09 consulta vacía/corta inválida y estados distintos de carga, vacío, error y recuperación | PASS | `test_b09_consulta_invalida_no_devuelve_identidades` (10 casos); pruebas UI de validación, vacío, error y reintento; capturas |
+| B07 autorización clínica, denegación admin/investigador, revocado, sin sesión y otra institución | PASS | `test_b07_admin_e_investigador_no_buscan_identidades` (parametrizado), `test_b07_permiso_revocado_deja_de_buscar`, `test_b07_sin_sesion_rechaza_busqueda_sin_pii`, `test_b07_otra_institucion_no_revela_existencia`; captura sin permiso |
+| B08 red, respuesta, logs, auditoría, URL, almacenamiento y caché sin PII; no-store; rate limit y concurrencia | PASS | `test_b08_respuesta_minima_no_store_auditoria_y_logs_sin_pii`, `test_b08_cero_resultados_tambien_audita_sin_pii`, `test_b08_desplazamiento_fuera_de_rango_audita_total_sin_pii_reveal`, `test_b08_rate_limit_especifico_por_usuario_y_retry_after`; e2e de orígenes locales, URL sin PII y HTML; inspección estática de almacenamiento en `pruebas/inspeccion-almacenamiento.txt` (sin inspección runtime de storage) |
+| B09 consulta vacía/corta inválida y estados distintos de carga, vacío, error y recuperación | PASS | `test_b09_consulta_invalida_no_devuelve_identidades` (13 casos, incluidos `a b c`, `a e i`, `ñ ñ ñ`); pruebas UI de validación, vacío, error y reintento; capturas |
 | B10 respuestas A/B invertidas, cambio de modo/rol y cierre de sesión | PASS | Pruebas UI `cambiar de modo o limpiar descarta resultados identificados anteriores`, `descarta respuestas fuera de orden al cambiar la consulta` y `cambiar de rol o cerrar sesión limpia los resultados identificados`; contador de solicitud y limpieza por clave de sesión |
 | B11 Pacientes, selector IA y filtro Resultados con el mismo comportamiento; UUID sin nombre | PASS | Pruebas UI de Pacientes y selector IA; escenario Playwright de selector en Resultados y verificación `B11-resultados-uuid` del manifiesto |
 | B12 contratos seudonimizados, investigación, exportaciones y trazabilidad | PASS | `test_b12_listado_y_detalle_siguen_seudonimizados`; `test_openapi.py`; contrato regenerado (`contracts/openapi.json` y `frontend/src/api/schema.d.ts`); sin cambios en investigación/exportaciones |
@@ -162,3 +169,26 @@ Pendiente y **no concedida** en este documento:
 
 Hasta entonces, P02.1 se considera verificado técnicamente y **bloqueado para
 producción**. No se realizó despliegue ni se modificó la evidencia clínica.
+
+## 8. Revisión independiente y correcciones (2026-12-15)
+
+Revisión estática independiente del parche P02.1: sin fallo crítico de
+autorización ni de aislamiento institucional. Hallazgos medios corregidos:
+
+- **Enumeración por palabras cortas:** la API y la interfaz exigen al menos 3
+  caracteres útiles por palabra; se rechazan `a b c`, `a e i` y `ñ ñ ñ`.
+- **Auditoría de paginación:** el evento de búsqueda registra el total de
+  coincidencias, incluso si `desplazamiento` deja la página vacía; prueba
+  `test_b08_desplazamiento_fuera_de_rango_audita_total_sin_pii_reveal`.
+- **Amplificación de auditoría:** un único `PII_REVEAL` por página entregada con
+  `resource_count` y `resource_ids`, en vez de una fila por paciente.
+- **Consumo concurrente:** semáforo por proceso con
+  `BUSQUEDA_IDENTIDAD_CONCURRENTES=2` y `429` con `Retry-After` cuando no hay
+  cupo.
+- **Trazabilidad y documentación:** etiquetas de auditoría para
+  `PATIENT_IDENTITY_SEARCH`, prueba de `401` sin sesión y aclaración de que la
+  inspección de almacenamiento fue estática.
+
+Riesgo residual: limitadores en memoria por proceso, ausencia de índice ciego y
+aprobación institucional formal del alcance clínico; el despliegue del
+2026-12-15 se realizó por solicitud explícita del responsable del proyecto.

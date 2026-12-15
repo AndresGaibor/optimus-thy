@@ -34,8 +34,13 @@ export function validarConsultaIdentidad(
       return 'La búsqueda por nombre no puede superar los 120 caracteres.';
     }
     const normalizada = normalizarNombreIdentidad(valor);
-    const utiles = [...normalizada].filter((caracter) => /[\p{L}\p{N}]/u.test(caracter)).length;
-    if (utiles < 3) {
+    const tokens = normalizada.split(' ').filter(Boolean);
+    const palabrasValidas =
+      tokens.length > 0 &&
+      tokens.every(
+        (token) => [...token].filter((caracter) => /[\p{L}\p{N}]/u.test(caracter)).length >= 3,
+      );
+    if (!palabrasValidas) {
       return 'Escribe al menos 3 letras o números para buscar por nombre y apellidos.';
     }
     return null;

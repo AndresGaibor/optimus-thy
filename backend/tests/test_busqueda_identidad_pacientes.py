@@ -409,7 +409,10 @@ def test_b08_respuesta_minima_no_store_auditoria_y_logs_sin_pii(client, mundo, d
         assert sensible not in texto_auditoria
     revelaciones = _eventos(db_session, "PATIENTS.PII_REVEAL")
     assert len(revelaciones) == 1
-    assert revelaciones[0].entidad_id == paciente["id"]
+    assert revelaciones[0].entidad_id is None
+    assert revelaciones[0].detalles is not None
+    assert revelaciones[0].detalles["resource_count"] == 1
+    assert paciente["id"] in str(revelaciones[0].detalles["resource_ids"])
 
     assert "andres" not in caplog.text.lower()
     assert "0601234567" not in caplog.text
@@ -430,6 +433,29 @@ def test_b08_cero_resultados_tambien_audita_sin_pii(client, mundo, db_session):
     assert _eventos(db_session, "PATIENTS.PII_REVEAL") == []
 
 
+def test_b08_desplazamiento_fuera_de_rango_audita_total_sin_pii_reveal(client, mundo, db_session):
+    _entrar(client, mundo["medico"])
+    _alta(client, documento="0601234567")
+    respuesta = _buscar(client, tipo="documento", consulta="0601234567", desplazamiento=3)
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"total": 1, "incompleta": False, "items": []}
+    busquedas = _eventos(db_session, "PATIENTS.PATIENT_IDENTITY_SEARCH")
+    assert len(busquedas) == 1
+    assert busquedas[0].detalles is not None
+    assert busquedas[0].detalles["resource_count"] == 1
+    assert _eventos(db_session, "PATIENTS.PII_REVEAL") == []
+
+
+def test_b07_sin_sesion_rechaza_busqueda_sin_pii(client):
+    respuesta = client.post(
+        "/pacientes/buscar-identidad",
+        json={"tipo": "nombre", "consulta": "andres"},
+    )
+    assert respuesta.status_code == 401
+    assert "andres" not in respuesta.text.lower()
+    assert "prueba" not in respuesta.text.lower()
+
+
 @pytest.mark.parametrize(
     "cuerpo",
     [
@@ -437,6 +463,9 @@ def test_b08_cero_resultados_tambien_audita_sin_pii(client, mundo, db_session):
         {"tipo": "nombre", "consulta": "  "},
         {"tipo": "nombre", "consulta": "al"},
         {"tipo": "nombre", "consulta": "a b"},
+        {"tipo": "nombre", "consulta": "a b c"},
+        {"tipo": "nombre", "consulta": "a e i"},
+        {"tipo": "nombre", "consulta": "ñ ñ ñ"},
         {"tipo": "documento", "consulta": "12"},
         {"tipo": "documento", "consulta": "0601234567; DROP"},
         {"tipo": "documento", "consulta": "a" * 21},

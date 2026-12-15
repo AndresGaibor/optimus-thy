@@ -12,6 +12,7 @@ const ACTIVIDADES: { etiqueta: string; tono: BadgeTone; acciones: readonly strin
     tono: 'info',
     acciones: [
       'PATIENT_READ',
+      'PATIENT_IDENTITY_SEARCH',
       'RECORD_READ',
       'DOCUMENT_READ',
       'IMAGE_READ',
