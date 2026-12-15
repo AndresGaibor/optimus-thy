@@ -60,19 +60,24 @@ export interface FiltrosResultados {
   desde?: string;
   hasta?: string;
   clase?: string;
+  revision?: 'pendiente' | 'revisada';
+  orden?: 'creado_en' | 'resultado' | 'revisada' | 'paciente';
+  direccion?: 'asc' | 'desc';
   limite?: number;
   desplazamiento?: number;
 }
 
-/** Resultados de toda la institución con filtros combinables (HU-081). */
+/** Los días enviados son civiles en America/Guayaquil; «hasta» es inclusivo por contrato. */
 export async function listarResultadosGuardados(
   filtros: FiltrosResultados = {},
 ): Promise<{ total: number; items: ResultadoGuardado[] }> {
   const query: Record<string, string | number> = {};
-  for (const clave of ['paciente', 'desde', 'hasta', 'clase'] as const) {
+  for (const clave of ['paciente', 'desde', 'hasta', 'clase', 'revision'] as const) {
     const valor = filtros[clave];
     if (valor) query[clave] = valor;
   }
+  if (filtros.orden) query.orden = filtros.orden;
+  if (filtros.direccion) query.direccion = filtros.direccion;
   if (typeof filtros.limite === 'number') query.limite = filtros.limite;
   if (typeof filtros.desplazamiento === 'number') query.desplazamiento = filtros.desplazamiento;
 

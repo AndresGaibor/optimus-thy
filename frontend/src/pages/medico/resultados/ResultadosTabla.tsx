@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Download, FileText } from 'lucide-react';
-import { useState } from 'react';
+
 import { Link } from 'react-router-dom';
 import {
   ActionsMenu,
@@ -13,32 +13,23 @@ import {
   TableRow,
 } from '../../../design-system';
 import type { ResultadoGuardado } from '../../../api/resultados';
-import {
-  clasificarResultado,
-  formatearConfianza,
-  formatearProbabilidad,
-  formatearVersion,
-  partesFechaHora,
-  probabilidadMaxima,
-} from '../resultadosFormato';
+import { clasificarResultado, formatearVersion, partesFechaHora } from '../resultadosFormato';
 
 interface ResultadosTablaProps {
   resultados: ResultadoGuardado[];
   descargandoId: string | null;
   onDescargar: (resultado: ResultadoGuardado) => void;
   onConclusion: (resultado: ResultadoGuardado) => void;
+  orden: 'creado_en' | 'resultado' | 'revisada' | 'paciente';
+  direccion: 'asc' | 'desc';
+  onOrden: (orden: 'creado_en' | 'resultado' | 'revisada' | 'paciente') => void;
 }
 
 function resumenNodulos(resultado: ResultadoGuardado): string {
-  if (resultado.nodulos.length === 0) {
-    return resultado.resultado === 'sin_nodulo' ? 'Sin nódulo detectado' : 'Sin detalle por nódulo';
-  }
+  if (resultado.nodulos.length === 0) return '0 nódulos';
   const cantidad =
     resultado.nodulos.length === 1 ? '1 nódulo' : `${resultado.nodulos.length} nódulos`;
-  const maxima = probabilidadMaxima(resultado.nodulos.map((nodulo) => nodulo.probabilidad_maligno));
-  return maxima === null
-    ? cantidad
-    : `${cantidad} · Punt. de malignidad máx. ${formatearProbabilidad(maxima)}`;
+  return cantidad;
 }
 
 function destinoResultado(resultado: ResultadoGuardado): string {
@@ -49,51 +40,63 @@ function destinoResultado(resultado: ResultadoGuardado): string {
   return `/medico/casos/${encodeURIComponent(resultado.caso_id)}?${parametros.toString()}`;
 }
 
-/** Tabla institucional; paciente y caso conservan el acceso al caso. */
+/**
+ * ## Cuándo usarlo
+ * Para mostrar resultados institucionales ya ordenados por el servidor.
+ * ## Cuándo no usarlo
+ * No ordena una página local ni presenta la predicción como diagnóstico.
+ * ## Anatomía
+ * Paciente/caso, fecha y modelo, clasificación, revisión y acciones exactas.
+ * ## Accesibilidad
+ * Encabezados ordenables exponen aria-sort y tienen botones uniformes.
+ * ## Responsive
+ * La tabla conserva el desplazamiento horizontal del componente compartido.
+ */
 export function ResultadosTabla({
   resultados,
   descargandoId,
   onDescargar,
   onConclusion,
+  orden,
+  direccion,
+  onOrden,
 }: ResultadosTablaProps) {
-  const [direccion, setDireccion] = useState<'asc' | 'desc'>('desc');
-  const ordenados = [...resultados].sort((uno, otro) => {
-    const a = new Date(uno.creado_en).getTime();
-    const b = new Date(otro.creado_en).getTime();
-    const diferencia = (Number.isNaN(a) ? 0 : a) - (Number.isNaN(b) ? 0 : b);
-    return direccion === 'asc' ? diferencia : -diferencia;
-  });
+  const ordenar = (clave: ResultadosTablaProps['orden'], texto: string) => (
+    <TableHead
+      aria-sort={orden === clave ? (direccion === 'asc' ? 'ascending' : 'descending') : undefined}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ml-2 gap-1"
+        onClick={() => onOrden(clave)}
+        aria-label={`Ordenar por ${texto}`}
+      >
+        {texto}
+        {orden === clave ? (
+          direccion === 'asc' ? (
+            <ArrowUp aria-hidden className="size-3.5" />
+          ) : (
+            <ArrowDown aria-hidden className="size-3.5" />
+          )
+        ) : null}
+      </Button>
+    </TableHead>
+  );
 
   return (
     <Table caption="Resultados guardados">
       <TableHeader>
         <TableRow>
-          <TableHead>Paciente y caso</TableHead>
-          <TableHead aria-sort={direccion === 'asc' ? 'ascending' : 'descending'}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 gap-1"
-              onClick={() => setDireccion((valor) => (valor === 'asc' ? 'desc' : 'asc'))}
-              aria-label="Ordenar por fecha"
-            >
-              Fecha
-              {direccion === 'asc' ? (
-                <ArrowUp aria-hidden className="size-3.5" />
-              ) : (
-                <ArrowDown aria-hidden className="size-3.5" />
-              )}
-            </Button>
-          </TableHead>
-          <TableHead>Predicción de IA</TableHead>
-          <TableHead>Puntuación del modelo</TableHead>
-          <TableHead>Revisión médica</TableHead>
-          <TableHead>Modelo y versión</TableHead>
-          <TableHead className="text-right">Acciones</TableHead>
+          {ordenar('paciente', 'Paciente / caso')}
+          {ordenar('creado_en', 'Fecha')}
+          {ordenar('resultado', 'Clasificación de IA')}
+          {ordenar('revisada', 'Revisión médica')}
+          <TableHead className="text-right">Acción</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {ordenados.map((fila) => {
+        {resultados.map((fila) => {
           const prediccion = clasificarResultado(fila.resultado);
           const fecha = partesFechaHora(fila.creado_en);
           const ocupado = descargandoId !== null;
@@ -112,8 +115,10 @@ export function ResultadosTabla({
               </TableCell>
               <TableCell className="py-2">
                 <div className="flex flex-col">
-                  <span>{fecha.fecha}</span>
-                  <span className="text-small text-muted-foreground">{fecha.hora}</span>
+                  <span>{fecha.completa}</span>
+                  <span className="text-small text-muted-foreground">
+                    {fila.modelo.nombre} · {formatearVersion(fila.modelo.version)}
+                  </span>
                 </div>
               </TableCell>
               <TableCell className="py-2">
@@ -124,9 +129,7 @@ export function ResultadosTabla({
                   <span className="text-small text-muted-foreground">{resumenNodulos(fila)}</span>
                 </div>
               </TableCell>
-              <TableCell className="py-2 tabular-nums">
-                {formatearConfianza(fila.confianza)}
-              </TableCell>
+
               <TableCell className="py-2">
                 <span
                   className={fila.revisada === false ? 'text-warning' : 'text-muted-foreground'}
@@ -134,18 +137,11 @@ export function ResultadosTabla({
                   {fila.revisada === true
                     ? 'Revisada'
                     : fila.revisada === false
-                      ? 'Pendiente'
+                      ? 'Pendiente de revisión'
                       : 'Sin verificar'}
                 </span>
               </TableCell>
-              <TableCell className="py-2">
-                <div className="flex flex-col">
-                  <span>{fila.modelo.nombre}</span>
-                  <span className="text-small text-muted-foreground">
-                    {formatearVersion(fila.modelo.version)}
-                  </span>
-                </div>
-              </TableCell>
+
               <TableCell className="py-2">
                 <div className="flex items-center justify-end gap-1">
                   <Button
@@ -156,9 +152,9 @@ export function ResultadosTabla({
                   >
                     <Link
                       to={destinoResultado(fila)}
-                      aria-label={`Ver resultado de ${fila.paciente_codigo} del ${fecha.fecha}`}
+                      aria-label={`Abrir resultado de ${fila.paciente_codigo} del ${fecha.fecha}`}
                     >
-                      Ver resultado
+                      Abrir resultado
                     </Link>
                   </Button>
                   <ActionsMenu

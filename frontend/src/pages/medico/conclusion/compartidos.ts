@@ -1,3 +1,5 @@
+import type { DecisionRegistrada } from '../../../api/decisiones';
+
 export type CategoriaConclusion = 'acepta' | 'corrige' | 'descarta';
 export type Paso = 'consulta' | 'formulario' | 'confirmacion' | 'lectura';
 
@@ -21,6 +23,7 @@ export const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', {
 export interface InferenciaResumen {
   id: string;
   caso_id: string;
+  imagen_id?: string;
   resultado: string;
   confianza: number | null;
   creado_en: string;
@@ -30,4 +33,18 @@ export interface InferenciaResumen {
 export interface Errores {
   categoria?: string;
   nota?: string;
+}
+
+export interface ConclusionMedicaProps {
+  abierta: boolean;
+  onAbiertaChange: (abierta: boolean) => void;
+  inferencia: InferenciaResumen;
+  bloqueado?: boolean;
+  contextoVerificado?: boolean;
+  reintentoUsadoInicial?: boolean;
+  onReintentoIncierto?: (() => void) | undefined;
+  onRegistrada?: (decision: DecisionRegistrada) => void;
+  decisionInicial?: DecisionRegistrada | null;
+  inciertoInicial?: boolean;
+  onIncierto?: (casoId: string, inferenciaId: string, incierto: boolean) => void;
 }

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import {
   Button,
   Callout,
@@ -15,37 +16,75 @@ import {
   TableHeader,
   TableRow,
 } from '../../../design-system';
+import { crearCaso } from '../../../api/casos';
+import { obtenerPaciente } from '../../../api/pacientes';
+import { fechaCorta } from '../../../lib/fecha';
 import { useListadoPacientes } from '../useListadoPacientes';
 
-/** Entrada a la inferencia: elige explícitamente un paciente para abrir su caso. */
+/** Entrada a Análisis de IA: cada análisis se asocia a un paciente y caso explícitos. */
 export function SelectorPaciente() {
   const navigate = useNavigate();
   const listado = useListadoPacientes();
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const seleccionar = (pacienteId: string) => {
-    navigate(`/medico/pacientes/${pacienteId}/inferencia`);
+  const abrirAnalisis = async (pacienteId: string, cantidadCasos: number) => {
+    if (ocupado) return;
+    if (cantidadCasos > 1) {
+      navigate(`/medico/pacientes/${pacienteId}/inferencia`);
+      return;
+    }
+    const crear = cantidadCasos === 0;
+    setOcupado(pacienteId);
+    setError(null);
+    try {
+      if (crear) await crearCaso(pacienteId);
+      const resultado = await obtenerPaciente(pacienteId);
+      if (!resultado.ok) throw new Error();
+      const casoUnico = resultado.data.casos.length === 1 ? resultado.data.casos[0] : null;
+      if (casoUnico) {
+        navigate(
+          `/medico/pacientes/${pacienteId}/inferencia?caso=${encodeURIComponent(casoUnico.id)}`,
+        );
+      } else {
+        navigate(`/medico/pacientes/${pacienteId}/inferencia`);
+      }
+    } catch {
+      setError(
+        crear
+          ? 'No se pudo crear o cargar el caso. Reintenta la operación.'
+          : 'No se pudieron cargar los casos del paciente. Reintenta la operación.',
+      );
+    } finally {
+      setOcupado(null);
+    }
   };
 
   return (
     <section className="space-y-6">
       <PageHeader
         title="Análisis de IA"
-        description="Selecciona un paciente y un caso para analizar sus ecografías."
+        description="Elige un paciente para abrir sus casos y continuar con el análisis de IA."
         actions={
           <Button asChild variant="outline">
-            <Link to="/medico/pacientes">Ver pacientes</Link>
+            <Link to="/medico/pacientes">Nuevo paciente</Link>
           </Button>
         }
       />
+      {error ? (
+        <Callout tone="danger" role="alert">
+          {error}
+        </Callout>
+      ) : null}
+      <h2 className="text-base font-semibold text-foreground">Selecciona un paciente</h2>
       <DataPanel
-        className="max-w-3xl"
         filters={
           <SearchInput
             value={listado.busqueda}
             onChange={(evento) => listado.setBusqueda(evento.target.value)}
             onClear={listado.limpiarBusqueda}
             placeholder="Buscar por código de paciente..."
-            label="Buscar pacientes para inferencia"
+            label="Buscar pacientes para análisis"
             containerClassName="w-full"
           />
         }
@@ -78,56 +117,58 @@ export function SelectorPaciente() {
           </div>
         ) : listado.pacientes.length === 0 ? (
           <div className="p-4">
-            {listado.q === '' ? (
-              <EmptyState
-                title="Todavía no hay pacientes"
-                description="Registra un paciente desde Pacientes para analizar sus ecografías."
-                action={
-                  <Button asChild variant="outline">
-                    <Link to="/medico/pacientes">Ir a pacientes</Link>
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                title="Sin resultados"
-                description={`No hay pacientes que coincidan con «${listado.q}».`}
-                action={
+            <EmptyState
+              title={listado.q ? 'Sin resultados' : 'Todavía no hay pacientes'}
+              description={
+                listado.q
+                  ? `No hay pacientes que coincidan con «${listado.q}».`
+                  : 'Registra un paciente antes de iniciar un análisis.'
+              }
+              action={
+                listado.q ? (
                   <Button variant="outline" onClick={listado.limpiarBusqueda}>
                     Limpiar búsqueda
                   </Button>
-                }
-              />
-            )}
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link to="/medico/pacientes">Nuevo paciente</Link>
+                  </Button>
+                )
+              }
+            />
           </div>
         ) : (
-          <Table caption="Pacientes disponibles para inferencia">
+          <Table caption="Pacientes disponibles para análisis">
             <TableHeader>
               <TableRow>
-                <TableHead>Código interno</TableHead>
-                <TableHead>Casos</TableHead>
-                <TableHead className="text-right">Acción</TableHead>
+                <TableHead>Código de paciente</TableHead>
+                <TableHead className="text-right">Casos</TableHead>
+                <TableHead>Fecha de alta</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {listado.pacientes.map((paciente) => (
                 <TableRow key={paciente.id}>
                   <TableCell className="font-medium">{paciente.codigo}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {paciente.total_casos === 0
-                      ? 'Sin casos'
-                      : paciente.total_casos === 1
-                        ? '1 caso'
-                        : `${paciente.total_casos} casos`}
-                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{paciente.total_casos}</TableCell>
+                  <TableCell>{fechaCorta(paciente.creado_en) ?? paciente.creado_en}</TableCell>
                   <TableCell className="text-right">
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => seleccionar(paciente.id)}
-                      aria-label={`Seleccionar ${paciente.codigo}`}
+                      disabled={ocupado !== null}
+                      onClick={() => void abrirAnalisis(paciente.id, paciente.total_casos)}
                     >
-                      Seleccionar
+                      {ocupado === paciente.id
+                        ? 'Cargando…'
+                        : paciente.total_casos === 0
+                          ? 'Crear caso'
+                          : 'Abrir análisis'}
+                      <span className="sr-only">
+                        {paciente.total_casos === 0 ? ' para ' : ' de '}
+                        {paciente.codigo}
+                      </span>
                     </Button>
                   </TableCell>
                 </TableRow>

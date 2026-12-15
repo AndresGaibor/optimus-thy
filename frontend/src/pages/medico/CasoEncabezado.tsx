@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Callout, PageHeader } from '../../design-system';
+import { Button, Callout, PageHeader } from '../../design-system';
 import type { CasoDetalle } from '../../api/casos';
 import { ExportarPaciente } from './ExportarPaciente';
 import { formatearFecha } from './formato';
@@ -42,7 +42,16 @@ export function CasoEncabezado({
         }
         actions={
           caso ? (
-            <ExportarPaciente pacienteId={caso.paciente_id} onError={onErrorExportacion} />
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link
+                  to={`/medico/pacientes/${encodeURIComponent(caso.paciente_id)}/inferencia?caso=${encodeURIComponent(caso.id)}`}
+                >
+                  Analizar ecografías
+                </Link>
+              </Button>
+              <ExportarPaciente pacienteId={caso.paciente_id} onError={onErrorExportacion} />
+            </div>
           ) : undefined
         }
       />

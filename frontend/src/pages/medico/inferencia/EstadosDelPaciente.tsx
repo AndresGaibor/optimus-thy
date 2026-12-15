@@ -1,19 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Callout, EmptyState, PageHeader, Spinner } from '../../../design-system';
+import { Button, Callout, EmptyState, Spinner } from '../../../design-system';
 import type { PacienteDetalle } from '../../../api/pacientes';
 import { crearCaso } from '../../../api/casos';
 
-const DESCRIPCION = 'Selecciona un paciente y un caso para analizar sus ecografías.';
-
 /** Estado de carga del paciente. */
 export function CargandoPaciente() {
-  return (
-    <section className="space-y-6">
-      <PageHeader title="Inferencia de IA" description={DESCRIPCION} />
-      <Spinner size="lg" label="Cargando el paciente" />
-    </section>
-  );
+  return <Spinner size="lg" label="Cargando el paciente" />;
 }
 
 /** Error al cargar el paciente, con reintento y vuelta al listado. */
@@ -24,23 +17,26 @@ export function PacienteNoDisponible({
   mensaje: string | null;
   onReintentar: () => void;
 }) {
+  const titulo = mensaje?.startsWith('Tu sesión ha expirado')
+    ? 'Sesión expirada'
+    : mensaje?.startsWith('No tienes permiso')
+      ? 'Sin permiso'
+      : 'No se pudo cargar el paciente';
+
   return (
-    <section className="space-y-6">
-      <PageHeader title="Inferencia de IA" description={DESCRIPCION} />
-      <Callout tone="danger" title="No se pudo cargar el paciente" role="alert">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span>{mensaje ?? 'No se pudo cargar el paciente.'}</span>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={onReintentar}>
-              Reintentar
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/medico/pacientes">Volver a pacientes</Link>
-            </Button>
-          </div>
+    <Callout tone="danger" title={titulo} role="alert">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <span>{mensaje ?? 'No se pudo cargar el paciente.'}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={onReintentar}>
+            Reintentar
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/medico/pacientes">Volver a pacientes</Link>
+          </Button>
         </div>
-      </Callout>
-    </section>
+      </div>
+    </Callout>
   );
 }
 
@@ -56,6 +52,7 @@ export function PacienteSinCasos({
   const [error, setError] = useState<string | null>(null);
 
   const crear = async () => {
+    if (creando) return;
     setCreando(true);
     setError(null);
     try {
@@ -63,22 +60,13 @@ export function PacienteSinCasos({
       onCasoCreado();
     } catch {
       setError('No se pudo crear el caso. Reintenta la operación.');
+    } finally {
       setCreando(false);
     }
   };
 
   return (
-    <section className="space-y-6">
-      <PageHeader
-        title="Inferencia de IA"
-        eyebrow={`Paciente ${paciente.codigo}`}
-        description={DESCRIPCION}
-        actions={
-          <Button asChild variant="outline">
-            <Link to="/medico/pacientes">Volver a pacientes</Link>
-          </Button>
-        }
-      />
+    <section className="space-y-4">
       {error ? (
         <Callout tone="danger" title="No se pudo crear el caso" role="alert">
           {error}
@@ -86,24 +74,22 @@ export function PacienteSinCasos({
       ) : null}
       <EmptyState
         as="h2"
-        title="Sin casos registrados"
-        description="Crea un caso para cargar ecografías y ejecutar el análisis."
+        title="Este paciente todavía no tiene casos"
+        description={`Paciente ${paciente.codigo}. Crea un caso para cargar ecografías y ejecutar el análisis.`}
         action={
           <Button onClick={() => void crear()} disabled={creando}>
             {creando ? 'Creando caso…' : 'Crear caso'}
           </Button>
         }
       />
+      <Button asChild variant="outline">
+        <Link to="/medico/pacientes">Volver a pacientes</Link>
+      </Button>
     </section>
   );
 }
 
 /** Transición mientras se resuelve el caso seleccionado. */
 export function SeleccionandoCaso() {
-  return (
-    <section className="space-y-6">
-      <PageHeader title="Inferencia de IA" description={DESCRIPCION} />
-      <Spinner size="lg" label="Seleccionando el caso" />
-    </section>
-  );
+  return <Spinner size="lg" label="Seleccionando el caso" />;
 }

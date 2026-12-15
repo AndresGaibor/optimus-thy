@@ -207,21 +207,25 @@ async function flujoMedico(browser: Browser): Promise<void> {
       .getByRole('table', { name: 'Pacientes registrados' })
       .getByText(datos.paciente.codigo)
       .waitFor();
-    await page.getByRole('button', { name: 'Ver detalle' }).click();
+    await page.getByRole('button', { name: `Abrir ficha de ${datos.paciente.codigo}` }).click();
     const detalle = page.getByRole('dialog');
     await detalle.getByRole('heading', { name: 'Detalle del paciente' }).waitFor();
     await detalle.getByRole('link', { name: /^Abrir caso/ }).click();
     await page.getByRole('heading', { name: `Caso ${datos.caso.codigo}` }).waitFor();
-    await page.getByRole('button', { name: 'Analizar', exact: true }).click();
-    await page.getByRole('tab', { name: 'Resultados' }).click();
-    await page.getByRole('heading', { name: 'Resultados del caso' }).waitFor();
+    await page.getByRole('link', { name: 'Analizar ecografías' }).click();
+    await page.getByRole('heading', { name: 'Análisis de IA' }).waitFor();
+    await page.getByText(`Paciente ${datos.paciente.codigo} · Caso ${datos.caso.codigo}`).waitFor();
+    await page.getByRole('button', { name: 'Analizar ecografía' }).click();
+    await page.getByText('Análisis en espera').waitFor({ timeout: 15_000 });
+    await page.getByRole('heading', { name: 'Resultado de IA' }).waitFor({ timeout: 15_000 });
+    await page.getByRole('link', { name: 'Ver informe e historial del caso' }).waitFor();
     await page.getByRole('button', { name: 'Detalles técnicos' }).click();
     await page
-      .getByText(/Confianza del detector/)
+      .getByText(/Puntuación de detección/)
       .first()
       .waitFor({ timeout: 15_000 });
     await page
-      .getByText('Apoyo a la revisión profesional; no constituye un diagnóstico.')
+      .getByText('Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.')
       .first()
       .waitFor();
     if (api.inesperadas.length)

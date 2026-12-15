@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <title>Superposición sintética P02</title>
+  <rect width="1024" height="768" fill="#0b1117"/>
+  <ellipse cx="512" cy="384" rx="470" ry="350" fill="#1f2d38"/>
+  <ellipse cx="512" cy="380" rx="260" ry="190" fill="#33424d" opacity="0.6"/>
+  <path d="M410 320 Q500 298 594 326 Q622 382 598 448 Q510 486 420 458 Q382 390 410 320 Z" fill="#7c5a12" fill-opacity="0.38" stroke="#facc15" stroke-width="6"/>
+  <text x="410" y="292" fill="#fde68a" font-family="system-ui, sans-serif" font-size="24" font-weight="700">Nódulo 1</text>
+  <text x="24" y="744" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="18">SINTÉTICO P02 · superposición rasterizada del modelo · no clínico</text>
+</svg>

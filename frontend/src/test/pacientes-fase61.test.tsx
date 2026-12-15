@@ -176,7 +176,7 @@ describe('gestión de pacientes Fase 6.1', () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText('PAC-001');
-    const disparador = screen.getByRole('button', { name: 'Ver detalle' });
+    const disparador = screen.getByRole('button', { name: 'Abrir ficha de PAC-001' });
     await usuario.click(disparador);
 
     const dialogo = await screen.findByRole('dialog', { name: 'Detalle del paciente' });
@@ -203,7 +203,7 @@ describe('gestión de pacientes Fase 6.1', () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText('PAC-001');
-    await usuario.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    await usuario.click(screen.getByRole('button', { name: 'Abrir ficha de PAC-001' }));
 
     const dialogo = await screen.findByRole('dialog', { name: 'Detalle del paciente' });
     expect(
@@ -295,7 +295,7 @@ describe('gestión de pacientes Fase 6.1', () => {
     const usuario = userEvent.setup();
     montar();
     await screen.findByText('PAC-001');
-    await usuario.click(screen.getByRole('button', { name: 'Acciones de PAC-001' }));
+    await usuario.click(screen.getByRole('button', { name: 'Más acciones de PAC-001' }));
     await usuario.click(await screen.findByRole('menuitem', { name: 'Archivar paciente' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Archivar paciente' });
     const confirmar = within(dialogo).getByRole('button', { name: 'Archivar paciente' });

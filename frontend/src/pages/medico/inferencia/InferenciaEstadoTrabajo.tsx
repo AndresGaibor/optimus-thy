@@ -8,12 +8,12 @@ const ESTADOS: Record<
   Exclude<EstadoSeguimiento, null>,
   { titulo: string; clase: string; icono: typeof Clock3 }
 > = {
-  pendiente: { titulo: 'En cola', clase: 'text-muted-foreground', icono: Clock3 },
-  en_proceso: { titulo: 'Analizando ecografía', clase: 'text-primary', icono: LoaderCircle },
+  pendiente: { titulo: 'Análisis en espera', clase: 'text-muted-foreground', icono: Clock3 },
+  en_proceso: { titulo: 'Análisis en curso', clase: 'text-primary', icono: LoaderCircle },
   completado: { titulo: 'Análisis completado', clase: 'text-success', icono: CheckCircle2 },
-  error: { titulo: 'No se pudo completar el análisis', clase: 'text-danger', icono: AlertTriangle },
+  error: { titulo: 'El nuevo análisis no se completó', clase: 'text-danger', icono: AlertTriangle },
   sin_confirmar: {
-    titulo: 'No se pudo confirmar el estado del trabajo',
+    titulo: 'No se pudo comprobar el estado del análisis',
     clase: 'text-warning',
     icono: AlertTriangle,
   },
@@ -41,7 +41,10 @@ export function InferenciaEstadoTrabajo({
   const Icono = config.icono;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4" role="status">
+    <div
+      className="flex flex-col gap-3 border-t border-border pt-4"
+      role={estado === 'error' || estado === 'sin_confirmar' ? 'alert' : 'status'}
+    >
       <h3 className="sr-only">Estado del análisis</h3>
       <div className={`flex items-center gap-2 text-sm font-medium ${config.clase}`}>
         <Icono

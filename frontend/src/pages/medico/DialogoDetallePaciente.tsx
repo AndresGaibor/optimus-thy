@@ -77,7 +77,10 @@ export function DialogoDetallePaciente({
             </dl>
             <section className="flex flex-col gap-3 border-t border-border-subtle pt-4">
               <h3 className="text-base font-semibold text-foreground">Casos clínicos</h3>
-              <CasosDelPaciente casos={paciente.casos} />
+              <CasosDelPaciente
+                casos={paciente.casos}
+                puedeAnalizar={paciente.archivado_en == null}
+              />
             </section>
           </>
         ) : null}

@@ -11,6 +11,7 @@ interface AnotacionesProps {
   url: string;
   onError: () => void;
   onLoad?: () => void;
+  viewBox?: string | undefined;
 }
 
 /**
@@ -29,12 +30,13 @@ export function Anotaciones({
   url,
   onError,
   onLoad,
+  viewBox,
 }: AnotacionesProps) {
   const validos = nodulos.filter((item) => cajaEnImagen(item, ancho, alto));
   return (
     <svg
       className="resultado-lienzo-svg"
-      viewBox={`0 0 ${ancho} ${alto}`}
+      viewBox={viewBox ?? `0 0 ${ancho} ${alto}`}
       role="group"
       aria-label={
         mostrar && validos.length > 0
@@ -52,6 +54,7 @@ export function Anotaciones({
                 className={activo ? 'resultado-caja resultado-caja-activa' : 'resultado-caja'}
                 role={onSeleccionarIndice ? 'button' : undefined}
                 tabIndex={onSeleccionarIndice ? 0 : undefined}
+                pointerEvents={onSeleccionarIndice ? 'all' : undefined}
                 aria-label={`Nódulo ${item.indice}`}
                 aria-pressed={onSeleccionarIndice ? activo : undefined}
                 onClick={() => onSeleccionarIndice?.(item.indice)}
@@ -73,11 +76,11 @@ export function Anotaciones({
                   vectorEffect="non-scaling-stroke"
                 />
                 <g
-                  transform={`translate(${Math.max(0, Math.min(ancho - 22, item.caja.x ?? 0))} ${Math.max(18, item.caja.y ?? 0)})`}
+                  transform={`translate(${Math.max(0, Math.min(ancho - 72, item.caja.x ?? 0))} ${Math.max(18, item.caja.y ?? 0)})`}
                 >
-                  <rect x={0} y={-18} width={22} height={18} rx={3} />
-                  <text x={11} y={-5} textAnchor="middle">
-                    {item.indice}
+                  <rect x={0} y={-18} width={72} height={18} rx={3} />
+                  <text x={36} y={-5} textAnchor="middle">
+                    Nódulo {item.indice}
                   </text>
                 </g>
               </g>

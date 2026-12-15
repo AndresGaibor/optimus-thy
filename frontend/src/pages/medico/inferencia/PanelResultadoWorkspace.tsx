@@ -3,14 +3,16 @@ import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 import { Button, Select } from '../../../design-system';
 import { ResultadoNodulo } from '../ResultadoNodulo';
 import { ResultadoConclusion } from '../resultados/ResultadoConclusion';
-import { etiquetaPrediccion, partesFechaHora } from '../resultadosFormato';
+import { partesFechaHora } from '../resultadosFormato';
 
 interface PanelResultadoWorkspaceProps {
   casoId: string;
+  imagenId: string;
   resultado: Inferencia;
   historial: Inferencia[];
   nodulo: NoduloInferencia | null;
   bloqueado: boolean;
+  contextoVerificado: boolean;
   resultadoPrevio: boolean;
   contextoResultado: string | undefined;
   onSeleccionarHistorial: (id: string) => void;
@@ -33,10 +35,12 @@ interface PanelResultadoWorkspaceProps {
  */
 export function PanelResultadoWorkspace({
   casoId,
+  imagenId,
   resultado,
   historial,
   nodulo,
   bloqueado,
+  contextoVerificado,
   resultadoPrevio,
   contextoResultado,
   onSeleccionarHistorial,
@@ -53,22 +57,37 @@ export function PanelResultadoWorkspace({
           <Select
             id="workspace-analisis"
             value={resultado.id}
-            disabled={bloqueado}
             onChange={(evento) => onSeleccionarHistorial(evento.currentTarget.value)}
           >
             {historial.map((fila) => (
               <option key={fila.id} value={fila.id}>
-                {partesFechaHora(fila.creado_en).completa} · {etiquetaPrediccion(fila.resultado)} ·{' '}
-                {fila.modelo.version}
+                {partesFechaHora(fila.creado_en).completa} · {fila.modelo.version} ·{' '}
+                {fila.id.slice(0, 8)}
               </option>
             ))}
           </Select>
         </div>
       ) : null}
+      <section className="rounded-card border border-border bg-surface p-4">
+        <h2 className="text-title font-semibold text-foreground">
+          {resultadoPrevio
+            ? `Análisis anterior · ${partesFechaHora(resultado.creado_en).completa}`
+            : 'Resultado de IA'}
+        </h2>
+        <p className="text-small text-muted-foreground">
+          Análisis {historial.findIndex((fila) => fila.id === resultado.id) + 1} de{' '}
+          {historial.length}
+          {' · '}
+          {partesFechaHora(resultado.creado_en).completa} · {resultado.modelo.version} ·{' '}
+          {resultado.id.slice(0, 8)}
+        </p>
+        <p className="text-caption text-muted-foreground">Ecografía: {imagenId}</p>
+        <p className="text-caption text-muted-foreground">ID de inferencia: {resultado.id}</p>
+      </section>
       <ResultadoNodulo
         key={resultado.id}
         inferencia={resultado}
-        titulo={resultadoPrevio ? 'Resultado anterior de IA' : undefined}
+        titulo="Clasificación del modelo"
         contexto={contextoResultado}
         nodulo={nodulo}
         indiceSeleccionado={nodulo?.indice ?? null}
@@ -83,6 +102,8 @@ export function PanelResultadoWorkspace({
         inferencia={resultado}
         casoId={casoId}
         onRegistrada={onRegistrada}
+        bloqueado={bloqueado || !contextoVerificado}
+        contextoVerificado={contextoVerificado}
         contexto={resultadoPrevio ? 'Corresponde al análisis anterior mostrado arriba.' : undefined}
       />
     </>

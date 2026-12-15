@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { consultarTrabajo } from '../../api/trabajos';
+import { aplicarRespuestaTrabajo } from './inferencia/aplicarRespuestaTrabajo';
+import { iniciarSeguimiento } from './inferencia/iniciarSeguimiento';
 import { INTERVALO_MS } from './inferencia/compartidos';
 import {
-  ERROR_CARGA_RESULTADOS,
-  mensajeTrabajo,
   type EstadoSeguimiento,
   type OpcionesSeguimiento,
   type Seguimiento,
@@ -17,6 +17,7 @@ export function useSeguimientoCaso({
   const [analizando, setAnalizando] = useState<string | null>(null);
   const [estadoTrabajo, setEstadoTrabajo] = useState<EstadoSeguimiento>(null);
   const [trabajoImagenId, setTrabajoImagenId] = useState<string | null>(null);
+  const [trabajoInferenciaId, setTrabajoInferenciaId] = useState<string | null>(null);
   const [errorTrabajo, setErrorTrabajo] = useState<string | null>(null);
   const [errorConsulta, setErrorConsulta] = useState<string | null>(null);
   const temporizador = useRef<number | null>(null);
@@ -39,6 +40,7 @@ export function useSeguimientoCaso({
     setAnalizando(null);
     setEstadoTrabajo(null);
     setTrabajoImagenId(null);
+    setTrabajoInferenciaId(null);
     setErrorTrabajo(null);
     setErrorConsulta(null);
   }, [limpiar]);
@@ -49,6 +51,7 @@ export function useSeguimientoCaso({
     setAnalizando(null);
     setEstadoTrabajo(null);
     setTrabajoImagenId(null);
+    setTrabajoInferenciaId(null);
     setErrorTrabajo(null);
     setErrorConsulta(null);
     return () => {
@@ -72,25 +75,23 @@ export function useSeguimientoCaso({
       try {
         const respuesta = await consultarTrabajo(id);
         if (gen !== generacion.current) return;
-        setEstadoTrabajo(respuesta.estado);
-        setErrorConsulta(null);
-        if (respuesta.estado === 'completado') {
-          setAnalizando(null);
-          setErrorTrabajo(null);
-          try {
-            await completar.current(casoId);
-          } catch {
-            setErrorTrabajo(ERROR_CARGA_RESULTADOS);
-          }
-        } else if (respuesta.estado === 'error') {
-          const mensaje = mensajeTrabajo(respuesta.error_detalle);
-          setAnalizando(null);
-          setErrorTrabajo(mensaje);
-          fallar.current(mensaje);
-        } else {
-          setAnalizando(trabajo.current?.imagenId ?? null);
-          programar(id);
+        const actual = trabajo.current;
+        if (!actual) return;
+        if (respuesta.inferencia_id !== undefined) {
+          trabajo.current = { ...actual, inferenciaId: respuesta.inferencia_id };
+          setTrabajoInferenciaId(respuesta.inferencia_id);
         }
+        await aplicarRespuestaTrabajo(respuesta, {
+          casoId,
+          imagenId: actual.imagenId,
+          alCompletar: completar.current,
+          alFallar: fallar.current,
+          programar,
+          setEstado: setEstadoTrabajo,
+          setAnalizando,
+          setErrorTrabajo,
+          setErrorConsulta,
+        });
       } catch {
         if (gen !== generacion.current) return;
         setEstadoTrabajo('sin_confirmar');
@@ -107,27 +108,22 @@ export function useSeguimientoCaso({
     void consultar(id, gen);
   };
   const iniciar = useCallback(
-    (respuesta: Parameters<Seguimiento['iniciar']>[0], imagenId: string) => {
-      detener();
-      trabajo.current = { id: respuesta.id, imagenId };
-      setTrabajoImagenId(imagenId);
-      setEstadoTrabajo(respuesta.estado);
-      setErrorTrabajo(
-        respuesta.estado === 'error' ? mensajeTrabajo(respuesta.error_detalle) : null,
-      );
-      if (respuesta.estado === 'pendiente' || respuesta.estado === 'en_proceso') {
-        setAnalizando(imagenId);
-        programar(respuesta.id);
-      } else if (respuesta.estado === 'completado') {
-        setAnalizando(null);
-        setErrorTrabajo(null);
-        void Promise.resolve(completar.current(casoId)).catch(() => {
-          setErrorTrabajo(ERROR_CARGA_RESULTADOS);
-        });
-      } else if (respuesta.estado === 'error') {
-        fallar.current(mensajeTrabajo(respuesta.error_detalle));
-      }
-    },
+    (respuesta: Parameters<Seguimiento['iniciar']>[0], imagenId: string) =>
+      iniciarSeguimiento(respuesta, imagenId, {
+        casoId,
+        detener,
+        guardarTrabajo: (actual) => {
+          trabajo.current = actual;
+        },
+        completar: completar.current,
+        fallar: fallar.current,
+        programar,
+        setAnalizando,
+        setEstado: setEstadoTrabajo,
+        setImagenId: setTrabajoImagenId,
+        setInferenciaId: setTrabajoInferenciaId,
+        setErrorTrabajo,
+      }),
     [casoId, detener, programar],
   );
   const reintentarConsulta = useCallback(() => {
@@ -139,6 +135,7 @@ export function useSeguimientoCaso({
     analizando,
     estadoTrabajo,
     trabajoImagenId,
+    trabajoInferenciaId,
     errorTrabajo,
     errorConsulta,
     iniciar,

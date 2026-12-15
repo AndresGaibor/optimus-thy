@@ -141,6 +141,7 @@ def test_inferencia_en_colas_persiste_contrato_11_nodulo_y_artefactos(
     assert trabajo.resultado is not None
     inferencia = db.get(Inferencia, uuid.UUID(trabajo.resultado["inferencia_id"]))
     assert inferencia is not None and inferencia.version_contrato == "1.1"
+    assert trabajo.inferencia_id == inferencia.id
     nodulo = db.query(Nodulo).filter(Nodulo.inferencia_id == inferencia.id).one()
     assert nodulo.indice == 1
     assert nodulo.origen_mascara == "bgaunet"

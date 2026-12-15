@@ -97,7 +97,9 @@ const meta = {
       </Routes>
     ),
   ],
-  parameters: { router: { initialEntries: ['/medico/pacientes/pac-demo/inferencia'] } },
+  parameters: {
+    router: { initialEntries: ['/medico/pacientes/pac-demo/inferencia?caso=caso-demo'] },
+  },
   tags: ['ai-generated'],
 } satisfies Meta<typeof InferenciaPacientePage>;
 
@@ -128,6 +130,21 @@ const handlersInferencia = (
       casos: opciones.sinCasos ? [] : PACIENTE.casos,
     });
   }),
+  http.get(/\/casos\/[^/]+$/, () =>
+    HttpResponse.json({
+      ...CASO,
+      tiene_ficha: false,
+      documentos: 0,
+      imagenes: 1,
+      consentimientos: 1,
+    }),
+  ),
+  http.get(/\/casos\/[^/]+\/inferencias\/[^/]+\/decision$/, () =>
+    HttpResponse.json(
+      { error: { code: 'decision_no_encontrada', message: 'Sin conclusión registrada.' } },
+      { status: 404 },
+    ),
+  ),
   http.get(/\/casos\/[^/]+\/imagenes$/, () =>
     estado === 'vacio'
       ? HttpResponse.json({ total: 0, items: [] })
@@ -152,10 +169,8 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Análisis de IA' });
-    await expect(
-      await canvas.findByRole('heading', { name: 'Resultado de IA' }),
-    ).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Volver a analizar' })).toBeInTheDocument();
+    await expect(await canvas.findByText('Clasificación del modelo: benigno')).toBeInTheDocument();
+    await expect(await canvas.findByRole('button', { name: 'Nuevo análisis' })).toBeEnabled();
   },
 };
 
@@ -165,15 +180,18 @@ export const SinEcografias: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Sin ecografías');
+    await canvas.findByText('Este caso todavía no tiene ecografías');
     await expect(canvas.getByRole('button', { name: 'Subir ecografía' })).toBeInTheDocument();
   },
 };
 
 export const SinCasos: Story = {
-  parameters: { msw: { handlers: handlersInferencia('lista', { sinCasos: true }) } },
+  parameters: {
+    router: { initialEntries: ['/medico/pacientes/pac-demo/inferencia'] },
+    msw: { handlers: handlersInferencia('lista', { sinCasos: true }) },
+  },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText('Sin casos registrados');
+    await within(canvasElement).findByText('Este paciente todavía no tiene casos');
   },
 };
 
@@ -185,10 +203,13 @@ export const SinConsentimiento: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole('heading', { name: 'Analizar ecografía' }, { timeout: 5000 }),
-    ).toBeInTheDocument();
-    await expect(canvas.getByRole('link', { name: 'Abrir caso' })).toBeInTheDocument();
+    await canvas.findByText(/Ecografía 1 de 1/);
+    const boton = canvas.getByRole('button', { name: 'Analizar ecografía' });
+    for (let intento = 0; intento < 60 && boton.hasAttribute('disabled'); intento += 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    }
+    await expect(boton).toBeEnabled();
+    await expect(canvas.getByRole('link', { name: 'Abrir ficha del caso' })).toBeInTheDocument();
   },
 };
 
@@ -227,6 +248,6 @@ export const SeleccionPaciente: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Análisis de IA' });
     await canvas.findByText('PAC-0001');
-    await expect(canvas.getByRole('button', { name: 'Seleccionar PAC-0001' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Abrir análisis de PAC-0001' })).toBeEnabled();
   },
 };

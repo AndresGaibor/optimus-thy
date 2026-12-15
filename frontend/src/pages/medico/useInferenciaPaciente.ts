@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { obtenerPaciente, type CasoResumen, type PacienteDetalle } from '../../api/pacientes';
+
+interface EstadoCarga {
+  pacienteId: string;
+  cargando: boolean;
+  error: string | null;
+}
 
 export interface InferenciaPaciente {
   paciente: PacienteDetalle | null;
   cargando: boolean;
   error: string | null;
+  errorCaso: string | null;
   casos: CasoResumen[];
   casoId: string;
   casoSeleccionado: CasoResumen | null;
@@ -13,80 +20,109 @@ export interface InferenciaPaciente {
   recargar: () => void;
 }
 
-/** Paciente de la pantalla de inferencia, con su caso seleccionado por id. */
+/** Carga el paciente y resuelve el caso exclusivamente desde datos verificados y URL. */
 export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
-  const [paciente, setPaciente] = useState<PacienteDetalle | null>(null);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [datos, setDatos] = useState<{ id: string; paciente: PacienteDetalle } | null>(null);
+  const [estado, setEstado] = useState<EstadoCarga>({
+    pacienteId,
+    cargando: true,
+    error: null,
+  });
   const [parametros, setParametros] = useSearchParams();
-  const casoUrl = parametros.get('caso');
-  const [casoId, setCasoId] = useState(casoUrl ?? '');
+  const setterParametros = useRef(setParametros);
+  setterParametros.current = setParametros;
   const solicitud = useRef(0);
+  const ultimoPacienteId = useRef(pacienteId);
 
   const cargar = useCallback(async () => {
     const actual = ++solicitud.current;
-    setCargando(true);
-    setError(null);
+    setEstado({ pacienteId, cargando: true, error: null });
     try {
       const resultado = await obtenerPaciente(pacienteId);
       if (actual !== solicitud.current) return;
-      if (!resultado.ok) {
-        setPaciente(null);
-        setCasoId('');
-        setError(
-          resultado.status === 404
-            ? 'No se encontró el paciente o no pertenece a tu institución.'
-            : resultado.status === 403
-              ? 'Tu rol no permite consultar este paciente.'
-              : 'No se pudo cargar el paciente. Reintenta la operación.',
-        );
-        return;
+      if (resultado.ok) {
+        setDatos({ id: pacienteId, paciente: resultado.data });
+        setEstado({ pacienteId, cargando: false, error: null });
+      } else {
+        setDatos(null);
+        setEstado({
+          pacienteId,
+          cargando: false,
+          error:
+            resultado.status === 401
+              ? 'Tu sesión ha expirado. Inicia sesión para continuar.'
+              : resultado.status === 404
+                ? 'No se encontró el paciente o no pertenece a tu institución.'
+                : resultado.status === 403
+                  ? 'No tienes permiso para consultar este paciente.'
+                  : 'No se pudo cargar el paciente. Reintenta la operación.',
+        });
       }
-      setPaciente(resultado.data);
-      setCasoId((actualCaso) => {
-        if (resultado.data.casos.some((caso) => caso.id === actualCaso)) return actualCaso;
-        if (casoUrl && resultado.data.casos.some((caso) => caso.id === casoUrl)) return casoUrl;
-        return resultado.data.casos[resultado.data.casos.length - 1]?.id ?? '';
-      });
     } catch {
       if (actual !== solicitud.current) return;
-      setPaciente(null);
-      setCasoId('');
-      setError('No se pudo cargar el paciente por un problema de conexión.');
-    } finally {
-      if (actual === solicitud.current) setCargando(false);
+      setDatos(null);
+      setEstado({
+        pacienteId,
+        cargando: false,
+        error: 'No se pudo cargar el paciente por un problema de conexión.',
+      });
     }
-  }, [pacienteId, casoUrl]);
+  }, [pacienteId]);
 
   useEffect(() => {
+    if (ultimoPacienteId.current !== pacienteId) {
+      ultimoPacienteId.current = pacienteId;
+      setterParametros.current(
+        (anteriores) => {
+          const siguientes = new URLSearchParams(anteriores);
+          siguientes.delete('caso');
+          return siguientes;
+        },
+        { replace: true },
+      );
+    }
     void cargar();
-  }, [cargar]);
-
-  useEffect(
-    () => () => {
+    return () => {
       solicitud.current += 1;
-    },
-    [],
-  );
+    };
+  }, [cargar, pacienteId]);
 
-  const casos = paciente?.casos ?? [];
-  const casoSeleccionado = casos.find((caso) => caso.id === casoId) ?? null;
+  const paciente = datos?.id === pacienteId ? datos.paciente : null;
+  const cargando = estado.pacienteId !== pacienteId || estado.cargando;
+  const error = estado.pacienteId === pacienteId ? estado.error : null;
+  const casos = useMemo(() => paciente?.casos ?? [], [paciente]);
+  const casoUrl = parametros.get('caso');
+  const casoExplícito = casoUrl !== null;
+  const casoSolicitado = casos.find((caso) => caso.id === casoUrl) ?? null;
+  const casoSeleccionado = casoExplícito
+    ? casoSolicitado
+    : casos.length === 1
+      ? (casos[0] ?? null)
+      : null;
+  const errorCaso =
+    casoExplícito && !casoSolicitado
+      ? 'El caso solicitado no pertenece a este paciente o no está disponible. Selecciona un caso para continuar.'
+      : null;
+
   const cambiarCaso = useCallback(
     (id: string) => {
-      setCasoId(id);
-      const siguientes = new URLSearchParams(parametros);
-      siguientes.set('caso', id);
-      setParametros(siguientes, { replace: true });
+      if (!casos.some((caso) => caso.id === id)) return;
+      setParametros((anteriores) => {
+        const siguientes = new URLSearchParams(anteriores);
+        siguientes.set('caso', id);
+        return siguientes;
+      });
     },
-    [parametros, setParametros],
+    [casos, setParametros],
   );
 
   return {
     paciente,
     cargando,
     error,
+    errorCaso,
     casos,
-    casoId,
+    casoId: casoSeleccionado?.id ?? '',
     casoSeleccionado,
     cambiarCaso,
     recargar: () => void cargar(),

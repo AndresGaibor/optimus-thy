@@ -13,9 +13,10 @@ interface Entrada {
   seleccionadaId: string | null;
   estadoSeleccion: EstadoSeguimiento;
   preparando: boolean;
+  trabajoInferenciaId?: string | null;
 }
 
-/** El contrato de trabajos no devuelve ID de inferencia: no se presume correlación. */
+/** Confirmación estricta por inferencia_id persistido; nunca se presume por posición o fecha. */
 export function contextoDelResultado({
   resultado,
   historial,
@@ -23,14 +24,39 @@ export function contextoDelResultado({
   seleccionadaId,
   estadoSeleccion,
   preparando,
-}: Entrada): { resultadoPrevio: boolean; contextoResultado: string | undefined } {
+  trabajoInferenciaId = null,
+}: Entrada): {
+  resultadoPrevio: boolean;
+  resultadoVerificado: boolean;
+  contextoResultado: string | undefined;
+} {
   const intento = ultimoIntento?.imagenId === seleccionadaId ? ultimoIntento : null;
   const conocidoAntes =
     resultado !== null && intento?.resultadosPrevios.includes(resultado.id) === true;
+  const resultadoVerificado =
+    resultado !== null &&
+    estadoSeleccion === 'completado' &&
+    trabajoInferenciaId !== null &&
+    !conocidoAntes &&
+    resultado.id === trabajoInferenciaId &&
+    resultado.imagen_id === seleccionadaId;
+  const inferenciaEsperadaCargada =
+    trabajoInferenciaId !== null &&
+    historial.some((fila) => fila.id === trabajoInferenciaId && fila.imagen_id === seleccionadaId);
   const resultadoPrevio =
-    resultado !== null && (resultado.id !== historial[0]?.id || conocidoAntes);
+    resultado !== null &&
+    !resultadoVerificado &&
+    (resultado.id !== historial[0]?.id || conocidoAntes || estadoSeleccion === 'completado');
   let contextoResultado: string | undefined;
-  if (resultadoPrevio) {
+  if (estadoSeleccion === 'completado' && trabajoInferenciaId === null) {
+    contextoResultado = 'No se pudo confirmar qué resultado corresponde a este trabajo.';
+  } else if (
+    estadoSeleccion === 'completado' &&
+    trabajoInferenciaId !== null &&
+    !inferenciaEsperadaCargada
+  ) {
+    contextoResultado = 'Análisis terminado; resultado pendiente de cargar';
+  } else if (resultadoPrevio) {
     if (intento && (preparando || seguimientoActivo(estadoSeleccion))) {
       contextoResultado =
         'El nuevo análisis aún no ha terminado. Se muestra un resultado anterior.';
@@ -46,5 +72,5 @@ export function contextoDelResultado({
   } else if (resultado && intento && (estadoSeleccion !== null || preparando)) {
     contextoResultado = 'No se puede confirmar que este resultado corresponda al nuevo trabajo.';
   }
-  return { resultadoPrevio, contextoResultado };
+  return { resultadoPrevio, resultadoVerificado, contextoResultado };
 }

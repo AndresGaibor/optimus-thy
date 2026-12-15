@@ -7,7 +7,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.consentimientos import hay_consentimiento_vigente
@@ -27,6 +28,26 @@ router = APIRouter(tags=["trabajos"])
 class CrearTrabajoRequest(BaseModel):
     tipo: Literal["inferencia"]
     payload: dict[str, Any]
+    clave_idempotencia: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9._:-]+$",
+    )
+
+
+class TrabajoCreadoOut(BaseModel):
+    id: UUID
+    estado: Literal["en_cola", "en_proceso", "completado", "error"]
+    inferencia_id: UUID | None
+
+
+class TrabajoDetalleOut(TrabajoCreadoOut):
+    tipo: Literal["inferencia"]
+    intentos: int
+    max_intentos: int
+    resultado: dict[str, Any] | None
+    error_detalle: str | None
 
 
 def _no_encontrado(request: Request) -> JSONResponse:
@@ -75,8 +96,28 @@ def _consentimiento_del_payload(db: Session, payload: dict[str, Any]) -> bool | 
     return hay_consentimiento_vigente(db, imagen.caso_id)
 
 
-def _trabajo_activo(db: Session, payload: dict[str, Any]) -> Trabajo | None:
-    """Inferencia ya en cola o en proceso para la misma imagen: se reutiliza, no se duplica."""
+def _trabajo_por_clave(db: Session, clave: str, creado_por: UUID) -> Trabajo | None:
+    """Trabajo ya creado con la misma clave idempotente del mismo usuario."""
+    return (
+        db.query(Trabajo)
+        .filter(
+            Trabajo.creado_por == creado_por,
+            Trabajo.clave_idempotencia == clave,
+        )
+        .first()
+    )
+
+
+def _respuesta_trabajo(trabajo: Trabajo) -> dict[str, Any]:
+    return {
+        "id": str(trabajo.id),
+        "estado": trabajo.estado,
+        "inferencia_id": str(trabajo.inferencia_id) if trabajo.inferencia_id else None,
+    }
+
+
+def _trabajo_activo(db: Session, payload: dict[str, Any], creado_por: UUID) -> Trabajo | None:
+    """Reutiliza el trabajo activo de la misma imagen y del mismo usuario."""
     valor = payload.get("imagen_id")
     if not isinstance(valor, str):
         return None
@@ -85,6 +126,7 @@ def _trabajo_activo(db: Session, payload: dict[str, Any]) -> Trabajo | None:
         .filter(
             Trabajo.tipo == "inferencia",
             Trabajo.estado.in_(("en_cola", "en_proceso")),
+            Trabajo.creado_por == creado_por,
             Trabajo.payload["imagen_id"].as_string() == valor,
         )
         .order_by(Trabajo.creado_en)
@@ -102,7 +144,7 @@ def _imagen_ajena(db: Session, payload: dict[str, Any], institucion_id: UUID) ->
         return False
     imagen = db.get(Imagen, imagen_id)
     if imagen is None:
-        return False
+        return True
     return (
         db.query(Caso.id)
         .filter(
@@ -135,6 +177,7 @@ def _propio(db: Session, request: Request, id: str, actual: SesionActual) -> Tra
 def _vista(trabajo: Trabajo) -> dict[str, Any]:
     return {
         "id": str(trabajo.id),
+        "inferencia_id": str(trabajo.inferencia_id) if trabajo.inferencia_id else None,
         "tipo": trabajo.tipo,
         "estado": trabajo.estado,
         "intentos": trabajo.intentos,
@@ -175,7 +218,7 @@ def _registrar_solicitud(
     )
 
 
-@router.post("/trabajos", status_code=status.HTTP_202_ACCEPTED, response_model=None)
+@router.post("/trabajos", status_code=status.HTTP_202_ACCEPTED, response_model=TrabajoCreadoOut)
 def crear_trabajo(
     request: Request,
     body: CrearTrabajoRequest,
@@ -194,16 +237,37 @@ def crear_trabajo(
             )
         if _consentimiento_del_payload(db, body.payload) is False:
             return _sin_consentimiento(request)
-        activo = _trabajo_activo(db, body.payload)
+        if body.clave_idempotencia:
+            existente = _trabajo_por_clave(db, body.clave_idempotencia, actual.usuario.id)
+            if existente is not None:
+                _registrar_solicitud(db, request, actual, body.payload)
+                return _respuesta_trabajo(existente)
+        activo = _trabajo_activo(db, body.payload, actual.usuario.id)
         if activo is not None:
             _registrar_solicitud(db, request, actual, body.payload)
-            return {"id": str(activo.id), "estado": activo.estado}
-    trabajo = encolar(db, body.tipo, body.payload, creado_por=actual.usuario.id)
+            return _respuesta_trabajo(activo)
+    try:
+        trabajo = encolar(
+            db,
+            body.tipo,
+            body.payload,
+            creado_por=actual.usuario.id,
+            clave_idempotencia=body.clave_idempotencia,
+        )
+    except IntegrityError:
+        db.rollback()
+        if not body.clave_idempotencia:
+            raise
+        existente = _trabajo_por_clave(db, body.clave_idempotencia, actual.usuario.id)
+        if existente is None:
+            raise
+        _registrar_solicitud(db, request, actual, body.payload)
+        return _respuesta_trabajo(existente)
     _registrar_solicitud(db, request, actual, body.payload)
-    return {"id": str(trabajo.id), "estado": trabajo.estado}
+    return _respuesta_trabajo(trabajo)
 
 
-@router.get("/trabajos/{id}", response_model=None)
+@router.get("/trabajos/{id}", response_model=TrabajoDetalleOut)
 def obtener_trabajo(
     request: Request,
     id: str,
@@ -216,7 +280,7 @@ def obtener_trabajo(
     return _vista(trabajo)
 
 
-@router.post("/trabajos/{id}/reintentar", response_model=None)
+@router.post("/trabajos/{id}/reintentar", response_model=TrabajoDetalleOut)
 def reintentar_trabajo(
     request: Request,
     id: str,

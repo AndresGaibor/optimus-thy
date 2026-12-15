@@ -20,7 +20,7 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('CASO-0001');
-    await within(canvas.getByRole('table')).findByText('Maligno');
+    await within(canvas.getByRole('table')).findByText('IA: maligno');
   },
 };
 

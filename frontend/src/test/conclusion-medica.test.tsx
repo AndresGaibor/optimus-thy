@@ -107,7 +107,7 @@ describe('ConclusionMedica', () => {
     await montarFormulario();
     const dialogo = screen.getByRole('dialog');
 
-    expect(within(dialogo).getByText('Maligno')).toBeInTheDocument();
+    expect(within(dialogo).getByText('IA: maligno')).toBeInTheDocument();
     expect(within(dialogo).getByText(formatearProbabilidad(0.87))).toBeInTheDocument();
     expect(within(dialogo).getByText('La predicción no se modifica')).toBeInTheDocument();
     expect(within(dialogo).queryByText(/no se guardará|no se enviará/i)).not.toBeInTheDocument();
@@ -187,6 +187,87 @@ describe('ConclusionMedica', () => {
     expect(screen.queryByRole('button', { name: 'Revisar conclusión' })).not.toBeInTheDocument();
   });
 
+  it('no abre una conclusión mientras está bloqueada o el contexto no se verifica', async () => {
+    const { unmount } = render(
+      <ResultadoConclusion
+        inferencia={INFERENCIA_COMPLETA}
+        casoId="caso-1"
+        bloqueado
+        contextoVerificado
+      />,
+    );
+
+    expect(await screen.findByRole('button', { name: 'Registrar conclusión' })).toBeDisabled();
+    unmount();
+    render(
+      <ResultadoConclusion
+        inferencia={INFERENCIA_COMPLETA}
+        casoId="caso-1"
+        contextoVerificado={false}
+      />,
+    );
+    expect(
+      await screen.findByText('No se pudo verificar el contexto clínico.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Registrar conclusión' })).toBeDisabled();
+  });
+
+  it('identifica caso, inferencia e imagen antes de abrir y en el resumen previo', async () => {
+    const user = userEvent.setup();
+    render(
+      <ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" contextoVerificado />,
+    );
+
+    expect(await screen.findByText('caso-1')).toBeInTheDocument();
+    expect(screen.getByText('inferencia-1')).toBeInTheDocument();
+    expect(screen.getByText('imagen-1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(within(dialogo).getByText('caso-1')).toBeInTheDocument();
+    expect(within(dialogo).getByText('inferencia-1')).toBeInTheDocument();
+    expect(within(dialogo).getByText('imagen-1')).toBeInTheDocument();
+    expect(within(dialogo).getByLabelText(/^Categoría/)).toHaveValue('');
+    await completarYRevisar(user);
+    expect(within(dialogo).getByText('caso-1')).toBeInTheDocument();
+    expect(within(dialogo).getByText('inferencia-1')).toBeInTheDocument();
+    expect(within(dialogo).getByText('imagen-1')).toBeInTheDocument();
+  });
+
+  it('reconcilia el timeout y permite un único reintento explícito si el GET no encuentra decisión', async () => {
+    let postCount = 0;
+    const fetchConclusion = vi.fn(async (entrada: Request) => {
+      if (entrada.method === 'POST') {
+        postCount += 1;
+        return postCount === 1
+          ? Promise.reject(new TypeError('timeout'))
+          : Promise.resolve(responder(DECISION, 201));
+      }
+      return responder(ERROR_SIN_DECISION, 404);
+    });
+    vi.stubGlobal('fetch', fetchConclusion);
+    const user = userEvent.setup();
+    render(<ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" />);
+    await user.click(await screen.findByRole('button', { name: 'Registrar conclusión' }));
+    const dialogo = await screen.findByRole('dialog');
+    await completarYRevisar(user);
+    await user.click(within(dialogo).getByRole('button', { name: 'Registrar conclusión' }));
+
+    expect(
+      await screen.findByText(
+        'No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      fetchConclusion.mock.calls.filter(([entrada]) => entrada.method === 'POST'),
+    ).toHaveLength(1);
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Reintentar registro' }));
+    await waitFor(() => expect(postCount).toBe(2));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Conclusión registrada'),
+    );
+  });
+
   it('muestra un error sin detalles y reintenta el envío', async () => {
     fetchMock.mockResolvedValueOnce(responder(ERROR_SIN_DECISION, 404));
     fetchMock.mockResolvedValueOnce(
@@ -194,16 +275,15 @@ describe('ConclusionMedica', () => {
     );
     fetchMock.mockResolvedValueOnce(responder(DECISION, 201));
     const user = userEvent.setup();
-    const { onAbiertaChange } = await montarFormulario();
+    const { onRegistrada } = await montarFormulario();
 
     await completarYRevisar(user);
     await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
 
-    expect(await screen.findByText('No se pudo registrar la conclusión')).toBeInTheDocument();
+    expect(await screen.findByText('Conclusión ya registrada')).toBeInTheDocument();
     expect(screen.queryByText(/Traceback secreto/)).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Reintentar registro' }));
-    await waitFor(() => expect(onAbiertaChange).toHaveBeenCalledWith(false));
+    expect(onRegistrada).toHaveBeenCalledWith(DECISION);
+    expect(fetchMock.mock.calls.filter(([entrada]) => entrada.method === 'POST')).toHaveLength(1);
   });
 
   it('reintenta la consulta inicial cuando falla', async () => {
@@ -270,7 +350,11 @@ describe('ResultadoConclusion con registro incierto', () => {
     const dialogo = await screen.findByRole('dialog', { name: 'Conclusión del médico' });
     await completarYRevisar(user);
     await user.click(within(dialogo).getByRole('button', { name: 'Registrar conclusión' }));
-    expect(await screen.findByText('No se pudo confirmar el registro')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.',
+      ),
+    ).toBeInTheDocument();
   }
 
   async function cerrarYEsperarContenedor(user: UserEvent) {
@@ -301,7 +385,7 @@ describe('ResultadoConclusion con registro incierto', () => {
     expect(envios).toHaveLength(1);
   });
 
-  it('conserva la advertencia y no reenvía si la decisión sigue sin determinarse', async () => {
+  it('permite solo un reintento tras comprobar que no hay decisión', async () => {
     const user = userEvent.setup();
     const { fetchContenedor } = montarContenedor();
 
@@ -311,14 +395,25 @@ describe('ResultadoConclusion con registro incierto', () => {
     await user.click(reabrir);
 
     const dialogo = await screen.findByRole('dialog');
+    const reintentar = await within(dialogo).findByRole('button', { name: 'Reintentar registro' });
+    await user.click(reintentar);
+    await waitFor(() =>
+      expect(
+        fetchContenedor.mock.calls.filter(([entrada]) => entrada.method === 'POST'),
+      ).toHaveLength(2),
+    );
+    await waitFor(() =>
+      expect(
+        within(dialogo).queryByRole('button', { name: 'Reintentar registro' }),
+      ).not.toBeInTheDocument(),
+    );
     expect(
-      await within(dialogo).findByText('No se pudo confirmar el registro'),
+      within(dialogo).getByText(
+        'No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.',
+      ),
     ).toBeInTheDocument();
-    expect(
-      within(dialogo).queryByRole('button', { name: /registrar conclusión/i }),
-    ).not.toBeInTheDocument();
 
     const envios = fetchContenedor.mock.calls.filter(([entrada]) => entrada.method === 'POST');
-    expect(envios).toHaveLength(1);
+    expect(envios).toHaveLength(2);
   });
 });

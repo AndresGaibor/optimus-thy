@@ -1,34 +1,46 @@
 import { useParams } from 'react-router-dom';
-import { PageHeader } from '../../design-system';
+import { Callout, PageHeader } from '../../design-system';
 import {
   CargandoPaciente,
   PacienteNoDisponible,
   PacienteSinCasos,
-  SeleccionandoCaso,
 } from './inferencia/EstadosDelPaciente';
+import { SeleccionCasos } from './inferencia/SeleccionCasos';
 import { SelectorPaciente } from './inferencia/SelectorPaciente';
 import { VistaDelCaso } from './inferencia/VistaDelCaso';
 import { useInferenciaPaciente } from './useInferenciaPaciente';
 
 function InferenciaDePaciente({ pacienteId }: { pacienteId: string }) {
-  const { paciente, cargando, error, casos, casoSeleccionado, cambiarCaso, recargar } =
+  const { paciente, cargando, error, errorCaso, casos, casoSeleccionado, cambiarCaso, recargar } =
     useInferenciaPaciente(pacienteId);
-
-  if (cargando) return <CargandoPaciente />;
-  if (paciente === null) return <PacienteNoDisponible mensaje={error} onReintentar={recargar} />;
-  if (casos.length === 0) return <PacienteSinCasos paciente={paciente} onCasoCreado={recargar} />;
-  if (casoSeleccionado === null) return <SeleccionandoCaso />;
 
   return (
     <section className="space-y-4">
       <PageHeader title="Análisis de IA" />
-      <VistaDelCaso
-        key={casoSeleccionado.id}
-        paciente={paciente}
-        casoSeleccionado={casoSeleccionado}
-        casos={casos}
-        onCambiarCaso={cambiarCaso}
-      />
+      {cargando ? <CargandoPaciente /> : null}
+      {!cargando && paciente === null ? (
+        <PacienteNoDisponible mensaje={error} onReintentar={recargar} />
+      ) : null}
+      {!cargando && paciente !== null && errorCaso ? (
+        <Callout tone="danger" title="Contexto de caso no válido" role="alert">
+          {errorCaso}
+        </Callout>
+      ) : null}
+      {!cargando && paciente !== null && casos.length === 0 ? (
+        <PacienteSinCasos paciente={paciente} onCasoCreado={recargar} />
+      ) : null}
+      {!cargando && paciente !== null && casos.length > 0 && casoSeleccionado === null ? (
+        <SeleccionCasos casos={casos} onAbrir={cambiarCaso} />
+      ) : null}
+      {!cargando && paciente !== null && casoSeleccionado !== null ? (
+        <VistaDelCaso
+          key={casoSeleccionado.id}
+          paciente={paciente}
+          casoSeleccionado={casoSeleccionado}
+          casos={casos}
+          onCambiarCaso={cambiarCaso}
+        />
+      ) : null}
     </section>
   );
 }

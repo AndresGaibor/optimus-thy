@@ -94,7 +94,7 @@ export function DialogoVisor({
     <Dialog
       open={abierto}
       onOpenChange={onOpenChange}
-      title="Visor de ecografías"
+      title={desdeCaso ? 'Gestionar ecografías' : 'Visor de ecografías'}
       description="Ecografía del caso en modo de solo lectura. Los ajustes no modifican la imagen almacenada."
       hideHeader
       className="visor-shell visor-clinical"

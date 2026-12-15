@@ -71,6 +71,8 @@ export async function listarPacientes(params?: {
   limite?: number;
   desplazamiento?: number;
   incluir_archivados?: boolean;
+  orden?: 'codigo' | 'creado_en';
+  direccion?: 'asc' | 'desc';
 }): Promise<ApiResult<ListaPacientes>> {
   const query: Record<string, string | number | boolean> = {};
   if (params?.q && params.q.trim() !== '') {
@@ -85,9 +87,15 @@ export async function listarPacientes(params?: {
   if (typeof params?.incluir_archivados === 'boolean') {
     query.incluir_archivados = params.incluir_archivados;
   }
+  const queryOrdenada = query as typeof query & {
+    orden?: 'codigo' | 'creado_en';
+    direccion?: 'asc' | 'desc';
+  };
+  if (params?.orden) queryOrdenada.orden = params.orden;
+  if (params?.direccion) queryOrdenada.direccion = params.direccion;
   const { data, error, response } = await client.GET('/pacientes', {
     params: {
-      query,
+      query: queryOrdenada as never,
     },
   });
 
@@ -166,7 +174,7 @@ export async function obtenerPaciente(id: string): Promise<ApiResult<PacienteDet
 
   if (error !== undefined && response) {
     const status = response.status;
-    if (esErrorStatus(status)) {
+    if (status === 401 || esErrorStatus(status)) {
       return { ok: false, status, error };
     }
     return { ok: false, status: 422, error };
@@ -174,7 +182,7 @@ export async function obtenerPaciente(id: string): Promise<ApiResult<PacienteDet
 
   if (response) {
     const status = response.status;
-    if (esErrorStatus(status)) {
+    if (status === 401 || esErrorStatus(status)) {
       return { ok: false, status };
     }
     return { ok: false, status: 422 };

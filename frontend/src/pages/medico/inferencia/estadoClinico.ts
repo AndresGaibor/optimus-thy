@@ -57,7 +57,7 @@ export function estadoClinico({
   if (preparando) {
     return {
       clave: 'enviando',
-      titulo: 'Enviando la solicitud',
+      titulo: 'Enviando solicitud…',
       tono: 'info',
       detalle: 'Espera la confirmación del servidor; no se enviará dos veces.',
       hayResultado,
@@ -66,7 +66,7 @@ export function estadoClinico({
   if (estadoTrabajo === 'pendiente') {
     return {
       clave: 'en_cola',
-      titulo: 'En espera de procesamiento',
+      titulo: 'Análisis en espera',
       tono: 'info',
       detalle: 'La solicitud está en cola. El resultado aparecerá en este panel al completarse.',
       hayResultado,
@@ -84,17 +84,17 @@ export function estadoClinico({
   if (estadoTrabajo === 'sin_confirmar') {
     return {
       clave: 'consulta_fallida',
-      titulo: 'Estado sin confirmar',
+      titulo: 'No se pudo comprobar el estado del análisis',
       tono: 'warning',
       detalle:
-        'No se pudo consultar el trabajo. No es un fallo del análisis: reintenta la consulta antes de iniciar otro.',
+        'La consulta falló; el trabajo puede seguir en el servidor. Reintenta la consulta antes de iniciar otro.',
       hayResultado,
     };
   }
   if (estadoTrabajo === 'error') {
     return {
       clave: 'error',
-      titulo: 'El análisis no se pudo completar',
+      titulo: 'El nuevo análisis no se completó',
       tono: 'danger',
       detalle: errorConsulta ?? 'Revisa el estado del servicio de IA e inténtalo de nuevo.',
       hayResultado,
@@ -111,9 +111,9 @@ export function estadoClinico({
   }
   return {
     clave: 'sin_analizar',
-    titulo: 'Ecografía sin analizar',
+    titulo: 'Esta ecografía aún no tiene análisis de IA',
     tono: 'neutral',
-    detalle: 'La ecografía elegida está lista para analizar.',
+    detalle: 'Esta ecografía aún no tiene análisis de IA',
     hayResultado: false,
   };
 }

@@ -11,7 +11,12 @@ vi.mock('../api/casos', () => ({ obtenerCaso: vi.fn() }));
 vi.mock('../api/consentimientos', () => ({ listarConsentimientos: vi.fn() }));
 vi.mock('../api/imagenes', () => ({ listarImagenes: vi.fn(), subirImagen: vi.fn() }));
 vi.mock('../api/resultados', () => ({ listarResultados: vi.fn() }));
-vi.mock('../api/trabajos', () => ({ encolarInferencia: vi.fn(), consultarTrabajo: vi.fn() }));
+vi.mock('../api/trabajos', () => ({
+  encolarInferencia: vi.fn(),
+  consultarTrabajo: vi.fn(),
+  EncoladoInseguroError: class EncoladoInseguroError extends Error {},
+  nuevaClaveIdempotencia: vi.fn(() => 'clave-clinica-0001'),
+}));
 
 const encolar = vi.mocked(encolarInferencia);
 const consultar = vi.mocked(consultarTrabajo);

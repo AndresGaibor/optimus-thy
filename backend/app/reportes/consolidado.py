@@ -62,7 +62,13 @@ def construir_consolidado(
         Paragraph("Resumen de inferencias", estilos["subtitulo"]),
         _tabla(
             [
-                ["Fecha", "Modelo y versión", "Resultado", "Confianza", "Nódulos"],
+                [
+                    "Fecha",
+                    "Modelo y versión",
+                    "Clasificación del modelo",
+                    "Puntuación global",
+                    "Nódulos",
+                ],
                 *[
                     [
                         _fecha(f.creado_en),
@@ -93,8 +99,8 @@ def construir_consolidado(
                                 f"{_texto(inferencia.modelo_ia.version)}"
                             ),
                         ],
-                        ["Resultado", _etiqueta(inferencia.resultado)],
-                        ["Confianza", _porcentaje(inferencia.confianza)],
+                        ["Clasificación del modelo", _etiqueta(inferencia.resultado)],
+                        ["Puntuación de la clase global", _porcentaje(inferencia.confianza)],
                     ]
                 ),
                 Spacer(1, 4 * mm),
@@ -105,7 +111,13 @@ def construir_consolidado(
             story.append(
                 _tabla(
                     [
-                        ["N.º", "Clase", "Confianza", "Prob. benigno", "Prob. maligno"],
+                        [
+                            "N.º",
+                            "Clase",
+                            "Puntuación de detección",
+                            "Clase benigno",
+                            "Clase maligno",
+                        ],
                         *[
                             [
                                 str(n.indice),

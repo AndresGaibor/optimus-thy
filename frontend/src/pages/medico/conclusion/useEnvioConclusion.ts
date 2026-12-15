@@ -1,57 +1,32 @@
-import { useState, type MutableRefObject } from 'react';
+import { useRef, useState } from 'react';
 import {
   consultarDecision,
+  DecisionAccesoError,
   DecisionExistenteError,
   DecisionRegistroInciertoError,
   registrarDecision,
-  type DecisionRegistrada,
 } from '../../../api/decisiones';
-import type { CategoriaConclusion, Errores, InferenciaResumen, Paso } from './compartidos';
+import type { ParametrosEnvio } from './tiposEnvio';
 import { validarConclusion } from './validacion';
 
-interface ParametrosEnvio {
-  inferencia: InferenciaResumen;
-  categoria: CategoriaConclusion | '';
-  nota: string;
-  incierto: boolean;
-  generacion: MutableRefObject<number>;
-  enviandoRef: MutableRefObject<boolean>;
-  cargarDecision: () => Promise<void>;
-  onRegistrada?: ((decision: DecisionRegistrada) => void) | undefined;
-  onAbiertaChange: (abierta: boolean) => void;
-  onIncierto?: ((casoId: string, inferenciaId: string, incierto: boolean) => void) | undefined;
-  setPaso: (paso: Paso) => void;
-  setDecision: (decision: DecisionRegistrada | null) => void;
-  setIncierto: (incierto: boolean) => void;
-  setErrores: (errores: Errores) => void;
-}
-
-/**
- * Registro de la conclusión médica y sus desenlaces inciertos.
- *
- * ## Cuándo usarlo
- * En la conclusión de una inferencia, para confirmar el envío y resolver los conflictos del servidor.
- * ## Cuándo no usarlo
- * Para consultar decisiones existentes; eso corresponde a `cargarDecision` del contenedor.
- * ## Anatomía
- * Estado de envío y de error, más `enviar`, que valida, registra y distingue decisión existente,
- * registro incierto y error definitivo.
- * ## Accesibilidad
- * No renderiza controles; el error de envío se anuncia desde la vista de la conclusión.
- * ## Responsive
- * No aplica estilos.
- */
+/** Envío validado de conclusión y reconciliación cuando la respuesta es incierta. */
 export function useEnvioConclusion({
   inferencia,
   categoria,
   nota,
   incierto,
+  puedeRegistrar,
+  reintentoUsado,
+  reintentoDisponible,
+  setReintentoDisponible,
   generacion,
   enviandoRef,
   cargarDecision,
   onRegistrada,
   onAbiertaChange,
   onIncierto,
+  onReintentoIncierto,
+  setErrorAcceso,
   setPaso,
   setDecision,
   setIncierto,
@@ -59,24 +34,35 @@ export function useEnvioConclusion({
 }: ParametrosEnvio) {
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState(false);
+  const reintentoUsadoRef = useRef(reintentoUsado);
+  reintentoUsadoRef.current = reintentoUsado;
 
   function resolverIncierto() {
     setIncierto(true);
+    setReintentoDisponible(!reintentoUsadoRef.current);
     setPaso('confirmacion');
     onIncierto?.(inferencia.caso_id, inferencia.id, true);
   }
 
   async function enviar() {
-    if (!categoria || enviandoRef.current || incierto) return;
+    if (!puedeRegistrar || !categoria || enviandoRef.current || (incierto && !reintentoDisponible))
+      return;
     const pendientes = validarConclusion(categoria, nota);
     if (Object.keys(pendientes).length > 0) {
       setErrores(pendientes);
       setPaso('formulario');
       return;
     }
+    if (incierto) {
+      setReintentoDisponible(false);
+      reintentoUsadoRef.current = true;
+      onReintentoIncierto?.();
+      setIncierto(false);
+    }
     enviandoRef.current = true;
     setEnviando(true);
     setErrorEnvio(false);
+    setErrorAcceso(null);
     const solicitud = generacion.current;
     try {
       const registrada = await registrarDecision(inferencia.caso_id, inferencia.id, {
@@ -97,11 +83,20 @@ export function useEnvioConclusion({
       setEnviando(false);
       enviandoRef.current = false;
       if (error instanceof DecisionExistenteError) {
+        setIncierto(true);
+        onIncierto?.(inferencia.caso_id, inferencia.id, true);
         await cargarDecision();
+        return;
+      }
+      if (error instanceof DecisionAccesoError) {
+        setErrorAcceso(error.status);
+        setPaso('confirmacion');
         return;
       }
       if (!(error instanceof DecisionRegistroInciertoError)) {
         setErrorEnvio(true);
+        setIncierto(false);
+        onIncierto?.(inferencia.caso_id, inferencia.id, false);
         setPaso('confirmacion');
         return;
       }
@@ -117,8 +112,16 @@ export function useEnvioConclusion({
         setIncierto(false);
         onIncierto?.(inferencia.caso_id, inferencia.id, false);
         onRegistrada?.(encontrada);
-      } catch {
-        if (solicitud === generacion.current) resolverIncierto();
+      } catch (errorConsulta) {
+        if (solicitud !== generacion.current) return;
+        if (errorConsulta instanceof DecisionAccesoError) {
+          setErrorAcceso(errorConsulta.status);
+          setPaso('confirmacion');
+          setIncierto(true);
+          onIncierto?.(inferencia.caso_id, inferencia.id, true);
+          return;
+        }
+        resolverIncierto();
       }
     }
   }

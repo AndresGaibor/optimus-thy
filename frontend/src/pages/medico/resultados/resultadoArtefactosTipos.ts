@@ -4,15 +4,12 @@ import type { NoduloInferencia } from '../../../api/resultados';
 export type TipoArtefacto = 'original' | 'hallazgos' | 'superposicion' | 'mascara' | 'mgac';
 
 export const ETIQUETAS: Record<TipoArtefacto, string> = {
-  original: 'Original',
-  hallazgos: 'Con hallazgos de IA',
-  superposicion: 'Superposición del modelo',
+  original: 'Original (sin anotaciones)',
+  hallazgos: 'Hallazgos de IA (original + cajas SVG verificadas)',
+  superposicion: 'Superposición del modelo (PNG generado)',
   mascara: 'Máscara de segmentación',
   mgac: 'Contorno de segmentación',
 };
-
-export const PRIMARIAS: TipoArtefacto[] = ['original', 'hallazgos'];
-export const AVANZADAS: TipoArtefacto[] = ['superposicion', 'mascara', 'mgac'];
 
 /** URL firmada del recurso; `null` cuando esa representación no existe. */
 export function urlDe(

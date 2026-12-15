@@ -4,6 +4,7 @@ import type { Inferencia } from '../../../api/resultados';
 import { Badge, Button, Callout, Spinner } from '../../../design-system';
 import { ConclusionMedica } from '../ConclusionMedica';
 import { CATEGORIAS } from '../conclusion/compartidos';
+import { IdentificacionConclusion } from '../conclusion/IdentificacionConclusion';
 import { partesFechaHora } from '../resultadosFormato';
 import { useConclusionMedica } from './useConclusionMedica';
 
@@ -11,19 +12,14 @@ interface ResultadoConclusionProps {
   inferencia: Inferencia;
   casoId: string;
   contexto?: string | undefined;
+  bloqueado?: boolean;
+  contextoVerificado?: boolean;
   /** Refresca el listado del caso tras confirmar la persistencia. */
   onRegistrada?: (() => void | Promise<void>) | undefined;
 }
-
-/**
- * Superficie independiente para la conclusión médica de la inferencia.
- *
- * Conserva en memoria el estado incierto por caso e inferencia para que el
- * diálogo consulte la decisión real al reabrir. Si se abandona la página, ese
- * estado se pierde y solo el servidor puede resolverlo.
- */
 export function ResultadoConclusion(props: ResultadoConclusionProps) {
   const [inciertos, setInciertos] = useState<Set<string>>(() => new Set());
+  const [reintentosUsados, setReintentosUsados] = useState<Set<string>>(() => new Set());
 
   const marcarIncierto = useCallback((caso: string, inferenciaId: string, valor: boolean) => {
     const clave = `${caso}::${inferenciaId}`;
@@ -35,6 +31,11 @@ export function ResultadoConclusion(props: ResultadoConclusionProps) {
       return siguiente;
     });
   }, []);
+  const marcarReintento = useCallback((clave: string) => {
+    setReintentosUsados((anteriores) =>
+      anteriores.has(clave) ? anteriores : new Set(anteriores).add(clave),
+    );
+  }, []);
 
   const clave = `${props.casoId}::${props.inferencia.id}`;
   return (
@@ -43,35 +44,45 @@ export function ResultadoConclusion(props: ResultadoConclusionProps) {
       {...props}
       inciertoInicial={inciertos.has(clave)}
       marcarIncierto={marcarIncierto}
+      reintentoUsadoInicial={reintentosUsados.has(clave)}
+      onReintentoIncierto={() => marcarReintento(clave)}
     />
   );
 }
-
 interface ConclusionSeleccionadaProps extends ResultadoConclusionProps {
   inciertoInicial: boolean;
   marcarIncierto: (caso: string, inferenciaId: string, valor: boolean) => void;
+  reintentoUsadoInicial: boolean;
+  onReintentoIncierto: () => void;
 }
-
-/** Reinicia la consulta y el diálogo al cambiar de inferencia; conserva la incertidumbre en el padre. */
 function ConclusionSeleccionada({
   inferencia,
   casoId,
   contexto,
+  bloqueado = false,
+  contextoVerificado = true,
   onRegistrada,
   inciertoInicial,
   marcarIncierto,
+  reintentoUsadoInicial,
+  onReintentoIncierto,
 }: ConclusionSeleccionadaProps) {
-  const { decision, cargando, error, recargar, actualizar } = useConclusionMedica(
+  const { decision, cargando, error, errorAcceso, recargar, actualizar } = useConclusionMedica(
     casoId,
     inferencia.id,
   );
   const [abierta, setAbierta] = useState(false);
   const [inicial, setInicial] = useState<DecisionRegistrada | null>(null);
   const [aviso, setAviso] = useState(false);
-  const abrir = useCallback((valorInicial: DecisionRegistrada | null) => {
-    setInicial(valorInicial);
-    setAbierta(true);
-  }, []);
+  const puedeAbrir = !bloqueado && contextoVerificado && !cargando && !error;
+  const abrir = useCallback(
+    (valorInicial: DecisionRegistrada | null) => {
+      if (bloqueado || !contextoVerificado || cargando || error) return;
+      setInicial(valorInicial);
+      setAbierta(true);
+    },
+    [bloqueado, contextoVerificado, cargando, error],
+  );
 
   const alCerrar = useCallback(
     (siguiente: boolean) => {
@@ -87,7 +98,7 @@ function ConclusionSeleccionada({
     : error
       ? { texto: 'Revisión sin verificar', tono: 'neutral' as const }
       : decision
-        ? { texto: 'Revisado', tono: 'success' as const }
+        ? { texto: 'Conclusión registrada', tono: 'success' as const }
         : { texto: 'Revisión pendiente', tono: 'warning' as const };
 
   return (
@@ -105,13 +116,32 @@ function ConclusionSeleccionada({
           </div>
         </div>
         {decision ? (
-          <Button variant="outline" size="sm" onClick={() => abrir(decision)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!puedeAbrir}
+            onClick={() => abrir(decision)}
+          >
             Ver conclusión
           </Button>
         ) : null}
       </div>
 
       {contexto ? <p className="text-small text-muted-foreground">{contexto}</p> : null}
+      <IdentificacionConclusion
+        casoId={casoId}
+        inferenciaId={inferencia.id}
+        imagenId={inferencia.imagen_id}
+      />
+      {!contextoVerificado ? (
+        <Callout tone="danger" title="No se pudo verificar el contexto clínico." role="alert">
+          Confirma el caso y la inferencia antes de registrar una conclusión.
+        </Callout>
+      ) : bloqueado ? (
+        <Callout tone="warning" title="Conclusión bloqueada" role="status">
+          La correlación clínica aún no está confirmada.
+        </Callout>
+      ) : null}
 
       {aviso ? (
         <Callout tone="success" title="Conclusión registrada" role="status">
@@ -126,10 +156,18 @@ function ConclusionSeleccionada({
       ) : error ? (
         <Callout tone="danger" title="No se pudo consultar la conclusión" role="alert">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>No se pudo comprobar si esta inferencia ya tiene una conclusión.</span>
-            <Button variant="secondary" size="sm" onClick={recargar}>
-              Reintentar
-            </Button>
+            <span>
+              {errorAcceso === 403
+                ? 'No tienes permiso para realizar esta acción'
+                : errorAcceso === 401
+                  ? 'Tu sesión ha expirado.'
+                  : 'No se pudo comprobar si esta inferencia ya tiene una conclusión.'}
+            </span>
+            {errorAcceso === null ? (
+              <Button variant="secondary" size="sm" onClick={recargar}>
+                Reintentar
+              </Button>
+            ) : null}
           </div>
         </Callout>
       ) : decision ? (
@@ -151,27 +189,31 @@ function ConclusionSeleccionada({
             Registra tu criterio clínico de forma independiente del modelo.
           </p>
           <div>
-            <Button onClick={() => abrir(null)}>Registrar conclusión</Button>
+            <Button disabled={!puedeAbrir} onClick={() => abrir(null)}>
+              Registrar conclusión
+            </Button>
           </div>
         </div>
       )}
 
-      {abierta ? (
-        <ConclusionMedica
-          abierta
-          onAbiertaChange={alCerrar}
-          inferencia={{ ...inferencia, caso_id: casoId }}
-          decisionInicial={inicial}
-          inciertoInicial={inciertoInicial}
-          onIncierto={marcarIncierto}
-          onRegistrada={(registrada) => {
-            actualizar(registrada);
-            marcarIncierto(casoId, inferencia.id, false);
-            setAviso(true);
-            void onRegistrada?.();
-          }}
-        />
-      ) : null}
+      <ConclusionMedica
+        abierta={abierta}
+        bloqueado={bloqueado}
+        contextoVerificado={contextoVerificado}
+        onAbiertaChange={alCerrar}
+        inferencia={{ ...inferencia, caso_id: casoId }}
+        decisionInicial={inicial}
+        inciertoInicial={inciertoInicial}
+        reintentoUsadoInicial={reintentoUsadoInicial}
+        onReintentoIncierto={onReintentoIncierto}
+        onIncierto={marcarIncierto}
+        onRegistrada={(registrada) => {
+          actualizar(registrada);
+          marcarIncierto(casoId, inferencia.id, false);
+          setAviso(true);
+          void onRegistrada?.();
+        }}
+      />
     </section>
   );
 }

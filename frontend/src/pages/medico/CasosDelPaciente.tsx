@@ -6,11 +6,18 @@ import { fechaCorta } from '../../lib/fecha';
 export interface CasoResumen {
   id: string;
   codigo: string;
+  paciente_id: string;
   creado_en: string;
 }
 
-/** Casos del paciente como lista compacta con acceso a cada caso. */
-export function CasosDelPaciente({ casos }: { casos: CasoResumen[] }) {
+/** Casos del paciente con accesos al caso y, cuando procede, al análisis exacto. */
+export function CasosDelPaciente({
+  casos,
+  puedeAnalizar = true,
+}: {
+  casos: CasoResumen[];
+  puedeAnalizar?: boolean;
+}) {
   if (casos.length === 0) {
     return (
       <EmptyState
@@ -37,12 +44,24 @@ export function CasosDelPaciente({ casos }: { casos: CasoResumen[] }) {
               </p>
             </div>
           </div>
-          <Button asChild variant="ghost" size="sm" className="shrink-0 text-primary">
-            <Link to={`/medico/casos/${caso.id}`} aria-label={`Abrir caso ${caso.codigo}`}>
-              Abrir caso
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-1">
+            {puedeAnalizar ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link
+                  to={`/medico/pacientes/${caso.paciente_id}/inferencia?caso=${encodeURIComponent(caso.id)}`}
+                  aria-label={`Abrir análisis del caso ${caso.codigo}`}
+                >
+                  Abrir análisis
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="ghost" size="sm" className="text-primary">
+              <Link to={`/medico/casos/${caso.id}`} aria-label={`Abrir caso ${caso.codigo}`}>
+                Abrir caso
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Link>
+            </Button>
+          </div>
         </li>
       ))}
     </ul>

@@ -28,11 +28,15 @@ AVISO = (
     "Este reporte es apoyo al diagnóstico y no lo sustituye. "
     "La decisión clínica es del profesional tratante."
 )
-LEYENDA_NORMAL = "«Normal» significa «sin nódulo detectado»."
+ACLARACION_SIN_NODULOS = (
+    "La ausencia de nódulos detectados por el modelo no confirma ausencia de enfermedad."
+)
+# Alias de compatibilidad para consumidores existentes del módulo.
+LEYENDA_NORMAL = ACLARACION_SIN_NODULOS
 ETIQUETAS = {
-    "maligno": "Maligno",
-    "benigno": "Benigno",
-    "sin_nodulo": "Normal (sin nódulo detectado)",
+    "maligno": "IA: maligno",
+    "benigno": "IA: benigno",
+    "sin_nodulo": "IA: sin nódulos detectados",
 }
 
 
@@ -171,9 +175,9 @@ def construir_reporte(
         Paragraph("Resultado", estilos["seccion"]),
         _tabla(
             [
-                ["Resultado", _etiqueta(inferencia.resultado)],
-                ["Confianza", _porcentaje(inferencia.confianza)],
-                ["Nódulos", str(len(inferencia.nodulos))],
+                ["Clasificación del modelo", _etiqueta(inferencia.resultado)],
+                ["Puntuación de la clase global", _porcentaje(inferencia.confianza)],
+                ["Nódulos detectados", str(len(inferencia.nodulos))],
                 ["Huella de modelos", _texto(inferencia.huella_modelos)],
             ],
             anchos=[45 * mm, 120 * mm],
@@ -201,12 +205,21 @@ def construir_reporte(
             [
                 Paragraph("Nódulos", estilos["seccion"]),
                 _tabla(
-                    [["#", "Clase", "Confianza", "P benigno", "P maligno", "Caja (x, y, w, h)"]]
+                    [
+                        [
+                            "#",
+                            "Clase",
+                            "Puntuación de detección",
+                            "Clase benigno",
+                            "Clase maligno",
+                            "Caja (x, y, w, h)",
+                        ]
+                    ]
                     + [
                         _fila(nodulo)
                         for nodulo in sorted(inferencia.nodulos, key=lambda fila: fila.indice)
                     ],
-                    anchos=[8 * mm, 25 * mm, 22 * mm, 22 * mm, 22 * mm, 66 * mm],
+                    anchos=[8 * mm, 20 * mm, 36 * mm, 22 * mm, 22 * mm, 57 * mm],
                 ),
             ]
         )

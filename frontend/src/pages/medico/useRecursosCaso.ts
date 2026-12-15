@@ -47,7 +47,7 @@ export function useRecursosCaso(casoId: string) {
   }, [casoId]);
   const cargarImagenes = useCallback(async () => {
     const actual = ++peticiones.current.imagenes;
-    if (casoId === '') return;
+    if (casoId === '') return false;
     setCargandoImagenes(true);
     setErrorImagenes(null);
     try {

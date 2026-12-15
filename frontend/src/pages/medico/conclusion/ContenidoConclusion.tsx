@@ -8,9 +8,11 @@ import type { CategoriaConclusion, Errores, InferenciaResumen, Paso } from './co
 
 interface ContenidoConclusionProps {
   paso: Paso;
+  puedeRegistrar: boolean;
   decision: DecisionRegistrada | null;
   errorConsulta: boolean;
   errorEnvio: boolean;
+  errorAcceso: 401 | 403 | 404 | null;
   incierto: boolean;
   inferencia: InferenciaResumen;
   resultado: ClasificacionResultado;
@@ -26,9 +28,11 @@ interface ContenidoConclusionProps {
 /** Cuerpo del diálogo para cada paso del flujo de conclusión. */
 export function ContenidoConclusion({
   paso,
+  puedeRegistrar,
   decision,
   errorConsulta,
   errorEnvio,
+  errorAcceso,
   incierto,
   inferencia,
   resultado,
@@ -43,13 +47,18 @@ export function ContenidoConclusion({
   if (paso === 'consulta') {
     return errorConsulta ? (
       <Callout tone="danger" title="No se pudo consultar la conclusión">
-        No se pudo comprobar si esta inferencia ya tiene una conclusión. Reintenta y no registres
-        una nueva hasta resolver el estado.
-        <div className="mt-3">
-          <Button variant="outline" size="sm" onClick={onConsultar}>
-            Reintentar
-          </Button>
-        </div>
+        {errorAcceso === 403
+          ? 'No tienes permiso para realizar esta acción'
+          : errorAcceso === 401
+            ? 'Tu sesión ha expirado.'
+            : 'No se pudo comprobar si esta inferencia ya tiene una conclusión. Reintenta y no registres una nueva hasta resolver el estado.'}
+        {errorAcceso === null ? (
+          <div className="mt-3">
+            <Button variant="outline" size="sm" onClick={onConsultar}>
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
       </Callout>
     ) : (
       <Spinner size="lg" label="Consultando la conclusión" />
@@ -60,23 +69,49 @@ export function ContenidoConclusion({
   }
   if (paso === 'formulario') {
     return (
-      <FormularioConclusion
-        inferencia={inferencia}
-        resultado={resultado}
-        categoria={categoria}
-        nota={nota}
-        errores={errores}
-        onCategoriaChange={onCategoriaChange}
-        onNotaChange={onNotaChange}
-      />
+      <>
+        {!puedeRegistrar ? (
+          <Callout tone="warning" title="No se pudo verificar el contexto clínico." role="alert">
+            No se puede continuar hasta confirmar el caso y la inferencia.
+          </Callout>
+        ) : null}
+        <FormularioConclusion
+          inferencia={inferencia}
+          resultado={resultado}
+          categoria={categoria}
+          nota={nota}
+          errores={errores}
+          onCategoriaChange={onCategoriaChange}
+          onNotaChange={onNotaChange}
+        />
+      </>
     );
   }
   return (
     <>
-      {incierto ? (
-        <Callout tone="danger" title="No se pudo confirmar el registro">
-          No se pudo verificar si la conclusión llegó al servidor. No se reenviará automáticamente;
-          al cerrar, consulta de nuevo el estado de la inferencia.
+      {errorAcceso === 403 ? (
+        <>
+          <Callout tone="danger" title="No tienes permiso para realizar esta acción" role="alert" />
+          {incierto ? (
+            <Callout tone="danger" title="No se pudo confirmar el guardado." role="alert">
+              No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.
+            </Callout>
+          ) : null}
+        </>
+      ) : errorAcceso === 401 ? (
+        <>
+          <Callout tone="danger" title="Tu sesión ha expirado." role="alert" />
+          {incierto ? (
+            <Callout tone="danger" title="No se pudo confirmar el guardado." role="alert">
+              No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.
+            </Callout>
+          ) : null}
+        </>
+      ) : errorAcceso === 404 ? (
+        <Callout tone="danger" title="No se pudo encontrar el caso o la inferencia." role="alert" />
+      ) : incierto ? (
+        <Callout tone="danger" title="No se pudo confirmar el guardado." role="alert">
+          No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.
         </Callout>
       ) : errorEnvio ? (
         <Callout tone="danger" title="No se pudo registrar la conclusión">

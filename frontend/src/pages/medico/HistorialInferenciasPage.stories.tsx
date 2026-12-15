@@ -102,7 +102,7 @@ export const ConInferencias: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const tabla = await canvas.findByRole('table');
-    await within(tabla).findByText('Maligno');
+    await within(tabla).findByText('IA: maligno');
     await within(tabla).findAllByText('PAC-0001');
     await within(tabla).findAllByText('CASO-0001');
   },
@@ -167,7 +167,7 @@ export const PorCaso: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText('Consulta las inferencias registradas para este caso clínico.');
     const tabla = await canvas.findByRole('table');
-    await within(tabla).findByText('Maligno');
+    await within(tabla).findByText('IA: maligno');
     await canvas.findByRole('link', { name: 'Volver al caso' });
   },
 };

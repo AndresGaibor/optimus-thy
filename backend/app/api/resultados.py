@@ -11,8 +11,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime, time, timedelta
-from typing import Annotated, Any
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
@@ -25,7 +25,9 @@ from app.auth.deps import SesionActual, requiere_permiso
 from app.db import session_dep
 from app.models.fichas import Caso
 from app.models.imagenes import DecisionMedica, Imagen, Inferencia, Nodulo
+from app.models.pacientes import Paciente
 from app.storage.s3 import ObjectStorage, StorageError, get_storage
+from app.tiempo import fin_dia_exclusivo_utc, inicio_dia_utc
 
 router = APIRouter(tags=["resultados"])
 
@@ -258,10 +260,17 @@ def listar_resultados_guardados(
     desde: Annotated[date | None, Query()] = None,
     hasta: Annotated[date | None, Query()] = None,
     clase: Annotated[str | None, Query(pattern="^(benigno|maligno|sin_nodulo)$")] = None,
+    revision: Annotated[str | None, Query(pattern="^(pendiente|revisada)$")] = None,
+    orden: Literal["creado_en", "resultado", "revisada", "paciente"] = "creado_en",
+    direccion: Literal["asc", "desc"] = "desc",
     limite: Annotated[int, Query(ge=1)] = 25,
     desplazamiento: Annotated[int, Query(ge=0)] = 0,
 ) -> ResultadosGuardadosOut | JSONResponse:
-    """Resultados guardados de la institución con filtros combinables (HU-081)."""
+    """Resultados de la institución; ``revisada`` indica decisión médica persistida.
+
+    ``confianza`` es confianza global de la clase ganadora; la confianza del
+    detector corresponde a cada nódulo y ninguna expresa riesgo clínico.
+    """
     if desde and hasta and desde > hasta:
         return _error(
             request,
@@ -273,6 +282,7 @@ def listar_resultados_guardados(
         db.query(Inferencia)
         .join(Imagen, Inferencia.imagen_id == Imagen.id)
         .join(Caso, Imagen.caso_id == Caso.id)
+        .join(Paciente, Caso.paciente_id == Paciente.id)
         .filter(Caso.institucion_id == actual.usuario.institucion_id)
         .options(
             joinedload(Inferencia.modelo_ia),
@@ -291,19 +301,27 @@ def listar_resultados_guardados(
             )
         consulta = consulta.filter(Caso.paciente_id == paciente_id)
     if desde:
-        consulta = consulta.filter(
-            Inferencia.creado_en >= datetime.combine(desde, time.min, tzinfo=UTC)
-        )
+        consulta = consulta.filter(Inferencia.creado_en >= inicio_dia_utc(desde))
     if hasta:
-        consulta = consulta.filter(
-            Inferencia.creado_en < datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=UTC)
-        )
+        consulta = consulta.filter(Inferencia.creado_en < fin_dia_exclusivo_utc(hasta))
     if clase:
         consulta = consulta.filter(Inferencia.resultado == clase)
+    if revision == "revisada":
+        consulta = consulta.filter(Inferencia.decision_medica.has())
+    elif revision == "pendiente":
+        consulta = consulta.filter(~Inferencia.decision_medica.has())
 
     total = consulta.count()
+    columnas = {
+        "creado_en": Inferencia.creado_en,
+        "resultado": Inferencia.resultado,
+        "revisada": Inferencia.decision_medica.has(),
+        "paciente": Paciente.seudonimo.collate("C"),
+    }
+    columna = columnas[orden]
+    primaria = columna.asc() if direccion == "asc" else columna.desc()
     filas = (
-        consulta.order_by(Inferencia.creado_en.desc(), Inferencia.id)
+        consulta.order_by(primaria, Inferencia.id.asc())
         .offset(desplazamiento)
         .limit(min(limite, _LIMITE_MAXIMO))
         .all()

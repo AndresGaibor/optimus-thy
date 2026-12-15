@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InferenciaPacientePage } from '../pages/medico/InferenciaPacientePage';
 
@@ -51,12 +51,20 @@ function responderJson(cuerpo: unknown, status = 200): Response {
   });
 }
 
-function montarApp() {
+function montarApp(ruta = '/medico/pacientes/pac-demo/inferencia') {
+  function Ubicacion() {
+    const location = useLocation();
+    return <output aria-label="Ubicación actual">{location.pathname + location.search}</output>;
+  }
+
   return render(
-    <MemoryRouter initialEntries={['/medico/pacientes/pac-demo/inferencia']}>
-      <Routes>
-        <Route path="/medico/pacientes/:id/inferencia" element={<InferenciaPacientePage />} />
-      </Routes>
+    <MemoryRouter initialEntries={[ruta]}>
+      <>
+        <Ubicacion />
+        <Routes>
+          <Route path="/medico/pacientes/:id/inferencia" element={<InferenciaPacientePage />} />
+        </Routes>
+      </>
     </MemoryRouter>,
   );
 }
@@ -85,6 +93,12 @@ const RESULTADO = {
   ],
 };
 
+const RESULTADO_NUEVO = {
+  ...RESULTADO,
+  id: 'inferencia-nueva',
+  creado_en: '2026-03-19T10:20:00Z',
+};
+
 describe('espacio de inferencia del paciente', () => {
   let respuestaPaciente: { status: number; body: unknown };
   let imagenes: unknown[];
@@ -96,6 +110,7 @@ describe('espacio de inferencia del paciente', () => {
   let fallarConsentimientos: boolean;
   let provocarFalloResultados: boolean;
   let fallarResultados: boolean;
+  let resultadoNuevoCreado: boolean;
 
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -109,6 +124,7 @@ describe('espacio de inferencia del paciente', () => {
     fallarConsentimientos = false;
     provocarFalloResultados = false;
     fallarResultados = false;
+    resultadoNuevoCreado = false;
 
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -130,16 +146,27 @@ describe('espacio de inferencia del paciente', () => {
       if (url.endsWith('/casos/caso-demo')) return responderJson({ id: 'caso-demo' });
       if (url.endsWith('/trabajos') && metodo === 'POST') {
         return responderJson(
-          { id: 'trabajo-demo', tipo: 'inferencia', estado: estadoEncolado, intentos: 0 },
+          {
+            id: 'trabajo-demo',
+            tipo: 'inferencia',
+            estado: estadoEncolado,
+            inferencia_id: null,
+            intentos: 0,
+          },
           201,
         );
       }
       if (url.includes('/trabajos/')) {
         if (provocarFalloResultados && estadoConsulta === 'completado') fallarResultados = true;
+        if (estadoConsulta === 'completado' && !resultadoNuevoCreado) {
+          resultadoNuevoCreado = true;
+          resultados = [RESULTADO_NUEVO, ...resultados];
+        }
         return responderJson({
           id: 'trabajo-demo',
           tipo: 'inferencia',
           estado: estadoConsulta,
+          inferencia_id: estadoConsulta === 'completado' ? RESULTADO_NUEVO.id : null,
           intentos: 1,
           max_intentos: 3,
           error_detalle: errorConsulta,
@@ -157,52 +184,106 @@ describe('espacio de inferencia del paciente', () => {
   async function seleccionarPrimera() {
     const user = userEvent.setup();
     await screen.findByRole('heading', { name: 'Análisis de IA' });
-    await user.click(await screen.findByRole('button', { name: 'Seleccionar ecografía 1' }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Volver a analizar' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeEnabled(),
     );
     return user;
   }
 
-  it('habilita el análisis al elegir la ecografía', async () => {
+  async function iniciarNuevoAnalisis(user: UserEvent) {
+    await user.click(screen.getByRole('button', { name: 'Nuevo análisis' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Iniciar nuevo análisis' });
+    await user.click(within(dialogo).getByRole('button', { name: 'Iniciar nuevo análisis' }));
+  }
+
+  it('muestra el resultado verificado con la clasificación y puntuaciones canónicas', async () => {
     montarApp();
     const user = await seleccionarPrimera();
 
-    expect(screen.getByRole('heading', { name: 'Análisis completado' })).toBeInTheDocument();
-    expect(
-      await screen.findByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Nódulo 1')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Resultado de IA' })).toBeInTheDocument();
+    expect(screen.getByText('Clasificación del modelo: benigno')).toBeInTheDocument();
+    expect(screen.getByText(/Puntuación de la clase global/)).toBeInTheDocument();
+    expect(screen.getByText('Clase benigno:')).toBeInTheDocument();
+    expect(screen.getByText('Clase maligno:')).toBeInTheDocument();
+    expect(screen.getByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver informe e historial del caso' })).toHaveAttribute(
       'href',
       '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-demo',
     );
-    const iniciar = screen.getByRole('button', { name: 'Volver a analizar' });
-    expect(iniciar).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeEnabled();
     expect(
-      screen.getByRole('img', { name: 'Recurso original de la inferencia' }),
+      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
     ).toBeInTheDocument();
 
     expect(user).toBeDefined();
   });
 
-  it('selecciona sola la única ecografía del caso', async () => {
+  it('selecciona sola la única ecografía del caso sin miniatura redundante', async () => {
     montarApp();
     await screen.findByRole('heading', { name: 'Análisis de IA' });
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Volver a analizar' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeEnabled(),
     );
+    expect(screen.queryByRole('button', { name: /Seleccionar ecografía/ })).not.toBeInTheDocument();
   });
 
-  it('mantiene el botón deshabilitado sin una miniatura elegida', async () => {
+  it('exige elegir explícitamente entre varios casos', async () => {
+    respuestaPaciente = {
+      status: 200,
+      body: {
+        ...PACIENTE,
+        casos: [
+          ...PACIENTE.casos,
+          {
+            id: 'caso-2',
+            codigo: 'CASO-0002',
+            paciente_id: 'pac-demo',
+            paciente_codigo: 'PAC-0001',
+            creado_en: '2026-05-12T09:00:00Z',
+          },
+        ],
+      },
+    };
+    montarApp();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Selecciona el caso clínico' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('CASO-0001')).toBeInTheDocument();
+    expect(screen.getByText('CASO-0002')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Analizar ecografía' })).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /CASO-0001/ }));
+    await user.click(screen.getByRole('button', { name: 'Abrir caso seleccionado' }));
+    expect(await screen.findByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('?caso=caso-demo');
+    const solicitudesPaciente = vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.endsWith('/pacientes/pac-demo');
+    });
+    expect(solicitudesPaciente).toHaveLength(1);
+  });
+
+  it('no sustituye un deep link inválido por otro caso', async () => {
+    montarApp('/medico/pacientes/pac-demo/inferencia?caso=ajeno');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no pertenece a este paciente/i);
+    expect(screen.getByRole('heading', { name: 'Selecciona el caso clínico' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('caso=ajeno');
+    expect(screen.queryByRole('button', { name: 'Analizar ecografía' })).not.toBeInTheDocument();
+  });
+
+  it('mantiene el análisis deshabilitado sin una imagen elegida', async () => {
     imagenes = [IMAGEN, { ...IMAGEN, id: 'imagen-2' }];
     montarApp();
     await screen.findByRole('heading', { name: 'Análisis de IA' });
     await screen.findByRole('button', { name: 'Seleccionar ecografía 1' });
 
     expect(screen.getByRole('button', { name: 'Analizar ecografía' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Abrir visor' })).toBeDisabled();
+    expect(screen.queryByRole('heading', { name: 'Resultado de IA' })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Elige una ecografía/).length).toBeGreaterThan(0);
   });
 
   it('distingue el caso sin ecografías y sin inferencias', async () => {
@@ -210,10 +291,19 @@ describe('espacio de inferencia del paciente', () => {
     resultados = [];
     montarApp();
 
-    expect(await screen.findByText('Sin ecografías')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: 'Resultado del análisis' }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText('Este caso todavía no tiene ecografías')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Resultado de IA' })).not.toBeInTheDocument();
+  });
+
+  it('informa que la sesión expiró ante una respuesta 401', async () => {
+    respuestaPaciente = {
+      status: 401,
+      body: { error: { code: 'no_autenticado', message: 'mensaje interno' } },
+    };
+    montarApp();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión ha expirado.');
+    expect(screen.queryByText('mensaje interno')).not.toBeInTheDocument();
   });
 
   it('reintenta la carga del paciente y conserva el espacio', async () => {
@@ -228,8 +318,8 @@ describe('espacio de inferencia del paciente', () => {
     respuestaPaciente = { status: 200, body: PACIENTE };
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByRole('heading', { name: 'Análisis completado' })).toBeInTheDocument();
-    expect(screen.getByText('PAC-0001')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Resultado de IA' })).toBeInTheDocument();
+    expect(screen.getByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
   });
 
   it('no exige ni muestra el consentimiento para iniciar el análisis', async () => {
@@ -240,28 +330,47 @@ describe('espacio de inferencia del paciente', () => {
     expect(screen.queryByText(/consentimiento/i)).not.toBeInTheDocument();
   });
 
-  it('encola una imagen y muestra el estado real hasta completar', async () => {
+  it('encola una imagen y muestra el estado real hasta completar el trabajo correlacionado', async () => {
     montarApp();
     const user = await seleccionarPrimera();
-    await user.click(screen.getByRole('button', { name: 'Volver a analizar' }));
+    await iniciarNuevoAnalisis(user);
 
-    expect(await screen.findByText('En cola')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Volver a analizar' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Análisis en curso…' })).toBeDisabled();
-    expect(
-      await screen.findByRole('heading', { name: 'Análisis completado' }, { timeout: 5000 }),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole('link', { name: 'Ver informe e historial del caso' }),
-    ).toHaveAttribute('href', '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-demo');
+    expect(await screen.findByText('Análisis en espera')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeDisabled();
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole('link', { name: 'Ver informe e historial del caso' }),
+        ).toHaveAttribute(
+          'href',
+          '/medico/casos/caso-demo?tab=resultados&inferencia=inferencia-nueva',
+        ),
+      { timeout: 5000 },
+    );
   }, 10000);
 
   it('bloquea el cambio de caso mientras la inferencia sigue activa', async () => {
-    montarApp();
+    respuestaPaciente = {
+      status: 200,
+      body: {
+        ...PACIENTE,
+        casos: [
+          ...PACIENTE.casos,
+          {
+            id: 'caso-2',
+            codigo: 'CASO-0002',
+            paciente_id: 'pac-demo',
+            paciente_codigo: 'PAC-0001',
+            creado_en: '2026-05-12T09:00:00Z',
+          },
+        ],
+      },
+    };
+    montarApp('/medico/pacientes/pac-demo/inferencia?caso=caso-demo');
     const user = await seleccionarPrimera();
-    await user.click(screen.getByRole('button', { name: 'Volver a analizar' }));
+    await iniciarNuevoAnalisis(user);
 
-    expect(await screen.findByText('En cola')).toBeInTheDocument();
+    expect(await screen.findByText('Análisis en espera')).toBeInTheDocument();
     expect(screen.getByLabelText('Caso clínico')).toBeDisabled();
   });
 
@@ -269,61 +378,63 @@ describe('espacio de inferencia del paciente', () => {
     montarApp();
     provocarFalloResultados = true;
     const user = await seleccionarPrimera();
-    await user.click(screen.getByRole('button', { name: 'Volver a analizar' }));
+    await iniciarNuevoAnalisis(user);
 
     expect(
-      await screen.findByText(
-        'La inferencia terminó, pero no se pudieron cargar sus resultados.',
-        undefined,
-        { timeout: 5000 },
-      ),
+      await screen.findByText('No se pudieron cargar los resultados.', undefined, {
+        timeout: 5000,
+      }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Reintentar carga de resultados' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cargar resultado' })).toBeInTheDocument();
+    expect(screen.getByText(/Resultado no verificable/)).toBeInTheDocument();
   }, 10000);
 
-  it('usa en_proceso de la respuesta inicial sin mantener En cola', async () => {
+  it('usa en_proceso de la respuesta inicial sin mantener el estado en espera', async () => {
     montarApp();
     estadoEncolado = 'en_proceso';
     const user = await seleccionarPrimera();
-    await user.click(screen.getByRole('button', { name: 'Volver a analizar' }));
+    await iniciarNuevoAnalisis(user);
 
-    expect(await screen.findByText('Analizando ecografía')).toBeInTheDocument();
-    expect(screen.queryByText('En cola')).not.toBeInTheDocument();
+    expect(await screen.findByText('Análisis en curso')).toBeInTheDocument();
+    expect(screen.queryByText('Análisis en espera')).not.toBeInTheDocument();
   });
 
-  it('muestra el error confirmado de la imagen', async () => {
+  it('muestra el error confirmado de la imagen y conserva el resultado anterior como histórico', async () => {
     montarApp();
     estadoConsulta = 'error';
     errorConsulta = 'imagen_no_parece_ecografia';
     const user = await seleccionarPrimera();
-    await user.click(screen.getByRole('button', { name: 'Volver a analizar' }));
+    await iniciarNuevoAnalisis(user);
 
     expect(
-      await screen.findByText('No se pudo completar el análisis', undefined, { timeout: 5000 }),
+      await screen.findByText('El nuevo análisis no se completó', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(
       screen.getByText('La imagen no parece una ecografía tiroidea. Selecciona una ecografía.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Resultado anterior de IA' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Análisis anterior/ })).toBeInTheDocument();
     expect(
       screen.getByText('El nuevo análisis falló. Este resultado pertenece a un análisis anterior.'),
     ).toBeInTheDocument();
   }, 10000);
 
-  it('no reutiliza el estado completado de una ecografía al elegir otra', async () => {
+  it('no reutiliza el resultado de una ecografía al elegir otra', async () => {
     imagenes = [IMAGEN, { ...IMAGEN, id: 'imagen-2' }];
     montarApp();
-    const user = await seleccionarPrimera();
-    await user.click(screen.getByRole('button', { name: 'Volver a analizar' }));
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Análisis de IA' });
+    await user.click(await screen.findByRole('button', { name: 'Seleccionar ecografía 1' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeEnabled(),
+    );
+    await iniciarNuevoAnalisis(user);
     await waitFor(
-      () => expect(screen.getByRole('button', { name: 'Volver a analizar' })).toBeEnabled(),
+      () => expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeEnabled(),
       { timeout: 5000 },
     );
     await user.click(screen.getByRole('button', { name: 'Seleccionar ecografía 2' }));
     expect(screen.getByRole('button', { name: 'Analizar ecografía' })).toBeEnabled();
-    expect(screen.queryByRole('heading', { name: 'Análisis completado' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Resultado de IA' })).not.toBeInTheDocument();
   }, 10000);
 
   it('mantiene el resultado y el enlace asociados al análisis histórico elegido', async () => {

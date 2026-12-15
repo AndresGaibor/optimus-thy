@@ -1,50 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { consultarDecision, type DecisionRegistrada } from '../../api/decisiones';
+import {
+  consultarDecision,
+  DecisionAccesoError,
+  type DecisionRegistrada,
+} from '../../api/decisiones';
 import { clasificarResultado } from './resultadosFormato';
 import { ConclusionVista } from './conclusion/ConclusionVista';
 import {
   CATEGORIAS,
   type CategoriaConclusion,
+  type ConclusionMedicaProps,
   type Errores,
-  type InferenciaResumen,
   type Paso,
 } from './conclusion/compartidos';
 import { useEnvioConclusion } from './conclusion/useEnvioConclusion';
+import { useReinicioIdentidadConclusion } from './conclusion/useReinicioIdentidadConclusion';
 import { validarConclusion } from './conclusion/validacion';
 
-interface ConclusionMedicaProps {
-  abierta: boolean;
-  onAbiertaChange: (abierta: boolean) => void;
-  inferencia: InferenciaResumen;
-  onRegistrada?: (decision: DecisionRegistrada) => void;
-  /**
-   * Decisión ya conocida por el contenedor. `undefined` obliga a consultar;
-   * `null` indica que la consulta ya se hizo y no existe una conclusión.
-   */
-  decisionInicial?: DecisionRegistrada | null;
-  /**
-   * `true` conserva un registro incierto entre aperturas: ignora el atajo de
-   * `decisionInicial` y consulta la decisión real antes de mostrar el formulario.
-   */
-  inciertoInicial?: boolean;
-  /** Notifica el estado incierto para que el contenedor lo conserve por caso e inferencia. */
-  onIncierto?: (casoId: string, inferenciaId: string, incierto: boolean) => void;
-}
-
-/**
- * Conclusión del médico, separada de la predicción del modelo.
- *
- * Consulta si la inferencia ya tiene una decisión y, si no, envía la conclusión
- * al servidor. La inferencia original nunca se modifica desde aquí.
- *
- * El estado incierto lo conserva el contenedor en memoria mientras la página
- * siga abierta; si el usuario abandona la pantalla, esa memoria se pierde y la
- * consulta al servidor vuelve a ser la única forma de determinarlo.
- */
 export function ConclusionMedica({
   abierta,
   onAbiertaChange,
   inferencia,
+  bloqueado = false,
+  contextoVerificado = true,
+  reintentoUsadoInicial = false,
+  onReintentoIncierto,
   onRegistrada,
   decisionInicial,
   inciertoInicial = false,
@@ -66,15 +46,24 @@ export function ConclusionMedica({
   const [nota, setNota] = useState('');
   const [errores, setErrores] = useState<Errores>({});
   const [errorConsulta, setErrorConsulta] = useState(false);
+  const [errorAcceso, setErrorAcceso] = useState<401 | 403 | 404 | null>(null);
+  const [reintentoDisponible, setReintentoDisponible] = useState(false);
   const [incierto, setIncierto] = useState(inciertoInicial);
+  const permitido = !bloqueado && contextoVerificado;
   const enviandoRef = useRef(false);
   const generacion = useRef(0);
   const consultaHecha = useRef(false);
-  const identidadRef = useRef({ inferenciaId: inferencia.id, decisionInicial });
   const inciertoInicialRef = useRef(inciertoInicial);
   const callbacksRef = useRef({ onRegistrada, onIncierto });
   inciertoInicialRef.current = inciertoInicial;
   callbacksRef.current = { onRegistrada, onIncierto };
+  const notificarIncierto = useCallback(
+    (casoId: string, inferenciaId: string, inciertoActual: boolean) => {
+      inciertoInicialRef.current = inciertoActual;
+      onIncierto?.(casoId, inferenciaId, inciertoActual);
+    },
+    [onIncierto],
+  );
 
   const resultado = clasificarResultado(inferencia.resultado);
   const etiquetaCategoria =
@@ -83,66 +72,79 @@ export function ConclusionMedica({
   const cargarDecision = useCallback(async () => {
     const solicitud = ++generacion.current;
     setErrorConsulta(false);
+    setErrorAcceso(null);
     setPaso('consulta');
     try {
       const encontrada = await consultarDecision(inferencia.caso_id, inferencia.id);
       if (solicitud !== generacion.current) return;
       if (encontrada) {
         setDecision(encontrada);
+        setErrorAcceso(null);
+        setReintentoDisponible(false);
         setPaso('lectura');
         setIncierto(false);
-        callbacksRef.current.onIncierto?.(inferencia.caso_id, inferencia.id, false);
+        notificarIncierto(inferencia.caso_id, inferencia.id, false);
         callbacksRef.current.onRegistrada?.(encontrada);
         return;
       }
       if (inciertoInicialRef.current) {
         setIncierto(true);
+        setReintentoDisponible(!reintentoUsadoInicial);
         setPaso('confirmacion');
-        callbacksRef.current.onIncierto?.(inferencia.caso_id, inferencia.id, true);
+        notificarIncierto(inferencia.caso_id, inferencia.id, true);
         return;
       }
       setDecision(null);
+      setReintentoDisponible(false);
       setPaso('formulario');
-    } catch {
+    } catch (error) {
       if (solicitud !== generacion.current) return;
       setErrorConsulta(true);
+      if (error instanceof DecisionAccesoError) setErrorAcceso(error.status);
     }
-  }, [inferencia.caso_id, inferencia.id]);
+  }, [inferencia.caso_id, inferencia.id, notificarIncierto, reintentoUsadoInicial]);
 
   const { enviando, errorEnvio, setErrorEnvio, enviar } = useEnvioConclusion({
     inferencia,
     categoria,
     nota,
     incierto,
+    puedeRegistrar: permitido,
+    reintentoUsado: reintentoUsadoInicial,
+    reintentoDisponible,
+    setReintentoDisponible,
     generacion,
     enviandoRef,
     cargarDecision,
     onRegistrada,
     onAbiertaChange,
-    onIncierto,
+    onIncierto: notificarIncierto,
+    onReintentoIncierto,
+    setErrorAcceso,
     setPaso,
     setDecision,
     setIncierto,
     setErrores,
   });
 
-  useEffect(() => {
-    const anterior = identidadRef.current;
-    if (anterior.inferenciaId === inferencia.id && anterior.decisionInicial === decisionInicial) {
-      return;
-    }
-    identidadRef.current = { inferenciaId: inferencia.id, decisionInicial };
-    consultaHecha.current = false;
-    setDecision(inciertoInicial ? null : (decisionInicial ?? null));
-    setPaso(pasoInicial);
-    setCategoria('');
-    setNota('');
-    setErrores({});
-    setErrorEnvio(false);
-    setErrorConsulta(false);
-    setIncierto(inciertoInicial);
-    generacion.current += 1;
-  }, [inferencia.id, decisionInicial, inciertoInicial, pasoInicial, setErrorEnvio]);
+  useReinicioIdentidadConclusion({
+    inferenciaId: inferencia.id,
+    decisionInicial,
+    inciertoInicial,
+    pasoInicial,
+    consultaHecha,
+    generacion,
+    setDecision,
+    setPaso,
+    setCategoria,
+    setNota,
+    setErrores,
+    setErrorEnvio,
+    setErrorConsulta,
+    setErrorAcceso,
+    setReintentoDisponible,
+    setIncierto,
+  });
 
   useEffect(() => {
     if (!abierta) {
@@ -164,11 +166,13 @@ export function ConclusionMedica({
   );
 
   function cambiarApertura(siguiente: boolean) {
-    if (!siguiente && (enviandoRef.current || enviando)) return;
+    if ((siguiente && !permitido) || (!siguiente && (enviandoRef.current || enviando))) return;
     if (!siguiente) {
-      setCategoria('');
-      setNota('');
-      setErrores({});
+      if (!incierto) {
+        setCategoria('');
+        setNota('');
+        setErrores({});
+      }
       setErrorEnvio(false);
       setErrorConsulta(false);
       setIncierto(inciertoInicial);
@@ -178,7 +182,7 @@ export function ConclusionMedica({
   }
 
   function revisar() {
-    if (enviandoRef.current || incierto) return;
+    if (!permitido || enviandoRef.current || incierto) return;
     const siguientes = validarConclusion(categoria, nota);
     setErrores(siguientes);
     if (Object.keys(siguientes).length === 0) setPaso('confirmacion');
@@ -192,6 +196,7 @@ export function ConclusionMedica({
       decision={decision}
       errorConsulta={errorConsulta}
       errorEnvio={errorEnvio}
+      errorAcceso={errorAcceso}
       incierto={incierto}
       inferencia={inferencia}
       resultado={resultado}
@@ -205,8 +210,9 @@ export function ConclusionMedica({
       onVolver={() => setPaso('formulario')}
       onRevisar={revisar}
       onEnviar={() => void enviar()}
-      onCerrar={() => cambiarApertura(false)}
       enviando={enviando}
+      reintentoDisponible={reintentoDisponible}
+      puedeRegistrar={permitido}
     />
   );
 }

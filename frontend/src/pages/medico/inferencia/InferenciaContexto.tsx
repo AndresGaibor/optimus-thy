@@ -26,62 +26,47 @@ export function InferenciaContexto({
       aria-label="Contexto clínico"
       className="flex flex-wrap items-end gap-x-6 gap-y-3 rounded-card border border-border bg-surface px-4 py-3"
     >
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-          Paciente
-        </span>
-        <span className="text-lg font-semibold text-foreground">{pacienteCodigo}</span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-lg font-semibold text-foreground">
+          Paciente {pacienteCodigo} · Caso {caso?.codigo ?? casoId}
+        </p>
+        {caso ? (
+          <p className="text-small text-muted-foreground">
+            Fecha del caso: {fecha(caso.creado_en)}
+          </p>
+        ) : null}
       </div>
 
-      <div className="flex min-w-48 flex-1 flex-col gap-0.5 sm:max-w-xs">
-        <label
-          htmlFor="inferencia-caso"
-          className="text-caption font-semibold uppercase tracking-wide text-muted-foreground"
-        >
-          Caso clínico
-        </label>
-        <Select
-          id="inferencia-caso"
-          value={casoId}
-          disabled={cambiarBloqueado}
-          onChange={(evento) => onCambiarCaso(evento.currentTarget.value)}
-        >
-          {casos.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.codigo}
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      {caso ? (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-            Fecha del caso
-          </span>
-          <span className="text-sm text-foreground">{fecha(caso.creado_en)}</span>
+      {casos.length > 1 ? (
+        <div className="flex min-w-48 max-w-xs flex-1 flex-col gap-0.5">
+          <label
+            htmlFor="inferencia-caso"
+            className="text-caption font-medium text-muted-foreground"
+          >
+            Caso clínico
+          </label>
+          <Select
+            id="inferencia-caso"
+            aria-label="Caso clínico"
+            value={casoId}
+            disabled={cambiarBloqueado}
+            onChange={(evento) => onCambiarCaso(evento.currentTarget.value)}
+          >
+            {casos.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.codigo}
+              </option>
+            ))}
+          </Select>
         </div>
       ) : null}
 
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" size="sm">
-          <Link to={`/medico/casos/${casoId}`}>Abrir caso</Link>
+          <Link to={`/medico/casos/${casoId}`}>Abrir ficha del caso</Link>
         </Button>
-        <Button
-          asChild
-          variant="link"
-          size="sm"
-          className="h-8 px-0"
-          aria-disabled={cambiarBloqueado}
-        >
-          <Link
-            to="/medico/inferencia"
-            onClick={(evento) => {
-              if (cambiarBloqueado) evento.preventDefault();
-            }}
-          >
-            Cambiar paciente
-          </Link>
+        <Button asChild variant="link" size="sm" className="h-8 px-0">
+          <Link to="/medico/inferencia">Cambiar paciente</Link>
         </Button>
       </div>
 

@@ -1,6 +1,6 @@
 import { LockKeyhole, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, DataPanel, Pagination, PageHeader, Toast } from '../../design-system';
+import { Button, Callout, DataPanel, Pagination, PageHeader, Toast } from '../../design-system';
 import { obtenerPaciente, type Paciente, type PacienteDetalle } from '../../api/pacientes';
 import { crearCaso } from '../../api/casos';
 import { DialogoAltaPaciente } from './DialogoAltaPaciente';
@@ -21,9 +21,16 @@ export function PacientesPage() {
   const [detalleCargando, setDetalleCargando] = useState(false);
   const [detalleError, setDetalleError] = useState<string | null>(null);
   const [seleccionado, setSeleccionado] = useState<Paciente | null>(null);
+  const [pacienteCreado, setPacienteCreado] = useState<Paciente | null>(null);
   const solicitudDetalle = useRef(0);
 
-  const alCrear = useCallback(() => listado.alCrear(setAvisoExito), [listado]);
+  const alCrear = useCallback(
+    (paciente: Paciente) => {
+      listado.alCrear(setAvisoExito, paciente);
+      setPacienteCreado(paciente);
+    },
+    [listado],
+  );
   const alta = useAltaPaciente(alCrear);
   const archivado = useArchivadoPaciente({
     cargarPacientes: listado.recargar,
@@ -79,8 +86,9 @@ export function PacientesPage() {
     setErrorCreacion(null);
     try {
       await crearCaso(paciente.id);
+      setPacienteCreado(null);
       setAvisoExito('Caso creado correctamente.');
-      await listado.recargar();
+      listado.recargar();
     } catch {
       setErrorCreacion('No se pudo crear el caso. Inténtalo de nuevo.');
     }
@@ -99,7 +107,32 @@ export function PacientesPage() {
         }
       />
 
-      {avisoExito ? <Toast title={avisoExito} tone="success" /> : null}
+      {avisoExito && !pacienteCreado ? <Toast title={avisoExito} tone="success" /> : null}
+      {pacienteCreado ? (
+        <Callout tone="success" title="Paciente creado">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Código de paciente: <strong>{pacienteCreado.codigo}</strong>
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const creado = pacienteCreado;
+                  setPacienteCreado(null);
+                  void verDetalle(creado);
+                }}
+              >
+                Abrir ficha
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => void crearCasoDe(pacienteCreado)}>
+                Crear caso
+              </Button>
+            </div>
+          </div>
+        </Callout>
+      ) : null}
       {errorCreacion ? (
         <Toast title={errorCreacion} tone="danger" onDismiss={() => setErrorCreacion(null)} />
       ) : null}
@@ -132,6 +165,9 @@ export function PacientesPage() {
           error={listado.error}
           q={listado.q}
           incluirArchivados={listado.incluirArchivados}
+          orden={listado.orden}
+          direccion={listado.direccion}
+          onOrdenar={listado.cambiarOrden}
           onReintentar={listado.recargar}
           onVerDetalle={(paciente) => void verDetalle(paciente)}
           onArchivar={archivado.abrir}
