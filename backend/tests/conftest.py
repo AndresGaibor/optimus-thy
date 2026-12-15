@@ -74,7 +74,7 @@ def test_engine():
         engine.dispose()
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def _apply_migrations_once(test_engine):
     from alembic.config import Config
 
@@ -97,7 +97,21 @@ def db_session(test_engine):
 
 
 @pytest.fixture(autouse=True)
-def _clean_db(test_engine):
+def _clean_db(request: pytest.FixtureRequest):
+    if request.node.get_closest_marker("sin_postgres"):
+        dependencias_db = {
+            "test_engine",
+            "db_session",
+            "client",
+            "bare_app",
+            "_apply_migrations_once",
+        }
+        if dependencias_db.intersection(request.fixturenames):
+            pytest.fail("Una prueba sin_postgres no puede usar fixtures de PostgreSQL")
+        yield
+        return
+    request.getfixturevalue("_apply_migrations_once")
+    test_engine = request.getfixturevalue("test_engine")
     with test_engine.begin() as conn:
         tables = []
         for table in reversed(Base.metadata.sorted_tables):

@@ -1,19 +1,21 @@
 #!/usr/bin/env bun
 /**
- * Consulta del catálogo Storybook (envoltorio de `bunx storybook tools`).
+ * Consulta del catálogo Storybook (envoltorio de la CLI Storybook instalada localmente).
  * Subcomandos: list | show --id <id> | stories --component <ruta> | changed
- * Caché en node_modules/.cache/storybook-consulta/ con TTL 10 min.
+ * Caché de documentación local por revisión, únicamente con árbol limpio (TTL 10 min).
  * Usa --refresh para forzar consulta; imprime "(cache)" en stderr si sirve caché.
  */
 
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TTL_MS = 10 * 60 * 1000;
 const AQUÍ = dirname(fileURLToPath(import.meta.url));
 const RAÍZ_FRONTEND = resolve(AQUÍ, '..');
-const DIR_CACHÉ = join(RAÍZ_FRONTEND, 'node_modules', '.cache', 'storybook-consulta');
+const DIR_CACHÉ = join(RAÍZ_FRONTEND, '.cache', 'storybook-consulta');
+const BINARIO = join(RAÍZ_FRONTEND, 'node_modules', '.bin', 'storybook');
 
 type Comando = 'list' | 'show' | 'stories' | 'changed';
 
@@ -59,13 +61,29 @@ function argsHerramienta(comando: Comando, args: string[]): string[] {
   uso();
 }
 
-function claveCaché(comando: Comando, args: string[]): string {
-  const base = argsHerramienta(comando, args).join('\0');
-  // Clave estable y segura para nombre de archivo.
-  const hex = Array.from(new TextEncoder().encode(base))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-  return `${comando}-${hex}.txt`;
+async function revisionLimpia(): Promise<string | null> {
+  const git = (args: string[]) =>
+    Bun.spawnSync(['git', ...args], { cwd: RAÍZ_FRONTEND, stdout: 'pipe', stderr: 'pipe' });
+  const estado = git(['status', '--porcelain', '--untracked-files=normal']);
+  const head = git(['rev-parse', 'HEAD']);
+  if (estado.exitCode !== 0 || head.exitCode !== 0 || estado.stdout.toString().trim()) return null;
+  const version = await readFile(
+    join(RAÍZ_FRONTEND, 'node_modules/storybook/package.json'),
+    'utf8',
+  );
+  return createHash('sha256')
+    .update(head.stdout)
+    .update(version)
+    .update(process.version)
+    .digest('hex');
+}
+
+function claveCaché(comando: Comando, args: string[], revision: string): string {
+  const clave = createHash('sha256')
+    .update(revision)
+    .update(argsHerramienta(comando, args).join('\0'))
+    .digest('hex');
+  return `${comando}-${clave}.txt`;
 }
 
 async function leerCaché(ruta: string, forzar: boolean): Promise<string | null> {
@@ -80,12 +98,15 @@ async function leerCaché(ruta: string, forzar: boolean): Promise<string | null>
 }
 
 async function ejecutar(herramienta: string[]): Promise<{ código: number; salida: string }> {
-  const proc = Bun.spawn(['bunx', 'storybook', 'tools', ...herramienta], {
-    cwd: RAÍZ_FRONTEND,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: process.env,
-  });
+  const proc = Bun.spawn(
+    [BINARIO, 'tools', '--no-attach', '--cwd', RAÍZ_FRONTEND, ...herramienta],
+    {
+      cwd: RAÍZ_FRONTEND,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: process.env,
+    },
+  );
   const [stdout, stderr, código] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -103,22 +124,29 @@ async function main(): Promise<void> {
   if (!comando || !['list', 'show', 'stories', 'changed'].includes(comando)) uso();
 
   const herramienta = argsHerramienta(comando, args.slice(1));
-  await mkdir(DIR_CACHÉ, { recursive: true });
-  const rutaCaché = join(DIR_CACHÉ, claveCaché(comando, args.slice(1)));
-
-  const cacheado = await leerCaché(rutaCaché, forzar);
+  // "changed" depends on the current diff and must never serve cached results.
+  const revision = comando === 'changed' ? null : await revisionLimpia();
+  const rutaCaché = revision ? join(DIR_CACHÉ, claveCaché(comando, args.slice(1), revision)) : null;
+  const cacheado = rutaCaché ? await leerCaché(rutaCaché, forzar) : null;
   if (cacheado !== null) {
     process.stderr.write('(cache)\n');
-    process.stdout.write(cacheado);
+    await new Promise<void>((resolve, reject) => {
+      process.stdout.write(cacheado, (error) => (error ? reject(error) : resolve()));
+    });
     return;
   }
 
   const { código, salida } = await ejecutar(herramienta);
-  if (código === 0) {
-    await writeFile(rutaCaché, salida, 'utf8');
+  if (código === 0 && rutaCaché && revision === (await revisionLimpia())) {
+    await mkdir(DIR_CACHÉ, { recursive: true });
+    const temporal = rutaCaché + '.' + randomUUID() + '.tmp';
+    await writeFile(temporal, salida, { encoding: 'utf8', mode: 0o600 });
+    await rename(temporal, rutaCaché);
   }
-  process.stdout.write(salida);
-  process.exit(código);
+  await new Promise<void>((resolve, reject) => {
+    process.stdout.write(salida, (error) => (error ? reject(error) : resolve()));
+  });
+  process.exitCode = código;
 }
 
 await main();

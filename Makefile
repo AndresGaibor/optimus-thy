@@ -51,7 +51,7 @@ certificado-dev:
 
 # Postgres desechable para las pruebas del backend (no toca la base de datos real).
 db-test:
-	-docker rm -f optimus-test-pg >/dev/null 2>&1
+	@echo "Si el contenedor o puerto ya existe, no se elimina: usa scripts/test-backend-isolated.sh."
 	docker run -d --rm --name optimus-test-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test \
 		--tmpfs /var/lib/postgresql/data -p 127.0.0.1:55432:5432 postgres:16-alpine
 	@echo "export TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55432/test"

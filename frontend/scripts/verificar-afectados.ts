@@ -1,61 +1,77 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 
-/**
- * Selector de pruebas por cambio para el frontend.
- *
- * Recorre los tests existentes, resuelve sus imports y ejecuta solo los que
- * tocan los archivos modificados. Los archivos compartidos (sesión, API,
- * arranque, configuración) escalan a la suite completa.
- */
+/** Plan conservador para iteración; nunca sustituye make check ni el CI. */
 export type Plan = Readonly<{
   files: readonly string[];
   tests: readonly string[];
   reason: 'compartido' | 'imports' | 'sin-pruebas';
   typecheck: boolean;
 }>;
-
 const RAIZ = process.cwd();
-const SRC = join(RAIZ, 'src');
-const TEST = join(SRC, 'test');
+const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const CODIGO = /\.[cm]?[jt]sx?$/;
 
-function archivosGit(): string[] {
-  const resultado = spawnSync('git', ['diff', '--name-only', '--relative', 'HEAD'], {
-    cwd: RAIZ,
-  });
-  return (resultado.stdout ?? '')
-    .toString()
-    .split('\n')
-    .map((linea) => linea.trim())
-    .filter(Boolean);
+function dentro(raiz: string, archivo: string): boolean {
+  const rel = relative(raiz, archivo);
+  return rel !== '..' && !rel.startsWith('../') && !isAbsolute(rel);
 }
 
-function testsDisponibles(): string[] {
+function gitPaths(raiz: string, args: string[]): string[] {
+  const result = spawnSync('git', args, { cwd: raiz, encoding: 'utf8' });
+  if (result.status !== 0)
+    throw new Error(
+      'No se pudo enumerar el diff de Git: ' +
+        (result.stderr || result.error?.message || result.status),
+    );
+  return result.stdout.split('\0').filter(Boolean);
+}
+
+export function archivosGit(raiz = RAIZ): string[] {
+  return [
+    ...new Set([
+      ...gitPaths(raiz, [
+        'diff',
+        '--name-only',
+        '-z',
+        '--no-renames',
+        '--relative',
+        'HEAD',
+        '--',
+        '.',
+      ]),
+      ...gitPaths(raiz, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']),
+    ]),
+  ].sort();
+}
+
+function testsDisponibles(raiz: string): string[] {
   const salida: string[] = [];
   const recorrer = (dir: string) => {
     for (const entrada of readdirSync(dir, { withFileTypes: true })) {
+      if (
+        entrada.name.startsWith('.') ||
+        [
+          'node_modules',
+          '__screenshots__',
+          'dist',
+          'catalogo-static',
+          'storybook-static',
+          'coverage',
+          'test-results',
+          'playwright-report',
+        ].includes(entrada.name)
+      )
+        continue;
       const ruta = join(dir, entrada.name);
       if (entrada.isDirectory()) recorrer(ruta);
-      else if (/\.test\.tsx?$/.test(entrada.name)) salida.push(ruta);
+      else if (entrada.isFile() && TEST.test(entrada.name)) salida.push(ruta);
     }
   };
-  recorrer(TEST);
-  return salida;
-}
-
-function importa(rutaTest: string, objetivo: string): boolean {
-  const fuente = readFileSync(rutaTest, 'utf8');
-  const sinExtension = objetivo.replace(/\.(?:tsx?|jsx?)$/, '');
-  const base = basename(sinExtension);
-  if (!fuente.includes(base) && !fuente.includes(objetivo)) return false;
-  const relativos = [...fuente.matchAll(/from\s+['"](\.[^'"]+)['"]/g)].map((m) => m[1] ?? '');
-  for (const especificador of relativos) {
-    const candidato = resolve(dirname(rutaTest), especificador).replace(/\.(?:tsx?|jsx?)$/, '');
-    if (candidato === sinExtension) return true;
-    if (candidato === join(sinExtension, 'index')) return true;
-  }
-  return false;
+  recorrer(raiz);
+  return salida.sort();
 }
 
 const COMPARTIDOS = [
@@ -65,69 +81,164 @@ const COMPARTIDOS = [
   'src/api/',
   'src/test/setup.ts',
   'src/mocks/',
+  'src/styles/',
+  'src/design-system/',
   'vite.config.ts',
   'vitest.config.ts',
   'package.json',
+  'bun.lock',
+  'tsconfig',
+  '.storybook/',
 ];
 
-export function planificarVerificacion(files: readonly string[]): Plan {
-  const tests = testsDisponibles();
-  const compartido = files.some((file) =>
-    COMPARTIDOS.some((prefijo) => file === prefijo || file.startsWith(prefijo)),
-  );
-  if (compartido) {
-    return {
-      files,
-      tests: tests.map((test) => relative(RAIZ, test)).sort(),
-      reason: 'compartido',
-      typecheck: true,
-    };
+export function planificarVerificacion(files: readonly string[], raiz = RAIZ): Plan {
+  raiz = resolve(raiz);
+  const tests = testsDisponibles(raiz);
+  const all = (reason: Plan['reason']): Plan => ({
+    files,
+    tests: tests.map((test) => relative(raiz, test)),
+    reason,
+    typecheck: true,
+  });
+  if (files.some((file) => COMPARTIDOS.some((p) => file === p || file.startsWith(p))))
+    return all('compartido');
+  if (
+    !files.length ||
+    files.some(
+      (file) =>
+        !file.startsWith('src/') ||
+        !CODIGO.test(file) ||
+        !dentro(raiz, resolve(raiz, file)) ||
+        !existsSync(resolve(raiz, file)),
+    )
+  )
+    return all('sin-pruebas');
+
+  const config = join(raiz, 'tsconfig.app.json');
+  let options: ts.CompilerOptions = {
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ts.ModuleKind.ESNext,
+    jsx: ts.JsxEmit.ReactJSX,
+  };
+  if (existsSync(config)) {
+    const read = ts.readConfigFile(config, ts.sys.readFile);
+    if (read.error) return all('sin-pruebas');
+    const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, raiz);
+    if (parsed.errors.length) return all('sin-pruebas');
+    options = parsed.options;
   }
-  const seleccion = new Set<string>();
-  for (const file of files) {
-    const abs = resolve(RAIZ, file);
-    if (!existsSync(abs) || !/\.(?:tsx?|jsx?)$/.test(file)) continue;
-    const mismoNombre = join(dirname(abs), basename(abs).replace(/\.(?:tsx?|jsx?)$/, '.test.tsx'));
-    const mismoNombreTs = join(dirname(abs), basename(abs).replace(/\.(?:tsx?|jsx?)$/, '.test.ts'));
-    for (const candidato of [mismoNombre, mismoNombreTs]) {
-      if (existsSync(candidato)) seleccion.add(relative(RAIZ, candidato));
+  const cache = ts.createModuleResolutionCache(raiz, (p) => p, options);
+  const graph = new Map<string, { deps: string[]; uncertain: boolean }>();
+  const node = (archivo: string) => {
+    const existing = graph.get(archivo);
+    if (existing) return existing;
+    const source = readFileSync(archivo, 'utf8');
+    const specs = new Set(
+      ts.preProcessFile(source, true, true).importedFiles.map((x) => x.fileName),
+    );
+    for (const m of source.matchAll(
+      /\b(?:vi|jest)\.(?:mock|doMock|importActual|importMock|unmock)\(\s*['"]([^'"]+)['"]/g,
+    ))
+      if (m[1]) specs.add(m[1]);
+    // Glob, lectura de archivos y carga dinámica no literal son dependencias no estáticas.
+    let uncertain =
+      /import\.meta\.glob|\bimport\s*\(\s*[^'"\s]|\b(?:vi|jest)\.(?:mock|doMock|importActual|importMock)\(\s*[^'"\s]/.test(
+        source,
+      );
+    const deps: string[] = [];
+    for (const spec of specs) {
+      if (spec === 'fs' || spec === 'node:fs' || spec === 'node:fs/promises') {
+        uncertain = true;
+        continue;
+      }
+      if (spec.startsWith('node:')) continue;
+      const target = ts.resolveModuleName(spec, archivo, options, ts.sys, cache).resolvedModule
+        ?.resolvedFileName;
+      if (!target) {
+        // No inferir cobertura si falta un import local o alias.
+        if (spec.startsWith('.') || spec.startsWith('@/') || spec.startsWith('~/'))
+          uncertain = true;
+        continue;
+      }
+      const abs = resolve(target);
+      if (
+        dentro(raiz, abs) &&
+        !relative(raiz, abs).split('/').includes('node_modules') &&
+        CODIGO.test(abs)
+      )
+        deps.push(abs);
     }
-    if (file.startsWith('src/test/') && /\.test\.tsx?$/.test(file)) seleccion.add(file);
+    const entry = { deps, uncertain };
+    graph.set(archivo, entry);
+    return entry;
+  };
+  const targets = new Set(files.map((file) => resolve(raiz, file)));
+  const covered = new Set<string>();
+  const selected = new Set<string>();
+  try {
     for (const test of tests) {
-      if (importa(test, abs)) seleccion.add(relative(RAIZ, test));
+      const seen = new Set<string>();
+      const pending = [test];
+      let hit = false;
+      let uncertain = false;
+      while (pending.length) {
+        const item = pending.pop()!;
+        if (seen.has(item)) continue;
+        seen.add(item);
+        if (targets.has(item)) {
+          covered.add(item);
+          hit = true;
+        }
+        const data = node(item);
+        uncertain ||= data.uncertain;
+        pending.push(...data.deps);
+      }
+      if (hit || uncertain) selected.add(relative(raiz, test));
     }
+  } catch {
+    return all('sin-pruebas');
   }
-  if (seleccion.size === 0) {
-    return {
-      files,
-      tests: tests.map((test) => relative(RAIZ, test)).sort(),
-      reason: 'sin-pruebas',
-      typecheck: true,
-    };
-  }
-  return { files, tests: [...seleccion].sort(), reason: 'imports', typecheck: true };
+  // Una selección parcial no permite ignorar otro archivo cambiado sin cobertura.
+  if (covered.size !== targets.size || !selected.size) return all('sin-pruebas');
+  return { files, tests: [...selected].sort(), reason: 'imports', typecheck: true };
 }
 
-const esPrincipal = (import.meta as ImportMeta & { main?: boolean }).main === true;
-
-if (esPrincipal) {
-  const files = process.argv.includes('--branch')
-    ? archivosGit()
-    : process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
-  const plan = planificarVerificacion(files.length > 0 ? files : archivosGit());
-  if (process.argv.includes('--json') || !process.argv.includes('--run')) {
-    console.log(JSON.stringify(plan, null, 2));
-  } else {
-    if (plan.typecheck) {
-      const check = spawnSync('bun', ['run', 'typecheck'], { cwd: RAIZ, stdio: 'inherit' });
-      if (check.status !== 0) process.exit(check.status ?? 1);
-    }
-    if (plan.tests.length > 0) {
-      const run = spawnSync('bunx', ['vitest', 'run', '--project=app', ...plan.tests], {
-        cwd: RAIZ,
-        stdio: 'inherit',
-      });
+if ((import.meta as ImportMeta & { main?: boolean }).main === true) {
+  try {
+    const args = process.argv.slice(2);
+    const flags = new Set(['--branch', '--json', '--run', '--tests-only', '--iter']);
+    if (args.some((arg) => arg.startsWith('--') && !flags.has(arg)))
+      throw new Error('Opción desconocida');
+    const explicit = args.filter((arg) => !arg.startsWith('--'));
+    const files = args.includes('--branch') || !explicit.length ? archivosGit() : explicit;
+    const base = planificarVerificacion(files);
+    const plan = { ...base, typecheck: !args.includes('--tests-only') };
+    if (args.includes('--json') || !args.includes('--run'))
+      console.log(JSON.stringify(plan, null, 2));
+    else {
+      if (!plan.tests.length)
+        throw new Error('No se encontraron pruebas; no se puede acreditar una verificación.');
+      if (plan.typecheck) {
+        const check = spawnSync(
+          'bun',
+          ['run', args.includes('--iter') ? 'typecheck:iter' : 'typecheck'],
+          { cwd: RAIZ, stdio: 'inherit' },
+        );
+        if (check.status !== 0) process.exit(check.status ?? 1);
+      } else
+        console.error(
+          'Solo pruebas de iteración: el typecheck y los gates exigidos siguen pendientes si no existe evidencia vigente.',
+        );
+      const tests = plan.reason === 'imports' ? plan.tests : [];
+      const run = spawnSync(
+        'bun',
+        ['run', 'test', ...(args.includes('--iter') ? ['--maxWorkers=2'] : []), ...tests],
+        { cwd: RAIZ, stdio: 'inherit' },
+      );
       if (run.status !== 0) process.exit(run.status ?? 1);
     }
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    process.exit(1);
   }
 }

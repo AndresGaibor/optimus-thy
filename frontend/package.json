@@ -8,9 +8,12 @@
     "build": "bun scripts/construir.ts",
     "preview": "vite preview",
     "lint": "eslint .",
+    "lint:iter": "eslint . --cache --cache-strategy content --cache-location .cache/agent-checks/eslint",
     "format:check": "prettier --check .",
+    "format:iter": "prettier --check . --cache --cache-strategy content --cache-location .cache/agent-checks/prettier",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "typecheck:iter": "tsc --noEmit -p tsconfig.app.json --incremental --tsBuildInfoFile .cache/agent-checks/iteration.tsbuildinfo",
     "test": "vitest run --project=app",
     "catalogo": "storybook dev -p 6104 --host 0.0.0.0 --no-open",
     "catalogo:build": "storybook build -o catalogo-static",
@@ -29,7 +32,8 @@
     "demo:msw": "VITE_MSW=demo vite --host 127.0.0.1 --port 6106 --strictPort",
     "test:unit": "vitest run --project=app --exclude 'src/**/*.test.tsx'",
     "test:integracion": "vitest run --project=app src/test --exclude 'src/test/**/*.test.ts'",
-    "test:afectados": "bun scripts/verificar-afectados.ts --run"
+    "test:afectados": "bun scripts/verificar-afectados.ts --run",
+    "test:perfil": "vitest run --project=app --maxWorkers=2 --reporter=default --reporter=junit --outputFile.junit=.cache/agent-checks/vitest.xml"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",
