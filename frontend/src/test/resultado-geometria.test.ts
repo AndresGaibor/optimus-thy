@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { NoduloInferencia } from '../api/resultados';
 import { cajaEnImagen } from '../pages/medico/resultados/resultadoArtefactosTipos';

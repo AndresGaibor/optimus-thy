@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { Inferencia } from '../api/resultados';
 import { contextoDelResultado } from '../pages/medico/inferencia/contextoDelResultado';

@@ -44,6 +44,11 @@ class Usuario(Base):
     bloqueado_hasta: Mapped[datetime | None] = mapped_column(
         sa.TIMESTAMP(timezone=True), nullable=True
     )
+    rol_preferido_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        sa.ForeignKey("roles.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     totp_secreto_cifrado: Mapped[str | None] = mapped_column(EncryptedBytes(), nullable=True)
     totp_activado_en: Mapped[datetime | None] = mapped_column(
         sa.TIMESTAMP(timezone=True), nullable=True

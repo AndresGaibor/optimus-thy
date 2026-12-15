@@ -1,3 +1,4 @@
+// @vitest-environment node
 const archivos = import.meta.glob('../design-system/components/**/*.tsx', {
   eager: true,
   query: '?raw',

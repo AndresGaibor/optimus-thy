@@ -2,6 +2,8 @@
 
 ## Servidores y herramientas
 
+Para consultas de metadatos, prioriza el runner local del checkout: `cd frontend && bun run consulta list` y `bun run consulta show --id <id>`. No levantar un servidor ni reconstruir el catálogo solo para leer props. Las pruebas interactivas, accesibilidad, previsualización real y gates de cierre siguen siendo obligatorios. Véase [procedimiento visual](../agents/visual.md).
+
 - **Desarrollo local:** `http://127.0.0.1:6104/mcp`, disponible al ejecutar `cd frontend && bun run catalogo`.
 - **Instancia de evidencia:** `http://127.0.0.1:6114/mcp`.
 

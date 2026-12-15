@@ -72,3 +72,13 @@ tareas:
 # El estado de un issue lo mueve solo el repo académico, su dueño.
 comentar:
 	@bash scripts/comentar.sh $(ISSUE) $(TEXTO)
+
+.PHONY: mypy-iter mypy-status check-local
+mypy-iter:
+	./scripts/agent-heavy.sh python3 scripts/verification-receipt.py mypy
+
+mypy-status:
+	python3 scripts/verification-receipt.py status backend
+
+check-local:
+	./scripts/agent-heavy.sh $(MAKE) check

@@ -220,3 +220,77 @@ def test_expiracion_venida(db_url: str | None, db_session, client: TestClient):
     client.cookies.set("optimus_session", token)
     r = client.get("/auth/me")
     assert r.status_code == 401
+
+
+def _usuario_con_roles(db_session, correo: str, roles: list[str]):
+    from app.models.instituciones import Institucion
+    from app.models.usuarios import Rol, Usuario, UsuarioRol
+
+    inst = Institucion(nombre=f"Hospital {correo}", codigo=f"hosp_{correo.split('@')[0]}")
+    db_session.add(inst)
+    db_session.commit()
+    db_session.refresh(inst)
+    entidades = []
+    for nombre in roles:
+        rol = Rol(nombre=nombre, descripcion=nombre)
+        db_session.add(rol)
+        db_session.commit()
+        db_session.refresh(rol)
+        entidades.append(rol)
+    user = Usuario(
+        institucion_id=inst.id,
+        email=correo,
+        password_hash=hash_password(correo, "pass1234!"),
+        nombre="Usuario",
+        activo=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    for rol in entidades:
+        db_session.add(UsuarioRol(usuario_id=user.id, rol_id=rol.id))
+    db_session.commit()
+    return user, entidades
+
+
+def test_rol_preferido_persiste_tras_logout(db_url: str | None, db_session, client: TestClient):
+    if not db_url:
+        pytest.skip("TEST_DATABASE_URL no definida")
+    _usuario_con_roles(db_session, "pref@hosp.com", ["doctor", "researcher"])
+
+    r = client.post("/auth/login", json={"correo": "pref@hosp.com", "password": "pass1234!"})
+    assert r.status_code == 200
+    assert r.json()["rol_activo"] == "doctor"
+
+    rcam = client.put("/auth/rol-activo", json={"rol": "researcher"})
+    assert rcam.status_code == 200
+    assert rcam.json()["rol_activo"] == "researcher"
+
+    assert client.post("/auth/logout").status_code == 204
+    r2 = client.post("/auth/login", json={"correo": "pref@hosp.com", "password": "pass1234!"})
+    assert r2.status_code == 200
+    assert r2.json()["rol_activo"] == "researcher"
+
+
+def test_rol_preferido_no_asignado_vuelve_al_primero(
+    db_url: str | None, db_session, client: TestClient
+):
+    if not db_url:
+        pytest.skip("TEST_DATABASE_URL no definida")
+    from app.models.usuarios import UsuarioRol
+
+    user, roles = _usuario_con_roles(db_session, "fallback@hosp.com", ["doctor", "researcher"])
+    r = client.post("/auth/login", json={"correo": "fallback@hosp.com", "password": "pass1234!"})
+    assert r.status_code == 200
+    assert client.put("/auth/rol-activo", json={"rol": "researcher"}).status_code == 200
+    assert client.post("/auth/logout").status_code == 204
+
+    investigador = next(rol for rol in roles if rol.nombre == "researcher")
+    db_session.query(UsuarioRol).filter(
+        UsuarioRol.usuario_id == user.id, UsuarioRol.rol_id == investigador.id
+    ).delete()
+    db_session.commit()
+
+    r2 = client.post("/auth/login", json={"correo": "fallback@hosp.com", "password": "pass1234!"})
+    assert r2.status_code == 200
+    assert r2.json()["rol_activo"] == "doctor"

@@ -6,6 +6,7 @@ if [[ ${1:-} == --help ]]; then
   exit 0
 fi
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ "${ELCALIZ_CARRIL_ACTIVO:-}" != heavy ]]; then exec "$root/scripts/agent-heavy.sh" bash "$root/scripts/test-backend-isolated.sh" "$@"; fi
 python="${OPTIMUS_TEST_PYTHON:-$root/backend/.venv/bin/python}"
 [[ "$python" == /* && -x "$python" ]] || { echo 'Python de pruebas no disponible; configura OPTIMUS_TEST_PYTHON absoluto.' >&2; exit 2; }
 if [[ -e "$root/backend/.env" ]]; then

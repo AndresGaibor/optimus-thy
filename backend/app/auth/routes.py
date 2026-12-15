@@ -142,6 +142,17 @@ def _roles_de(db: Session, usuario_id: object) -> list[Rol]:
     )
 
 
+def _rol_inicial(usuario: Usuario, roles: list[Rol]) -> Rol | None:
+    """Rol activo al iniciar sesión: conserva el último elegido si sigue asignado."""
+    if not roles:
+        return None
+    if usuario.rol_preferido_id is not None:
+        preferido = next((rol for rol in roles if rol.id == usuario.rol_preferido_id), None)
+        if preferido is not None:
+            return preferido
+    return roles[0]
+
+
 def _respuesta(
     usuario: Usuario, roles: list[Rol], activo: str | None, segundos: int | None = None
 ) -> LoginResponse:
@@ -270,7 +281,7 @@ def login(
         )
 
     roles = _roles_de(db, usuario.id)
-    activo = roles[0] if roles else None
+    activo = _rol_inicial(usuario, roles)
     sesion, token = create_session(db, usuario.id, rol_activo_id=activo.id if activo else None)
     response.set_cookie(
         key=settings.session_cookie_name,
@@ -371,7 +382,7 @@ def login_otp(
         recuperacion.usado_en = ahora
     db.delete(desafio)
     roles = _roles_de(db, usuario.id)
-    activo = roles[0] if roles else None
+    activo = _rol_inicial(usuario, roles)
     sesion, token = create_session(db, usuario.id, rol_activo_id=activo.id if activo else None)
     settings = get_settings()
     response.set_cookie(
@@ -568,6 +579,8 @@ def put_rol_activo(
     if sesion is None:
         return _no_autenticado(request)
     anterior = actual.rol_activo.nombre if actual.rol_activo else "none"
+    actual.usuario.rol_preferido_id = rol.id
+    db.add(actual.usuario)
     sesion.rol_activo_id = rol.id
     db.add(sesion)
     db.commit()
