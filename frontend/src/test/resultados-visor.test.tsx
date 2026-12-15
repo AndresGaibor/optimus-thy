@@ -59,7 +59,7 @@ describe('visor de resultados', () => {
   it('distingue cero real, null, valores cercanos a uno y uno exacto', () => {
     expect(formatearPuntuacion(0)).toBe('0 %');
     expect(formatearPuntuacion(null)).toBe('No disponible');
-    expect(formatearPuntuacion(0.9999)).toBe('99.99 %');
+    expect(formatearPuntuacion(0.9999)).toBe('99,99 %');
     expect(formatearPuntuacion(0.99999)).toBe('<100 %');
     expect(formatearPuntuacion(1)).toBe('100 %');
   });
