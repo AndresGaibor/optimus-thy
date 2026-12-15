@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Callout,
@@ -119,6 +120,21 @@ export function SelectorPacienteFiltro({
   onQuitar,
 }: SelectorPacienteFiltroProps) {
   const [abierto, setAbierto] = useState(false);
+  const [parametros, setParametros] = useSearchParams();
+
+  const cambiarAbierto = (siguiente: boolean) => {
+    setAbierto(siguiente);
+    if (!siguiente && parametros.has('q')) {
+      setParametros(
+        (actuales) => {
+          const limpios = new URLSearchParams(actuales);
+          limpios.delete('q');
+          return limpios;
+        },
+        { replace: true },
+      );
+    }
+  };
 
   return (
     <div className="flex flex-col gap-1">
@@ -149,7 +165,7 @@ export function SelectorPacienteFiltro({
       {abierto ? (
         <Dialog
           open
-          onOpenChange={setAbierto}
+          onOpenChange={cambiarAbierto}
           title="Elegir paciente"
           description="Busca por nombre, documento o código; el resultado se filtra por UUID."
           size="lg"
@@ -157,7 +173,7 @@ export function SelectorPacienteFiltro({
           <BuscadorPacientes
             onSeleccionar={(id, codigo) => {
               onSeleccionar(id, codigo);
-              setAbierto(false);
+              cambiarAbierto(false);
             }}
           />
         </Dialog>

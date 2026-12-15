@@ -23,7 +23,30 @@ export function normalizarNombreIdentidad(valor: string): string {
     .join(' ');
 }
 
-/** Valida sin enviar PII: nombre útil >= 3 o documento completo del contrato de alta. */
+const PARTICULAS_NOMBRE = new Set([
+  'al',
+  'da',
+  'das',
+  'de',
+  'del',
+  'do',
+  'dos',
+  'e',
+  'el',
+  'la',
+  'las',
+  'los',
+  'un',
+  'una',
+  'unas',
+  'unos',
+  'y',
+]);
+
+/**
+ * Valida sin enviar PII. Se admite partículas o nombres cortos (de, del, la, Li)
+ * solo si la consulta incluye al menos un término significativo de 3+ letras o números.
+ */
 export function validarConsultaIdentidad(
   modo: Exclude<ModoBusquedaPaciente, 'codigo'>,
   consulta: string,
@@ -35,13 +58,12 @@ export function validarConsultaIdentidad(
     }
     const normalizada = normalizarNombreIdentidad(valor);
     const tokens = normalizada.split(' ').filter(Boolean);
-    const palabrasValidas =
-      tokens.length > 0 &&
-      tokens.every(
-        (token) => [...token].filter((caracter) => /[\p{L}\p{N}]/u.test(caracter)).length >= 3,
-      );
-    if (!palabrasValidas) {
-      return 'Escribe al menos 3 letras o números para buscar por nombre y apellidos.';
+    const hayTerminoSignificativo = tokens.some((token) => {
+      if (PARTICULAS_NOMBRE.has(token)) return false;
+      return [...token].filter((caracter) => /[\p{L}\p{N}]/u.test(caracter)).length >= 3;
+    });
+    if (!hayTerminoSignificativo) {
+      return 'Incluye al menos un nombre o apellido con 3 letras o números.';
     }
     return null;
   }

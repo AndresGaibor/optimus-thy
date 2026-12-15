@@ -12,15 +12,20 @@ function paginaValida(valor: string | null): number {
 }
 
 function parametrosValidados(params: URLSearchParams): URLSearchParams {
-  const validos = new URLSearchParams();
+  const validos = new URLSearchParams(params);
   const q = (params.get('q') ?? '').trim();
-  const orden = params.get('orden');
-  const direccion = params.get('direccion');
   if (q) validos.set('q', q);
+  else validos.delete('q');
   if (params.has('pagina')) validos.set('pagina', String(paginaValida(params.get('pagina'))));
+  else validos.delete('pagina');
+  const orden = params.get('orden');
   if (orden === 'codigo' || orden === 'creado_en') validos.set('orden', orden);
+  else validos.delete('orden');
+  const direccion = params.get('direccion');
   if (direccion === 'asc' || direccion === 'desc') validos.set('direccion', direccion);
+  else validos.delete('direccion');
   if (params.get('incluir_archivados') === 'true') validos.set('incluir_archivados', 'true');
+  else validos.delete('incluir_archivados');
   return validos;
 }
 

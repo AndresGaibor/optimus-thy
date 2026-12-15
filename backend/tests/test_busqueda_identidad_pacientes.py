@@ -419,6 +419,22 @@ def test_b08_respuesta_minima_no_store_auditoria_y_logs_sin_pii(client, mundo, d
     assert "1985-03-14" not in caplog.text
 
 
+def test_b13_particulas_y_nombres_cortos_con_termino_significativo(client, mundo):
+    _entrar(client, mundo["medico"])
+    _alta(client, nombres="Ana de la", apellidos="Cruz", documento="ZZ-44556")
+    _alta(client, nombres="Li", apellidos="Wei", documento="YY-33445")
+
+    con_particulas = _buscar(client, consulta="Ana de la Cruz")
+    assert con_particulas.status_code == 200, con_particulas.text
+    assert con_particulas.json()["total"] == 1
+    assert con_particulas.json()["items"][0]["nombres"] == "Ana de la"
+
+    nombre_corto = _buscar(client, consulta="Li Wei")
+    assert nombre_corto.status_code == 200, nombre_corto.text
+    assert nombre_corto.json()["total"] == 1
+    assert nombre_corto.json()["items"][0]["apellidos"] == "Wei"
+
+
 def test_b08_cero_resultados_tambien_audita_sin_pii(client, mundo, db_session):
     _entrar(client, mundo["medico"])
     _alta(client)
@@ -466,6 +482,9 @@ def test_b07_sin_sesion_rechaza_busqueda_sin_pii(client):
         {"tipo": "nombre", "consulta": "a b c"},
         {"tipo": "nombre", "consulta": "a e i"},
         {"tipo": "nombre", "consulta": "ñ ñ ñ"},
+        {"tipo": "nombre", "consulta": "de la"},
+        {"tipo": "nombre", "consulta": "del"},
+        {"tipo": "nombre", "consulta": "Li"},
         {"tipo": "documento", "consulta": "12"},
         {"tipo": "documento", "consulta": "0601234567; DROP"},
         {"tipo": "documento", "consulta": "a" * 21},

@@ -187,7 +187,7 @@ describe('búsqueda clínica de pacientes', () => {
     await usuario.type(consulta, 'al');
     await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
     expect(
-      screen.getByText('Escribe al menos 3 letras o números para buscar por nombre y apellidos.'),
+      screen.getByText('Incluye al menos un nombre o apellido con 3 letras o números.'),
     ).toBeInTheDocument();
     expect(llamadasBusqueda()).toHaveLength(0);
 
@@ -195,7 +195,15 @@ describe('búsqueda clínica de pacientes', () => {
     await usuario.type(consulta, 'a e i');
     await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
     expect(
-      screen.getByText('Escribe al menos 3 letras o números para buscar por nombre y apellidos.'),
+      screen.getByText('Incluye al menos un nombre o apellido con 3 letras o números.'),
+    ).toBeInTheDocument();
+    expect(llamadasBusqueda()).toHaveLength(0);
+
+    await usuario.clear(consulta);
+    await usuario.type(consulta, 'de la');
+    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(
+      screen.getByText('Incluye al menos un nombre o apellido con 3 letras o números.'),
     ).toBeInTheDocument();
     expect(llamadasBusqueda()).toHaveLength(0);
 
@@ -224,6 +232,30 @@ describe('búsqueda clínica de pacientes', () => {
         'No encontramos pacientes con esos datos. Comprueba la búsqueda o incluye archivados',
       ),
     ).not.toBeInTheDocument();
+  });
+
+  it('permite partículas y nombres cortos cuando hay un término significativo', async () => {
+    configurarFetch({ buscar: () => json({ total: 0, incompleta: false, items: [] }) });
+    const usuario = userEvent.setup();
+    montarPacientes();
+    await screen.findByText('PAC-0001');
+    const consulta = screen.getByLabelText('Buscar por nombre y apellidos');
+    await usuario.type(consulta, 'Ana de la Cruz');
+    await usuario.type(consulta, '{Enter}');
+    await waitFor(() => expect(llamadasBusqueda()).toHaveLength(1));
+    const [entradaParticulas] = llamadasBusqueda()[0] as [RequestInfo | URL];
+    const cuerpoParticulas =
+      entradaParticulas instanceof Request ? await entradaParticulas.clone().json() : null;
+    expect(cuerpoParticulas).toMatchObject({ tipo: 'nombre', consulta: 'Ana de la Cruz' });
+    expect(urlDe(entradaParticulas).search).toBe('');
+
+    await usuario.clear(consulta);
+    await usuario.type(consulta, 'Li Wei');
+    await usuario.type(consulta, '{Enter}');
+    await waitFor(() => expect(llamadasBusqueda()).toHaveLength(2));
+    const [entradaCorta] = llamadasBusqueda()[1] as [RequestInfo | URL];
+    const cuerpoCorto = entradaCorta instanceof Request ? await entradaCorta.clone().json() : null;
+    expect(cuerpoCorto).toMatchObject({ tipo: 'nombre', consulta: 'Li Wei' });
   });
 
   it('distingue permiso denegado y error recuperable', async () => {

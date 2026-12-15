@@ -128,10 +128,16 @@ class BuscarIdentidadRequest(BaseModel):
         if self.tipo == "nombre":
             normalizada = _normalizar_nombre(self.consulta)
             tokens = normalizada.split()
-            if not tokens or any(
-                sum(1 for caracter in token if caracter.isalnum()) < 3 for token in tokens
-            ):
-                raise ValueError("Cada palabra debe tener al menos 3 caracteres útiles")
+            tokens_significativos = [
+                token
+                for token in tokens
+                if token not in _PARTICULAS_NOMBRE
+                and sum(1 for caracter in token if caracter.isalnum()) >= 3
+            ]
+            # Partículas y nombres cortos se permiten junto a un término significativo;
+            # una consulta formada solo por partículas no desencadena búsqueda masiva.
+            if not tokens_significativos:
+                raise ValueError("Incluye al menos un nombre o apellido con 3 letras o números")
         else:
             if not (5 <= len(self.consulta) <= 20) or not re.fullmatch(
                 r"^[A-Za-z0-9 .-]+$", self.consulta
@@ -241,6 +247,29 @@ def _total_casos(db: Session, paciente_id: uuid.UUID) -> int:
 
 def _documento_canonico(documento: str) -> str:
     return documento.upper().replace(" ", "").replace("-", "").replace(".", "")
+
+
+_PARTICULAS_NOMBRE = frozenset(
+    {
+        "al",
+        "da",
+        "das",
+        "de",
+        "del",
+        "do",
+        "dos",
+        "e",
+        "el",
+        "la",
+        "las",
+        "los",
+        "un",
+        "una",
+        "unas",
+        "unos",
+        "y",
+    }
+)
 
 
 def _normalizar_nombre(valor: str) -> str:

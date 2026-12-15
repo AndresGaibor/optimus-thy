@@ -7,6 +7,13 @@ import { InferenciaPacientePage } from '../pages/medico/InferenciaPacientePage';
 vi.mock('../session/SessionContext', () => ({
   usePermisosSesion: () => ['imagen.cargar', 'imagen.leer', 'inferencia.ejecutar'],
   useSession: () => ({ permisos: ['imagen.cargar', 'imagen.leer', 'inferencia.ejecutar'] }),
+  useSesionOpcional: () => ({
+    usuario: { id: 'demo' },
+    roles: ['doctor'],
+    rolActivo: 'doctor',
+    permisos: [],
+    segundosParaExpirar: null,
+  }),
 }));
 
 const PACIENTE = {
@@ -260,7 +267,7 @@ describe('espacio de inferencia del paciente', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /CASO-0001/ }));
     await user.click(screen.getByRole('button', { name: 'Abrir caso seleccionado' }));
-    expect(await screen.findByText('Paciente PAC-0001')).toBeInTheDocument();
+    expect(await screen.findByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
     expect(screen.getByLabelText('Caso clínico')).toHaveValue('caso-demo');
     expect(screen.getByRole('option', { name: /CASO-0001/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('?caso=caso-demo');

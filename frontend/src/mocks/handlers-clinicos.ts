@@ -13,6 +13,7 @@ import {
 } from './medicos-escenarios';
 import { casosP022, imagenesDelCasoP022, inferenciasDelCasoP022 } from './medicos-p022';
 import { crearHandlersDecisionesClinicas } from './decisiones-clinicas';
+import { identidadesSinteticas } from './pacientes-identidad';
 import type { EscenarioApi } from './handlers';
 
 type Demorar = () => Promise<void>;
@@ -43,6 +44,8 @@ const CASOS_DEMO = new Set([
   'caso-sin-original',
   'caso-imagenes',
   'caso-fuera-marco',
+  'caso-pendiente-complejo',
+  'caso-historial-minuto',
 ]);
 const IMAGENES_DEMO = new Set([
   'img-1',
@@ -65,6 +68,8 @@ const IMAGENES_DEMO = new Set([
   'img-marcas',
   'img-retrato',
   'img-fuera',
+  'img-complejo',
+  'img-historial',
 ]);
 
 function segmentoDeCaso(url: string): string {
@@ -92,6 +97,25 @@ function pacienteDemo(id: string): PacienteDetalle {
     ...pacienteDetalleDemo,
     id,
     codigo: id.toUpperCase().replaceAll('-', '_'),
+    total_casos: casos.length,
+    casos,
+  };
+}
+
+function pacienteIdentidad(id: string): PacienteDetalle | null {
+  const identidad = identidadesSinteticas.find((item) => item.id === id);
+  if (!identidad) return null;
+  const casos = Array.from({ length: identidad.total_casos }, (_, indice) => ({
+    id: `caso-${identidad.id}-${indice + 1}`,
+    codigo: `CASO-${identidad.codigo}-${indice + 1}`,
+    paciente_id: identidad.id,
+    paciente_codigo: identidad.codigo,
+    creado_en: '2026-11-18T10:00:00Z',
+  }));
+  return {
+    id: identidad.id,
+    codigo: identidad.codigo,
+    creado_en: '2026-03-10T10:15:00Z',
     total_casos: casos.length,
     casos,
   };
@@ -157,8 +181,10 @@ export function crearHandlersClinicos(
       if (error) return error;
       await demorar();
       const id = new URL(request.url).pathname.split('/').filter(Boolean).at(-1) ?? '';
-      if (!PACIENTES_DEMO.has(id)) return undefined;
-      return HttpResponse.json(pacienteDemo(id));
+      if (PACIENTES_DEMO.has(id)) return HttpResponse.json(pacienteDemo(id));
+      const identidad = pacienteIdentidad(id);
+      if (!identidad) return undefined;
+      return HttpResponse.json(identidad);
     }),
     http.get(/\/(?:api\/)?casos\/[^/]+\/imagenes(?:\?.*)?$/, async ({ request }) => {
       const error = respuestaError(escenario, 'Permiso insuficiente');

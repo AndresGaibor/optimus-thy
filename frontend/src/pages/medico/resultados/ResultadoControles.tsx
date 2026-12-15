@@ -60,12 +60,18 @@ export function ResultadoControles({
             <Button
               variant="link"
               size="sm"
-              className="h-8 px-0"
+              className="h-8 gap-1 px-0 underline underline-offset-2"
               aria-expanded={detalleAbierto}
               aria-controls={detalleId}
               onClick={() => setDetalleAbierto((valor) => !valor)}
             >
               {soloOriginal ? 'Otras vistas no disponibles' : 'Disponibilidad de vistas'}
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-3.5 transition-transform motion-reduce:transition-none ${
+                  detalleAbierto ? 'rotate-180' : ''
+                }`}
+              />
             </Button>
           ) : null}
         </div>
@@ -87,7 +93,7 @@ export function ResultadoControles({
             <Button
               variant="link"
               size="sm"
-              className="h-7 self-start px-0"
+              className="h-7 gap-1 self-start px-0 underline underline-offset-2"
               aria-expanded={detalleAbierto}
               aria-controls={detalleId}
               onClick={() => setDetalleAbierto((valor) => !valor)}

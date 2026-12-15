@@ -32,6 +32,12 @@ oscurece los estados reales de correlación y disponibilidad.
   mediante referencias legibles con IDs completos accesibles en un detalle técnico expandible.
 - Pruebas unitarias, de integración, E2E y capturas reales con Vite + MSW + Playwright sobre
   fixtures sintéticos; matriz de aceptación P02.2 de 56 criterios.
+- P02.3: contexto siempre con código de paciente y caso seleccionado, acceso explícito «Ver
+  identidad» reutilizando el diálogo autorizado P02.1 y limpieza al cambiar paciente, rol o sesión;
+  historial desambiguado por etiqueta visible, segundos e instante parseado; salto visible a
+  conclusión para escenarios complejos; lienzo que aprovecha altura en pantallas altas sin estirar
+  imágenes pequeñas; búsqueda por nombre con partículas y nombres cortos solo junto a un término
+  significativo.
 
 ## Capabilities
 

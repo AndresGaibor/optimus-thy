@@ -4,17 +4,43 @@
 
 ### Requirement: Contexto clínico reconocible
 
-La barra de contexto SHALL mostrar código interno del paciente, código del caso y fecha del caso.
-Un caso único NO SHALL generar un selector redundante; varios casos SHALL ofrecer un selector con
-código y fecha. Si falta el código del caso SHALL mostrarse «Código no disponible» y bloquear las
-acciones que dependan del contexto. La identidad del paciente solo SHALL mostrarse con autorización
-explícita del flujo P02.1; el contexto conserva el código interno.
+La barra de contexto SHALL mostrar siempre el código interno del paciente y el código del caso
+seleccionado, además de la fecha del caso. Un caso único NO SHALL generar un selector redundante;
+varios casos SHALL ofrecer un selector con código y fecha completos. Si falta el código del caso
+SHALL mostrarse «Código no disponible» y bloquear las acciones que dependan del contexto.
 
 #### Scenario: Un solo caso
 
 - **WHEN** el paciente tiene un único caso
 - **THEN** la barra muestra paciente, caso y fecha sin selector de caso
 - **AND** ofrece «Abrir ficha» y «Cambiar paciente»
+
+### Requirement: Identidad autorizada en contexto
+
+Para una sesión con `paciente.leer`, el contexto SHALL ofrecer «Ver identidad» y reutilizar el
+diálogo autorizado P02.1. El nombre SHALL mostrarse solo tras verificación explícita, en memoria, y
+SHALL limpiarse al cambiar paciente, rol o sesión, sin persistir PII en URL, almacenamiento ni logs.
+
+#### Scenario: Ver identidad en contexto
+
+- **WHEN** el médico autorizado abre «Ver identidad» y confirma la consulta
+- **THEN** el diálogo muestra la identidad verificada y el contexto muestra nombre y apellidos
+- **AND** al cambiar paciente, rol o sesión la identidad visible se limpia
+
+### Requirement: Búsqueda clínica por nombre con partículas
+
+La búsqueda por nombre SHALL admitir partículas y nombres cortos solo si incluye al menos un término
+significativo de 3+ letras o números que no sea partícula. Una consulta formada solo por partículas
+o términos cortos SHALL rechazarse antes de llamar a la API con el mismo criterio en frontend y
+backend.
+
+#### Scenario: Partículas y nombres cortos
+
+- **WHEN** el médico busca un nombre con partículas o nombres cortos acompañado de un término
+  significativo de al menos 3 letras o números
+- **THEN** la consulta se envía sin PII en la URL
+- **AND** una consulta formada solo por partículas o términos cortos se rechaza antes de llamar a la
+  API con el mismo criterio en frontend y backend
 
 ### Requirement: Workspace de dos columnas y paneles únicos
 
@@ -38,8 +64,21 @@ curso, error, incertidumbre o pendiente de verificación SHALL conservar su avis
 ### Requirement: Inspector único y datos del resultado
 
 El inspector SHALL mostrar fecha y versión del modelo una sola vez y el historial solo con más de un
-análisis. La etiqueta «Más reciente» SHALL mostrarse solo si el orden es verificable; con fechas
-iguales SHALL desambiguar con código corto.
+análisis. La cabecera SHALL ofrecer un salto visible a la conclusión sin duplicar su acción de
+escritura.
+
+#### Scenario: Salto a conclusión desde el resultado
+
+- **WHEN** existe un resultado verificado y el panel de conclusión queda más abajo
+- **THEN** la cabecera del resultado muestra «Ir a conclusión»
+- **AND** el enlace lleva al panel «Conclusión médica» sin ejecutar la acción de escritura
+
+### Requirement: Historial clínico inequívoco
+
+El historial SHALL etiquetarse por fecha y modelo visibles. Si colisionan SHALL añadir segundos
+válidos que distingan y, si persiste, una referencia corta inequívoca, conservando el ID exacto como
+`value` y los IDs completos en el detalle técnico. «Más reciente» SHALL mostrarse solo si el máximo
+por instante parseado es único y todas las fechas son válidas.
 
 #### Scenario: Varios análisis con fechas iguales
 
@@ -86,9 +125,9 @@ sin imprimir URLs firmadas. Cerrado, el detalle solo ocupa su control.
 ### Requirement: Estado de la conclusión médica
 
 El panel de conclusión SHALL mostrar su estado como «Registrada», «Pendiente de revisión» o «Sin
-verificar» según datos confirmados. Si está registrada SHALL mostrar «Decisión sobre el resultado de
-IA: Aceptado / Corregido / Descartado», fecha y observaciones solo si no están vacías. NO SHALL
-montar permanentemente una tabla de UUID.
+verificar» según datos confirmados. Si está registrada SHALL mostrar «Resultado de IA aceptado /
+corregido / descartado» —o la decisión equivalente sin alterar la categoría persistida—, fecha y
+observaciones solo si no están vacías. NO SHALL montar permanentemente una tabla de UUID.
 
 #### Scenario: Conclusión pendiente
 
@@ -144,8 +183,9 @@ disponible. Se muestra la imagen original.». Si Original falta SHALL mostrar er
 ### Requirement: Lienzo proporcional
 
 El lienzo SHALL usar un alto dependiente del espacio útil (`clamp(300px, 48dvh, 520px)` en
-escritorio) y ajustar la imagen de forma proporcional sin recortar ni deformar. SHALL conservar la
-geometría del SVG y las marcas verificadas.
+escritorio y más altura en viewports de al menos 1000 px) y ajustar la imagen de forma proporcional
+sin recortar ni deformar, sin ampliar imágenes pequeñas por encima de su tamaño natural. SHALL
+conservar la geometría del SVG y las marcas verificadas.
 
 #### Scenario: Imagen retrato en escritorio
 

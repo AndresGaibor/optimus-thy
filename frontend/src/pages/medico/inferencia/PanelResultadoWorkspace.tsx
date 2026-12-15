@@ -5,7 +5,8 @@ import { Badge, Button, Select } from '../../../design-system';
 import { ResultadoNodulo } from '../ResultadoNodulo';
 import { ResultadoConclusion } from '../resultados/ResultadoConclusion';
 import type { ContextoClinicoConclusion } from '../conclusion/compartidos';
-import { idCorto, partesFechaHora } from '../resultadosFormato';
+import { partesFechaHora } from '../resultadosFormato';
+import { etiquetasHistorial } from './historialEtiquetas';
 
 interface PanelResultadoWorkspaceProps {
   casoId: string;
@@ -50,20 +51,7 @@ export function PanelResultadoWorkspace({
   onSeleccionarIndice,
   onRegistrada,
 }: PanelResultadoWorkspaceProps) {
-  const conteoFechas = new Map<string, number>();
-  for (const fila of historial) {
-    conteoFechas.set(fila.creado_en, (conteoFechas.get(fila.creado_en) ?? 0) + 1);
-  }
-  const fechasValidas = historial.every((fila) => !Number.isNaN(Date.parse(fila.creado_en)));
-  const ordenVerificado =
-    fechasValidas && new Set(historial.map((fila) => fila.creado_en)).size === historial.length;
-  const maxFecha = fechasValidas
-    ? Math.max(...historial.map((fila) => Date.parse(fila.creado_en)))
-    : null;
-  const masRecienteId =
-    ordenVerificado && maxFecha !== null
-      ? (historial.find((fila) => Date.parse(fila.creado_en) === maxFecha)?.id ?? null)
-      : null;
+  const { etiquetas, masRecienteId } = etiquetasHistorial(historial);
   const fechaResultado = partesFechaHora(resultado.creado_en).completa;
 
   return (
@@ -84,7 +72,14 @@ export function PanelResultadoWorkspace({
               {fechaResultado} · {resultado.modelo.nombre} {resultado.modelo.version}
             </p>
           </div>
-          {accionNuevoAnalisis ? <div className="shrink-0">{accionNuevoAnalisis}</div> : null}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {accionNuevoAnalisis}
+            <Button asChild variant="link" size="sm" className="h-8 px-0">
+              <a href="#conclusion-medica" className="underline underline-offset-2">
+                Ir a conclusión
+              </a>
+            </Button>
+          </div>
         </div>
 
         {historial.length > 1 ? (
@@ -98,17 +93,14 @@ export function PanelResultadoWorkspace({
               onChange={(evento) => onSeleccionarHistorial(evento.currentTarget.value)}
             >
               {historial.map((fila) => {
-                const desambiguar = (conteoFechas.get(fila.creado_en) ?? 0) > 1;
                 const etiqueta = [
-                  partesFechaHora(fila.creado_en).completa,
-                  `${fila.modelo.nombre} ${fila.modelo.version}`,
+                  etiquetas.get(fila.id) ?? partesFechaHora(fila.creado_en).completa,
                   fila.id === masRecienteId ? 'Más reciente' : null,
-                  desambiguar ? (fila.id.length <= 12 ? fila.id : idCorto(fila.id)) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ');
                 return (
-                  <option key={fila.id} value={fila.id}>
+                  <option key={fila.id} value={fila.id} title={etiqueta}>
                     {etiqueta}
                   </option>
                 );

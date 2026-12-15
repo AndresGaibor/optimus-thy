@@ -95,7 +95,7 @@ describe('contexto clínico P02.2', () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Paciente PAC-0001')).toBeInTheDocument();
+    expect(screen.getByText('Paciente PAC-0001 · Caso CASO-0001')).toBeInTheDocument();
     const selector = screen.getByLabelText('Caso clínico');
     expect(selector).toHaveValue('caso-1');
     expect(within(selector).getByRole('option', { name: /CASO-0001 · / })).toBeInTheDocument();
@@ -240,6 +240,46 @@ describe('workspace y panel de resultado P02.2', () => {
     ).toBe(true);
     expect(screen.getByText('Análisis anterior')).toBeInTheDocument();
   });
+
+  it('desambigua mismo minuto, segundos y timestamps equivalentes sin UUID como etiqueta principal', () => {
+    const base = '2026-05-11T09:10:';
+    const a = inferencia({ id: 'inf-h-a', creado_en: `${base}15Z` });
+    const b = inferencia({ id: 'inf-h-b', creado_en: `${base}42Z` });
+    const c = inferencia({ id: 'inf-h-c', creado_en: '2026-05-11T04:10:15-05:00' });
+    render(
+      <MemoryRouter>
+        <PanelResultadoWorkspace
+          casoId={CASO.id}
+          resultado={b}
+          historial={[b, a, c]}
+          nodulo={NODULO}
+          bloqueado={false}
+          contextoVerificado
+          resultadoPrevio={false}
+          contextoResultado={undefined}
+          onSeleccionarHistorial={vi.fn()}
+          onSeleccionarIndice={vi.fn()}
+          onRegistrada={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const selector = screen.getByLabelText('Historial de análisis');
+    const opciones = within(selector).getAllByRole('option');
+    const etiquetas = opciones.map((opcion) => opcion.textContent ?? '');
+    expect(opciones.map((opcion) => (opcion as HTMLOptionElement).value)).toEqual([
+      'inf-h-b',
+      'inf-h-a',
+      'inf-h-c',
+    ]);
+    expect(new Set(etiquetas).size).toBe(3);
+    const etiquetaB = etiquetas.find((texto) => texto.includes('04:10:42')) ?? '';
+    expect(etiquetaB).toContain('Más reciente');
+    const etiquetasEquivalentes = etiquetas.filter((texto) => texto.includes('04:10:15'));
+    expect(etiquetasEquivalentes).toHaveLength(2);
+    expect(etiquetasEquivalentes.some((texto) => texto.includes('inf-h-a'))).toBe(true);
+    expect(etiquetasEquivalentes.some((texto) => texto.includes('inf-h-c'))).toBe(true);
+    expect(etiquetas.every((texto) => !/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(texto))).toBe(true);
+  });
 });
 
 describe('estados de conclusión P02.2', () => {
@@ -277,8 +317,7 @@ describe('estados de conclusión P02.2', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText('Registrada')).toBeInTheDocument();
-    expect(screen.getByText('Decisión sobre el resultado de IA:')).toBeInTheDocument();
-    expect(screen.getByText('Corregido')).toBeInTheDocument();
+    expect(screen.getByText('Resultado de IA corregido')).toBeInTheDocument();
     expect(screen.getByText(/Registrada el/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver conclusión' })).toBeInTheDocument();
     expect(document.querySelectorAll('dd')).toHaveLength(0);

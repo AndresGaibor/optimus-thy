@@ -967,15 +967,14 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
   vigilar(pageNotas, 'notas');
   await abrirCaso(pageNotas, 'notas', 'pac-001', 'caso-notas-largas');
   await pageNotas.getByRole('heading', { name: 'Resultado de IA' }).waitFor();
-  await pageNotas.getByText('Corregido').waitFor();
+  await pageNotas.getByText('Resultado de IA corregido').waitFor();
   const panelNotas = await pageNotas
     .locator('section[aria-labelledby="conclusion-medica"]')
     .innerText();
   verificar(
     'P022-40-registrada',
     panelNotas.includes('Registrada') &&
-      panelNotas.includes('Decisión sobre el resultado de IA:') &&
-      panelNotas.includes('Corregido') &&
+      panelNotas.includes('Resultado de IA corregido') &&
       panelNotas.includes('Registrada el') &&
       panelNotas.includes('Se revisa la ecografía junto con la historia clínica sintética.') &&
       panelNotas.includes('sin truncar el texto'),

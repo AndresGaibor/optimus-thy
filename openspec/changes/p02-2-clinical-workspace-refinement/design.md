@@ -70,6 +70,28 @@ UUID y muestra etiquetas de revisión ambiguas.
 - Se preservan categorías persistidas (`acepta`, `corrige`, `descarta`), validación de notas,
   auditoría, inmutabilidad y manejo de estado incierto/permisos.
 
+### Ajustes finales P02.3
+
+- `InferenciaContexto` recibe el identificador del paciente y, si la sesión incluye
+  `paciente.leer`, ofrece «Ver identidad» junto al código. El diálogo autorizado P02.1 se reutiliza
+  en modo contexto, consulta `GET /pacientes/{id}/identidad` solo tras acción explícita y devuelve
+  nombre y apellidos únicamente en memoria. Un efecto limpia la identidad y cierra el diálogo al
+  cambiar paciente, rol, permisos o sesión; nunca toca URL, almacenamiento ni logs.
+- La cabecera del contexto muestra siempre paciente y caso seleccionado; el selector de casos solo
+  aparece con varios casos y conserva código y fecha completos.
+- El historial agrupa por la etiqueta visible (fecha y modelo), añade segundos cuando son válidos y
+  distintos, y usa una referencia corta única (o el ID si es corto) si la colisión persiste. «Más
+  reciente» se decide por instante parseado y solo si el máximo es único; una fecha inválida o un
+  empate máximo no permiten afirmarlo. Los valores de las opciones siguen siendo los IDs exactos y
+  los IDs completos viven en `DetalleTecnico`.
+- La cabecera del resultado incluye «Ir a conclusión» como salto visible sin duplicar la acción de
+  escritura. El lienzo no escala hacia arriba imágenes pequeñas y aprovecha más altura en viewports
+  de al menos 1000 px sin cambiar el reparto de controles.
+- En la búsqueda P02.1 se permiten partículas (`de`, `del`, `la`, etc.) y nombres cortos junto a al
+  menos un término significativo de 3+ letras o números que no sea partícula. Una consulta formada
+  solo por partículas o términos cortos sigue rechazándose antes de llamar a la API, con el mismo
+  criterio en frontend y backend.
+
 ## Riesgos y mitigaciones
 
 - **Confusión de identidad**: el contexto nunca sustituye un código ausente por UUID; muestra

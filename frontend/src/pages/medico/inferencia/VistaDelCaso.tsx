@@ -69,6 +69,9 @@ export function VistaDelCaso({
     clinico.subida.guardando;
 
   const resultadosSinVerificar = clinico.cargandoResultados || clinico.errorResultados !== null;
+  const motivoNoAnalizar =
+    clinico.motivoNoAnalizar ??
+    (resultadosSinVerificar ? 'Comprueba los resultados antes de iniciar otro análisis.' : null);
   const mostrarResultado =
     identidadVerificada && resultado !== null && seleccionada !== null && !clinico.errorResultados;
   const ultimoResultado = clinico.resultados[0] ?? null;
@@ -101,6 +104,7 @@ export function VistaDelCaso({
   return (
     <div className="space-y-4">
       <InferenciaContexto
+        pacienteId={paciente.id}
         pacienteCodigo={paciente.codigo}
         casos={casos}
         casoId={casoSeleccionado.id}
@@ -179,12 +183,7 @@ export function VistaDelCaso({
             errorResultados={clinico.errorResultados}
             puedeAnalizar={clinico.puedeAnalizar && !bloqueado && !resultadosSinVerificar}
             preparando={clinico.preparando}
-            motivoNoAnalizar={
-              clinico.motivoNoAnalizar ??
-              (resultadosSinVerificar
-                ? 'Comprueba los resultados antes de iniciar otro análisis.'
-                : null)
-            }
+            motivoNoAnalizar={motivoNoAnalizar}
             bloqueado={bloqueado}
             resultadosSinVerificar={resultadosSinVerificar}
             resultados={clinico.resultados}

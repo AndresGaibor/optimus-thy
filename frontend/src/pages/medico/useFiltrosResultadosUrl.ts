@@ -37,6 +37,8 @@ export function useFiltrosResultadosUrl() {
 
   useEffect(() => {
     const siguientes = new URLSearchParams();
+    const q = parametros.get('q');
+    if (q) siguientes.set('q', q);
     if (pacienteId) siguientes.set('paciente', pacienteId);
     if (pacienteCodigo) siguientes.set('pacienteCodigo', pacienteCodigo);
     if (periodo !== 'todas') siguientes.set('periodo', periodo);

@@ -3,6 +3,7 @@ import type { Inferencia } from '../api/resultados';
 import type { CasoResumen } from '../api/pacientes';
 import { imagenesDemo, inferenciasDemo } from './medicos';
 import { imagenDeCaso, inferenciaDeCaso } from './medicos-escenarios';
+import { casosP023, fixturesP023 } from './medicos-p023';
 
 const baseImagen = imagenesDemo[0]!;
 
@@ -84,6 +85,7 @@ export const casosP022: CasoResumen[] = [
   caso('caso-sin-original', 'CASO-SIN-ORIGINAL', '2026-11-17T17:00:00Z'),
   caso('caso-imagenes', 'CASO-IMAGENES', '2026-11-17T18:00:00Z'),
   caso('caso-fuera-marco', 'CASO-FUERA-MARCO', '2026-11-17T19:00:00Z'),
+  ...casosP023,
 ];
 
 export const NOTA_CONCLUSION_LARGA =
@@ -240,6 +242,7 @@ const FIXTURES_P022: Record<string, FixtureCaso> = {
   'caso-sin-original': { imagenes: [imagenSinOriginal], inferencias: [inferenciaSinOriginal] },
   'caso-imagenes': { imagenes: imagenesCasosDemo, inferencias: inferenciasImagenes },
   'caso-fuera-marco': { imagenes: [imagenFuera], inferencias: [inferenciaFuera] },
+  ...fixturesP023,
 };
 
 export function imagenesDelCasoP022(casoId: string): ImagenCaso[] | null {

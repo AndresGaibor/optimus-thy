@@ -3,7 +3,7 @@ import type { DecisionRegistrada } from '../../../api/decisiones';
 import type { Inferencia } from '../../../api/resultados';
 import { Badge, Button, Callout, Spinner } from '../../../design-system';
 import { ConclusionMedica } from '../ConclusionMedica';
-import { etiquetaDecision, type ContextoClinicoConclusion } from '../conclusion/compartidos';
+import { textoDecisionResultado, type ContextoClinicoConclusion } from '../conclusion/compartidos';
 import { partesFechaHora } from '../resultadosFormato';
 import { useConclusionMedica } from './useConclusionMedica';
 
@@ -139,8 +139,7 @@ export function ConclusionSeleccionada({
       ) : decision ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-foreground">
-            <span className="text-muted-foreground">Decisión sobre el resultado de IA:</span>{' '}
-            <span className="font-medium">{etiquetaDecision(decision.decision)}</span>
+            <span className="font-medium">{textoDecisionResultado(decision.decision)}</span>
           </p>
           <p className="text-small text-muted-foreground">
             Registrada el {partesFechaHora(decision.creado_en).completa}

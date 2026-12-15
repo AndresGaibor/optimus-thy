@@ -72,3 +72,17 @@
   despliegue; no publicar sin autorización.
 - [x] 6.5 Empaquetar `OPTIMUS-THY-P02.2-DELIVERY-<sha>.zip`, transferir a `~/Downloads/RPT/` del
   MacBook y verificar SHA-256 en ambos extremos.
+
+## 7. Ajustes finales P02.3
+
+- [x] 7.1 Contexto con código de paciente y caso seleccionado, «Ver identidad» autorizado reutilizando
+  el diálogo P02.1 y limpieza al cambiar paciente, rol o sesión.
+- [x] 7.2 Historial con etiquetas humanas, segundos para mismo minuto, timestamps equivalentes
+  desambiguados por referencia corta e ID exacto en `value`; «Más reciente» por instante parseado.
+- [x] 7.3 Salto visible a conclusión, controles de disponibilidad diferenciados con chevron y lienzo
+  proporcional que no estira imágenes pequeñas y usa altura extra en pantallas altas.
+- [x] 7.4 Búsqueda por nombre con partículas/nombres cortos sujetos a un término significativo,
+  criterio alineado en frontend y backend y mensajes actualizados.
+- [x] 7.5 Pruebas focalizadas, E2E Vite + MSW + Playwright con evidencia E01–E12, matriz y
+  regeneración de capturas P02.1 en los tres puntos de entrada.
+- [x] 7.6 Commit selectivo local en `main`, empaquetado P02.3 y transferencia SSH con SHA-256.

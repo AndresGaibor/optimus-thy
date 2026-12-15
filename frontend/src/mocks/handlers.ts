@@ -7,6 +7,7 @@ import { crearHandlersErrores } from './errores';
 import { crearHandlersAuditoria } from './handlers-auditoria';
 import { crearHandlersClinicos } from './handlers-clinicos';
 import { crearHandlersIdentidad } from './handlers-identidad';
+import { crearHandlerPacientes } from './handlers-pacientes';
 import { crearHandlerPredicciones } from './predicciones';
 import { resultadosOk, resultadosVacios } from './resultados';
 import { cohortesDemo, metricasDemo, modelosInvestigacionDemo } from './investigador';
@@ -341,16 +342,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
 
   return [
     ...crearHandlersClinicos(escenario, demorar, respuestaError),
-    http.get<never, never, PacientesListResponse | ErrorResponse>(API.pacientes, async () => {
-      const error = respuestaError(escenario, 'Permiso insuficiente');
-      if (error) return error;
-      await demorar();
-      if (escenario === 'vacio') return HttpResponse.json<PacientesListResponse>(pacientesVacios);
-      if (escenario === 'parcial') {
-        return HttpResponse.json<PacientesListResponse>({ total: 45, items: pacientesOk.items });
-      }
-      return HttpResponse.json<PacientesListResponse>(pacientesOk);
-    }),
+    crearHandlerPacientes(escenario, demorar, respuestaError, pacientesOk, pacientesVacios),
     ...crearHandlersAuditoria(escenario, demorar, respuestaError),
     ...crearHandlerTablero(escenario),
     crearHandlerPredicciones(escenario, demorar),

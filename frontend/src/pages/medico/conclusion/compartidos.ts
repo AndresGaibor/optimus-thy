@@ -13,6 +13,13 @@ export function etiquetaDecision(decision: string): string {
   return CATEGORIAS.find((opcion) => opcion.valor === decision)?.etiqueta ?? decision;
 }
 
+/** Resume la decisión sobre la salida de IA sin convertirla en diagnóstico. */
+export function textoDecisionResultado(decision: string): string {
+  const etiqueta = CATEGORIAS.find((opcion) => opcion.valor === decision)?.etiqueta;
+  if (!etiqueta) return `Decisión sobre el resultado de IA: ${etiquetaDecision(decision)}`;
+  return `Resultado de IA ${etiqueta.toLowerCase()}`;
+}
+
 /** Reexporta la clasificación única para los consumidores de la conclusión. */
 export type { ClasificacionResultado as ResultadoInferencia } from '../resultadosFormato';
 
