@@ -28,7 +28,7 @@ const VISTAS = [
  * ## Cuándo no usarlo
  * No para métricas sueltas; usa `MetricCard` o `MetricStrip`.
  * ## Anatomía
- * Encabezado con título, descripción, acciones y selector Gráfico / Tabla cuando hay tabla; solo se renderiza la vista activa y la tabla se desplaza dentro de su propia región.
+ * Encabezado con título, descripción, acciones y selector Gráfico / Tabla cuando hay tabla; solo se renderiza la vista activa y la tabla se desplaza dentro de su propia región. Al alternar con puntero, el cuerpo entra con un fundido y un desplazamiento vertical breve; con teclado o movimiento reducido el cambio es directo.
  * ## Accesibilidad
  * El título es `h2`; el selector es un grupo de botones con `aria-pressed` y nombre propio. La tabla tiene `caption` y vive en una región con nombre que se desplaza con teclado. La vista elegida se conserva al cambiar los datos.
  * ## Responsive
@@ -99,7 +99,7 @@ export function ChartSurface({
         className={cn(
           'min-w-0 flex-1 px-3 py-3 sm:px-4',
           animar &&
-            'starting:opacity-80 transition-opacity duration-fast ease-emphasized motion-reduce:transition-none motion-reduce:starting:opacity-100',
+            'motion-safe:translate-y-0 motion-safe:starting:translate-y-1 motion-safe:starting:opacity-50 motion-safe:transition-[opacity,translate] motion-safe:duration-base motion-safe:ease-emphasized',
         )}
       >
         {mostrarTabla ? (
