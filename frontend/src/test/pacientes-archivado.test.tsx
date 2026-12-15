@@ -111,7 +111,7 @@ describe('archivado de pacientes', () => {
     );
     expect(filtro).toBeDefined();
 
-    await usuario.click(screen.getByRole('button', { name: 'Acciones de PAC-001' }));
+    await usuario.click(screen.getByRole('button', { name: 'Más acciones de PAC-001' }));
     await usuario.click(await screen.findByRole('menuitem', { name: 'Archivar paciente' }));
     let dialogo = await screen.findByRole('dialog', { name: 'Archivar paciente' });
     expect(dialogo).toHaveAttribute('aria-describedby');
@@ -128,7 +128,7 @@ describe('archivado de pacientes', () => {
       ),
     ).toBe(true);
 
-    await usuario.click(screen.getByRole('button', { name: 'Acciones de PAC-001' }));
+    await usuario.click(screen.getByRole('button', { name: 'Más acciones de PAC-001' }));
     await usuario.click(await screen.findByRole('menuitem', { name: 'Desarchivar paciente' }));
     dialogo = await screen.findByRole('dialog', { name: 'Desarchivar paciente' });
     expect(dialogo).toHaveAttribute('aria-describedby');
@@ -153,7 +153,7 @@ describe('archivado de pacientes', () => {
     montarApp();
 
     await waitFor(() => expect(screen.getByText('PAC-001')).toBeInTheDocument());
-    const disparador = screen.getByRole('button', { name: 'Acciones de PAC-001' });
+    const disparador = screen.getByRole('button', { name: 'Más acciones de PAC-001' });
     await usuario.click(disparador);
     await usuario.click(await screen.findByRole('menuitem', { name: 'Archivar paciente' }));
 

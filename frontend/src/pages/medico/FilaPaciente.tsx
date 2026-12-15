@@ -10,7 +10,7 @@ interface FilaPacienteProps {
   onCrearCaso: (paciente: Paciente) => void;
 }
 
-/** Fila del listado: código interno, casos, alta, estado y acciones conectadas. */
+/** Fila del listado con el código como acción principal y menú de acciones secundarias. */
 export function FilaPaciente({
   paciente,
   onVerDetalle,
@@ -21,8 +21,18 @@ export function FilaPaciente({
 
   return (
     <TableRow>
-      <TableCell className="text-sm font-medium">{paciente.codigo}</TableCell>
-      <TableCell>{paciente.total_casos}</TableCell>
+      <TableCell className="font-medium">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-auto max-w-full justify-start whitespace-normal p-0 text-left font-medium text-foreground"
+          onClick={() => onVerDetalle(paciente)}
+          aria-label={`Abrir ficha de ${paciente.codigo}`}
+        >
+          {paciente.codigo}
+        </Button>
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{paciente.total_casos}</TableCell>
       <TableCell>{fechaCorta(paciente.creado_en) ?? paciente.creado_en}</TableCell>
       <TableCell>
         <span className="inline-flex items-center gap-2 text-sm text-foreground">
@@ -40,17 +50,15 @@ export function FilaPaciente({
               Crear caso
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-primary"
-            onClick={() => onVerDetalle(paciente)}
-          >
-            Ver detalle
-          </Button>
           <ActionsMenu
-            label={`Acciones de ${paciente.codigo}`}
+            label={`Más acciones de ${paciente.codigo}`}
             items={[
+              ...(paciente.total_casos > 0
+                ? [{ label: 'Abrir casos', onSelect: () => onVerDetalle(paciente) }]
+                : []),
+              ...(!archivado
+                ? [{ label: 'Crear caso', onSelect: () => onCrearCaso(paciente) }]
+                : []),
               {
                 label: archivado ? 'Desarchivar paciente' : 'Archivar paciente',
                 onSelect: () => onArchivar(paciente),

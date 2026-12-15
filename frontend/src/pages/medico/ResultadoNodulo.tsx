@@ -1,8 +1,9 @@
 import type { Inferencia, NoduloInferencia } from '../../api/resultados';
-import { Badge, Callout, Label, Select } from '../../design-system';
+import { Callout, Label, Select } from '../../design-system';
 import { DetalleTecnico } from './resultados/DetalleTecnico';
-import { clasificarResultado, etiquetaPrediccion, partesFechaHora } from './resultadosFormato';
+import { clasificarResultado, partesFechaHora } from './resultadosFormato';
 import { ResultadoProbabilidades } from './resultados/ResultadoProbabilidades';
+import { formatearPuntuacion } from './resultados/resultadoPuntuaciones';
 
 interface ResultadoNoduloProps {
   inferencia: Inferencia;
@@ -16,9 +17,8 @@ interface ResultadoNoduloProps {
 /**
  * Inspector clínico del resultado de la inferencia.
  *
- * Presenta la predicción global del modelo y, cuando existe, la clasificación
- * del nódulo seleccionado. Las probabilidades son las informadas y nunca se
- * recalculan a partir de la clase.
+ * Presenta la clasificación global y las puntuaciones informadas por clase
+ * para el nódulo seleccionado; no las normaliza ni las interpreta como riesgo.
  */
 export function ResultadoNodulo({
   inferencia,
@@ -41,13 +41,20 @@ export function ResultadoNodulo({
         </h3>
         {contexto ? <p className="text-small text-muted-foreground">{contexto}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={resultadoGlobal.tono}>{etiquetaPrediccion(inferencia.resultado)}</Badge>
-          <span className="text-sm text-muted-foreground">
-            {nodulos.length === 0
-              ? 'Ningún nódulo detectado'
-              : `${nodulos.length} ${nodulos.length === 1 ? 'nódulo detectado' : 'nódulos detectados'}`}
+          <span className="text-sm font-medium text-foreground">
+            Clasificación del modelo: {resultadoGlobal.texto.replace(/^IA: /, '')}
           </span>
+          {nodulos.length > 0 ? (
+            <span className="text-sm text-muted-foreground">
+              {nodulos.length} {nodulos.length === 1 ? 'nódulo detectado' : 'nódulos detectados'}
+            </span>
+          ) : null}
         </div>
+        {inferencia.resultado !== 'sin_nodulo' ? (
+          <p className="text-small text-muted-foreground">
+            Puntuación de la clase global: {formatearPuntuacion(inferencia.confianza)}
+          </p>
+        ) : null}
         <p className="text-small text-muted-foreground">{fecha}</p>
       </div>
 
@@ -61,7 +68,7 @@ export function ResultadoNodulo({
           }
         >
           {inferencia.resultado === 'sin_nodulo'
-            ? 'El modelo no detectó nódulos en esta imagen; no hay clasificación por nódulo. Esto no confirma ausencia de enfermedad.'
+            ? 'El modelo no detectó nódulos en esta imagen. Esto no confirma ausencia de enfermedad.'
             : 'El modelo no informó detalles por nódulo para esta inferencia.'}
         </Callout>
       ) : (
@@ -76,7 +83,8 @@ export function ResultadoNodulo({
               >
                 {nodulos.map((item) => (
                   <option key={item.indice} value={item.indice}>
-                    Nódulo {item.indice} · {clasificarResultado(item.clase).texto}
+                    Nódulo {item.indice} ·{' '}
+                    {clasificarResultado(item.clase).texto.replace(/^IA: /, '')}
                   </option>
                 ))}
               </Select>
@@ -86,10 +94,10 @@ export function ResultadoNodulo({
           {nodulo ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-muted-foreground">Nódulo {nodulo.indice}</span>
-                <Badge tone={clasificacionNodulo?.tono ?? 'neutral'}>
-                  {clasificacionNodulo?.texto}
-                </Badge>
+                <span className="text-sm text-muted-foreground">
+                  Clasificación del nódulo {nodulo.indice}:{' '}
+                  {clasificacionNodulo?.texto.replace(/^IA: /, '')}
+                </span>
               </div>
               <ResultadoProbabilidades
                 benigno={nodulo.probabilidad_benigno}
@@ -101,10 +109,7 @@ export function ResultadoNodulo({
       )}
 
       <p className="text-caption text-muted-foreground">
-        Puntuaciones del modelo, no riesgo clínico.
-        <span className="block">
-          Apoyo a la revisión profesional; no constituye un diagnóstico.
-        </span>
+        Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.
       </p>
       <DetalleTecnico inferencia={inferencia} nodulo={nodulo} />
     </aside>

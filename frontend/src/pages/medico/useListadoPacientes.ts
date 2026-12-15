@@ -1,35 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listarPacientes, type Paciente } from '../../api/pacientes';
+import {
+  ERROR_LISTADO,
+  LIMITE_POR_PAGINA,
+  useFiltrosListadoPacientes,
+} from './useFiltrosListadoPacientes';
 
-/** Filas por página; se conserva el límite real de la consulta. */
-export const LIMITE_POR_PAGINA = 20;
-const ERROR_LISTADO = 'No se pudieron cargar los pacientes.';
+export {
+  LIMITE_POR_PAGINA,
+  type DireccionPacientes,
+  type OrdenPacientes,
+} from './useFiltrosListadoPacientes';
 
-/**
- * Listado de pacientes con búsqueda diferida, filtros y paginación del servidor.
- *
- * Cada consulta lleva un identificador: una respuesta vieja nunca sustituye a la actual.
- */
+/** Listado paginado; filtros en URL, búsqueda diferida y respuestas viejas descartadas. */
 export function useListadoPacientes() {
-  const [busqueda, setBusqueda] = useState('');
-  const [q, setQ] = useState('');
-  const [desplazamiento, setDesplazamiento] = useState(0);
-  const [incluirArchivados, setIncluirArchivados] = useState(false);
+  const filtros = useFiltrosListadoPacientes();
+  const {
+    q,
+    desplazamiento,
+    orden,
+    direccion,
+    incluirArchivados,
+    actualizarUrl,
+    setDesplazamiento,
+  } = filtros;
   const [pacientes, setPacientes] = useState<Paciente[]>([]);
   const [total, setTotal] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const solicitud = useRef(0);
-
-  useEffect(() => {
-    const temporizador = setTimeout(() => {
-      setQ(busqueda.trim());
-      setDesplazamiento(0);
-    }, 300);
-    return () => clearTimeout(temporizador);
-  }, [busqueda]);
-
   const cargar = useCallback(async () => {
     const actual = ++solicitud.current;
     setCargando(true);
@@ -39,13 +39,27 @@ export function useListadoPacientes() {
         limite: LIMITE_POR_PAGINA,
         desplazamiento,
         incluir_archivados: incluirArchivados,
-        ...(q === '' ? {} : { q }),
+        orden,
+        direccion,
+        ...(q ? { q } : {}),
       });
       if (actual !== solicitud.current) return;
       if (!resultado.ok) {
         setPacientes([]);
         setTotal(0);
         setError(ERROR_LISTADO);
+        return;
+      }
+      if (
+        !resultado.data.items.length &&
+        resultado.data.total > 0 &&
+        desplazamiento >= resultado.data.total
+      ) {
+        const ultima = Math.ceil(resultado.data.total / LIMITE_POR_PAGINA);
+        actualizarUrl(
+          (params) => (ultima > 1 ? params.set('pagina', String(ultima)) : params.delete('pagina')),
+          true,
+        );
         return;
       }
       setPacientes(resultado.data.items);
@@ -58,51 +72,29 @@ export function useListadoPacientes() {
     } finally {
       if (actual === solicitud.current) setCargando(false);
     }
-  }, [desplazamiento, incluirArchivados, q]);
-
+  }, [actualizarUrl, desplazamiento, incluirArchivados, orden, direccion, q]);
   useEffect(() => {
     void cargar();
   }, [cargar, revision]);
-
   useEffect(
     () => () => {
       solicitud.current += 1;
     },
     [],
   );
-
   const recargar = useCallback(() => setRevision((valor) => valor + 1), []);
-
-  const cambiarIncluirArchivados = useCallback((incluir: boolean) => {
-    setIncluirArchivados(incluir);
-    setDesplazamiento(0);
-  }, []);
-
-  const limpiarBusqueda = useCallback(() => {
-    setBusqueda('');
-    setQ('');
-    setDesplazamiento(0);
-  }, []);
-
-  const limpiarFiltros = useCallback(() => {
-    setBusqueda('');
-    setQ('');
-    setIncluirArchivados(false);
-    setDesplazamiento(0);
-  }, []);
-
   const alCrear = useCallback(
-    (avisar: (texto: string) => void) => {
-      avisar('Paciente creado correctamente.');
-      if (desplazamiento !== 0) setDesplazamiento(0);
+    (avisar: (texto: string) => void, paciente?: Paciente) => {
+      avisar(paciente ? `Paciente creado: ${paciente.codigo}` : 'Paciente creado correctamente.');
+      if (desplazamiento > 0) setDesplazamiento(0);
       else recargar();
     },
-    [desplazamiento, recargar],
+    [desplazamiento, setDesplazamiento, recargar],
   );
 
   return {
-    busqueda,
-    setBusqueda,
+    busqueda: filtros.busqueda,
+    setBusqueda: filtros.setBusqueda,
     q,
     pacientes,
     total,
@@ -111,9 +103,12 @@ export function useListadoPacientes() {
     desplazamiento,
     setDesplazamiento,
     incluirArchivados,
-    cambiarIncluirArchivados,
-    limpiarBusqueda,
-    limpiarFiltros,
+    cambiarIncluirArchivados: filtros.cambiarIncluirArchivados,
+    orden,
+    direccion,
+    cambiarOrden: filtros.cambiarOrden,
+    limpiarBusqueda: filtros.limpiarBusqueda,
+    limpiarFiltros: filtros.limpiarFiltros,
     recargar,
     alCrear,
     limite: LIMITE_POR_PAGINA,

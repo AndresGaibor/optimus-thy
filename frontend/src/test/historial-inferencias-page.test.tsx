@@ -143,8 +143,8 @@ describe('HistorialInferenciasPage', () => {
     ).toBeInTheDocument();
     expect(within(tabla).getByRole('columnheader', { name: 'Acciones' })).toBeInTheDocument();
 
-    expect(within(tabla).getByText('Maligno')).toBeInTheDocument();
-    expect(within(tabla).getByText('Benigno')).toBeInTheDocument();
+    expect(within(tabla).getByText('IA: maligno')).toBeInTheDocument();
+    expect(within(tabla).getByText('IA: benigno')).toBeInTheDocument();
     expect(within(tabla).getByText('PAC-0001')).toBeInTheDocument();
     expect(within(tabla).getByRole('link', { name: 'CASO-0001' })).toHaveAttribute(
       'href',
@@ -291,7 +291,7 @@ describe('HistorialInferenciasPage', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     const tabla = await screen.findByRole('table');
-    expect(within(tabla).getByText('Maligno')).toBeInTheDocument();
+    expect(within(tabla).getByText('IA: maligno')).toBeInTheDocument();
     const ultima = consultaDe(llamadasA('/resultados').at(-1) as Request);
     expect(ultima.searchParams.get('clase')).toBe('maligno');
     expect(ultima.searchParams.get('desplazamiento')).toBe('0');
@@ -319,8 +319,8 @@ describe('HistorialInferenciasPage', () => {
 
     await waitFor(() => {
       const tabla = screen.getByRole('table');
-      expect(within(tabla).getByText('Benigno')).toBeInTheDocument();
-      expect(within(tabla).queryByText('Maligno')).not.toBeInTheDocument();
+      expect(within(tabla).getByText('IA: benigno')).toBeInTheDocument();
+      expect(within(tabla).queryByText('IA: maligno')).not.toBeInTheDocument();
     });
 
     await act(async () => {
@@ -329,8 +329,8 @@ describe('HistorialInferenciasPage', () => {
     });
 
     const tabla = screen.getByRole('table');
-    expect(within(tabla).getByText('Benigno')).toBeInTheDocument();
-    expect(within(tabla).queryByText('Maligno')).not.toBeInTheDocument();
+    expect(within(tabla).getByText('IA: benigno')).toBeInTheDocument();
+    expect(within(tabla).queryByText('IA: maligno')).not.toBeInTheDocument();
   });
 
   it('limpia los cuatro filtros y vuelve al primer desplazamiento', async () => {

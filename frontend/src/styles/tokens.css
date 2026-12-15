@@ -1092,13 +1092,18 @@ body {
   outline-offset: 2px;
 }
 
+.inferencia-workspace-contenedor {
+  min-width: 0;
+  container-type: inline-size;
+}
+
 .inferencia-workspace {
   display: grid;
   align-items: start;
   gap: 20px;
 }
 
-@media (min-width: 64rem) {
+@container (min-width: 900px) {
   .inferencia-workspace {
     grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
   }
@@ -1124,6 +1129,10 @@ body {
   max-width: 560px;
 }
 
+.resultado-inferencia {
+  container-type: inline-size;
+}
+
 .resultado-revision {
   display: grid;
   gap: 16px;
@@ -1131,9 +1140,9 @@ body {
   min-width: 0;
 }
 
-@media (min-width: 64rem) {
+@container (min-width: 900px) {
   .resultado-revision {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    grid-template-columns: minmax(0, 1fr) minmax(340px, min(420px, 36%));
   }
 }
 
@@ -1170,7 +1179,7 @@ body {
 .resultado-lienzo {
   position: relative;
   display: flex;
-  min-height: clamp(320px, 38vw, 380px);
+  min-height: clamp(300px, 38vw, 560px);
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -1186,7 +1195,7 @@ body {
 .resultado-lienzo-imagen {
   display: block;
   max-width: 100%;
-  max-height: min(70vh, 380px);
+  max-height: min(70vh, 560px);
   object-fit: contain;
 }
 
@@ -1194,7 +1203,57 @@ body {
   display: block;
   width: 100%;
   height: auto;
-  max-height: min(70vh, 420px);
+  max-height: min(70vh, 560px);
+}
+
+.resultado-controles-vista {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 12px 12px 0;
+}
+
+.resultado-controles-vista > :first-child {
+  flex: 1 1 18rem;
+}
+
+.resultado-controles-vista > .resultado-control-cajas {
+  flex: 0 1 auto;
+}
+
+.resultado-control-cajas {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 8px;
+  color: var(--foreground);
+}
+
+.resultado-puntuaciones {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.resultado-puntuaciones > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-small);
+}
+
+.resultado-puntuaciones dt {
+  color: var(--muted-foreground);
+}
+
+.resultado-puntuaciones dd {
+  margin: 0;
+  color: var(--foreground);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
 }
 
 .resultado-opciones-avanzadas summary {

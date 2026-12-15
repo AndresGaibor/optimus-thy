@@ -1,7 +1,8 @@
 import type { DecisionRegistrada } from '../../../api/decisiones';
-import { Dialog } from '../../../design-system';
+import { Callout, Dialog } from '../../../design-system';
 import type { ClasificacionResultado } from '../resultadosFormato';
 import { ContenidoConclusion } from './ContenidoConclusion';
+import { IdentificacionConclusion } from './IdentificacionConclusion';
 import { PieConclusion } from './PieConclusion';
 import type { CategoriaConclusion, Errores, InferenciaResumen, Paso } from './compartidos';
 
@@ -12,6 +13,7 @@ interface ConclusionVistaProps {
   decision: DecisionRegistrada | null;
   errorConsulta: boolean;
   errorEnvio: boolean;
+  errorAcceso: 401 | 403 | 404 | null;
   incierto: boolean;
   inferencia: InferenciaResumen;
   resultado: ClasificacionResultado;
@@ -25,8 +27,9 @@ interface ConclusionVistaProps {
   onVolver: () => void;
   onRevisar: () => void;
   onEnviar: () => void;
-  onCerrar: () => void;
   enviando: boolean;
+  reintentoDisponible: boolean;
+  puedeRegistrar: boolean;
 }
 
 /** Diálogo de conclusión; el estado y las acciones viven en el componente contenedor. */
@@ -37,6 +40,7 @@ export function ConclusionVista({
   decision,
   errorConsulta,
   errorEnvio,
+  errorAcceso,
   incierto,
   inferencia,
   resultado,
@@ -50,8 +54,9 @@ export function ConclusionVista({
   onVolver,
   onRevisar,
   onEnviar,
-  onCerrar,
   enviando,
+  reintentoDisponible,
+  puedeRegistrar,
 }: ConclusionVistaProps) {
   const titulo =
     paso === 'confirmacion'
@@ -70,7 +75,7 @@ export function ConclusionVista({
 
   return (
     <Dialog
-      open={abierta}
+      open={abierta && puedeRegistrar}
       onOpenChange={onOpenChange}
       title={titulo}
       description={descripcion}
@@ -81,19 +86,34 @@ export function ConclusionVista({
           paso={paso}
           enviando={enviando}
           errorEnvio={errorEnvio}
+          errorAcceso={errorAcceso}
           incierto={incierto}
+          reintentoDisponible={reintentoDisponible}
+          puedeRegistrar={puedeRegistrar}
           onVolver={onVolver}
           onRevisar={onRevisar}
           onEnviar={onEnviar}
-          onCerrar={onCerrar}
         />
       }
     >
+      <IdentificacionConclusion
+        casoId={inferencia.caso_id}
+        inferenciaId={inferencia.id}
+        imagenId={inferencia.imagen_id}
+      />
+      {!puedeRegistrar ? (
+        <Callout tone="warning" title="No se pudo verificar el contexto clínico." role="alert">
+          No se puede registrar una conclusión hasta confirmar el caso y la inferencia.
+        </Callout>
+      ) : null}
       <ContenidoConclusion
         paso={paso}
+
+        puedeRegistrar={puedeRegistrar}
         decision={decision}
         errorConsulta={errorConsulta}
         errorEnvio={errorEnvio}
+        errorAcceso={errorAcceso}
         incierto={incierto}
         inferencia={inferencia}
         resultado={resultado}

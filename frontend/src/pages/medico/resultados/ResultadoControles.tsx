@@ -1,13 +1,8 @@
+import { useId } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import type { NoduloInferencia } from '../../../api/resultados';
-import { Button } from '../../../design-system';
-import {
-  AVANZADAS,
-  ETIQUETAS,
-  PRIMARIAS,
-  urlDe,
-  type TipoArtefacto,
-} from './resultadoArtefactosTipos';
+import { Checkbox, Label, Select } from '../../../design-system';
+import { ETIQUETAS, urlDe, type TipoArtefacto } from './resultadoArtefactosTipos';
 
 interface ResultadoControlesProps {
   tipo: TipoArtefacto;
@@ -17,9 +12,21 @@ interface ResultadoControlesProps {
   hayCajas: boolean;
   imagen: ImagenCaso | undefined;
   nodulo: NoduloInferencia | null;
+  mensajeVista?: string | null;
 }
 
-/** Vistas primarias y opciones avanzadas del visor de artefactos. */
+/**
+ * ## Cuándo usarlo
+ * Para elegir qué representación de la ecografía y sus anotaciones se muestra.
+ * ## Cuándo no usarlo
+ * No reemplaza el visor ampliado ni la selección del nódulo.
+ * ## Anatomía
+ * Etiqueta, selector nativo accesible, control de cajas y estados explicativos.
+ * ## Accesibilidad
+ * Mantiene el nombre del selector, opciones deshabilitadas explicadas y el estado de las cajas.
+ * ## Responsive
+ * Distribuye controles en varias líneas en contenedores estrechos.
+ */
 export function ResultadoControles({
   tipo,
   onCambiar,
@@ -28,58 +35,65 @@ export function ResultadoControles({
   hayCajas,
   imagen,
   nodulo,
+  mensajeVista,
 }: ResultadoControlesProps) {
-  const boton = (clave: TipoArtefacto) => {
-    const disponible = urlDe(clave, imagen, nodulo) !== null && (clave !== 'hallazgos' || hayCajas);
-    return (
-      <Button
-        key={clave}
-        variant={tipo === clave ? 'secondary' : 'ghost'}
-        size="sm"
-        aria-pressed={tipo === clave}
-        disabled={!disponible}
-        title={disponible ? undefined : 'Esta representación no está disponible para la selección.'}
-        onClick={() => onCambiar(clave)}
-      >
-        {ETIQUETAS[clave]}
-      </Button>
-    );
-  };
+  const id = useId();
+  const opciones: TipoArtefacto[] = ['original', 'hallazgos', 'superposicion', 'mascara', 'mgac'];
+  const disponible = (clave: TipoArtefacto) =>
+    urlDe(clave, imagen, nodulo) !== null && (clave !== 'hallazgos' || hayCajas);
+  const estadoAusente = (clave: TipoArtefacto) =>
+    clave === 'original'
+      ? 'Falta la imagen original.'
+      : clave === 'hallazgos' && !hayCajas
+        ? 'Falta geometría verificada de las cajas.'
+        : 'Falta el artefacto para esta selección.';
+  const ausentes = opciones.filter((clave) => !disponible(clave));
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
-      <div
-        className="flex flex-wrap gap-1.5"
-        role="group"
-        aria-label="Vistas principales del resultado"
-      >
-        {PRIMARIAS.filter((clave) => clave !== 'hallazgos' || hayCajas).map(boton)}
-      </div>
-      {AVANZADAS.some((clave) => urlDe(clave, imagen, nodulo) !== null) || hayCajas ? (
-        <details // ui-excepcion: divulgación nativa para opciones avanzadas del visor
-          className="resultado-opciones-avanzadas"
+    <div className="resultado-controles-vista">
+      <div className="flex min-w-0 flex-col gap-1">
+        <Label htmlFor={`${id}-vista`}>Vista de la ecografía</Label>
+        <Select
+          id={`${id}-vista`}
+          value={tipo}
+          onChange={(evento) => onCambiar(evento.currentTarget.value as TipoArtefacto)}
         >
-          <summary // ui-excepcion: resumen nativo de la divulgación
-          >
-            Opciones avanzadas
-          </summary>
-          <div
-            className="mt-2 flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Representaciones avanzadas"
-          >
-            {AVANZADAS.filter((clave) => urlDe(clave, imagen, nodulo) !== null).map(boton)}
-            <Button
-              variant={mostrarAnotaciones ? 'secondary' : 'ghost'}
-              size="sm"
-              aria-pressed={mostrarAnotaciones}
-              onClick={onAlternarAnotaciones}
-              disabled={!hayCajas || tipo !== 'hallazgos'}
-            >
-              {mostrarAnotaciones ? 'Ocultar anotaciones' : 'Mostrar anotaciones'}
-            </Button>
-          </div>
-        </details>
+          {opciones.map((clave) => (
+            <option key={clave} value={clave} disabled={!disponible(clave)}>
+              {ETIQUETAS[clave]}
+            </option>
+          ))}
+        </Select>
+        {ausentes.length > 0 ? (
+          <p className="text-caption text-muted-foreground" role="status">
+            {ausentes.map((clave) => `${ETIQUETAS[clave]}: ${estadoAusente(clave)}`).join(' ')}
+          </p>
+        ) : null}
+      </div>
+      {tipo === 'hallazgos' ? (
+        <div className="resultado-control-cajas">
+          <Checkbox
+            id={`${id}-mostrar-cajas`}
+            checked={mostrarAnotaciones}
+            onChange={onAlternarAnotaciones}
+          />
+          <Label htmlFor={`${id}-mostrar-cajas`}>Mostrar cajas de detección</Label>
+        </div>
+      ) : null}
+      {tipo === 'superposicion' ? (
+        <p className="text-caption text-muted-foreground">
+          Imagen generada por el modelo; las marcas forman parte del archivo.
+        </p>
+      ) : null}
+      {mensajeVista ? (
+        <p className="text-small text-attention" role="status">
+          {mensajeVista}
+        </p>
+      ) : null}
+      {tipo === 'hallazgos' && !mostrarAnotaciones ? (
+        <p className="text-small text-muted-foreground" role="status">
+          Cajas de detección ocultas.
+        </p>
       ) : null}
     </div>
   );

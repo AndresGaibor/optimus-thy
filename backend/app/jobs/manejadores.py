@@ -80,7 +80,7 @@ def _procesar(
     tiempo_ms = int((time.monotonic() - inicio) * 1000)
     artefactos = decodificar_artefactos(contrato)
     inferencia, modelo, ruta = _persistir(
-        db, imagen, contrato, almacenamiento, tiempo_ms, artefactos
+        db, trabajo, imagen, contrato, almacenamiento, tiempo_ms, artefactos
     )
     logger.info(
         "inferencia_guardada",
@@ -199,6 +199,7 @@ def _guardar_artefactos(
 
 def _persistir(
     db: Session,
+    trabajo: Trabajo,
     imagen: Imagen,
     contrato: dict[str, Any],
     almacenamiento: ObjectStorage,
@@ -232,6 +233,18 @@ def _persistir(
         for nodulo in contrato["nodulos"]:
             indice = int(nodulo["indice"])
             db.add(_fila_nodulo(inferencia.id, nodulo, rutas.get(indice, SIN_ARTEFACTOS)))
+        trabajo_persistido = db.get(Trabajo, trabajo.id)
+        if trabajo_persistido is None:
+            raise ErrorInferencia("El trabajo ya no existe.", codigo="trabajo_no_encontrado")
+        trabajo_persistido.inferencia_id = inferencia.id
+        trabajo_persistido.estado = "completado"
+        trabajo_persistido.resultado = {
+            "inferencia_id": str(inferencia.id),
+            "modelo_ia_id": str(modelo.id),
+            "nodulos": len(cast("list[object]", contrato["nodulos"])),
+            "contrato_ruta_s3": ruta,
+        }
+        trabajo_persistido.error_detalle = None
         db.commit()
     except Exception:
         db.rollback()

@@ -9,6 +9,7 @@ export interface OpcionesSeguimiento {
 export interface TrabajoSeguido {
   id: string;
   imagenId: string;
+  inferenciaId: string | null;
 }
 
 export type EstadoSeguimiento = EstadoTrabajo | 'sin_confirmar' | null;
@@ -17,6 +18,7 @@ export interface Seguimiento {
   analizando: string | null;
   estadoTrabajo: EstadoSeguimiento;
   trabajoImagenId: string | null;
+  trabajoInferenciaId: string | null;
   errorTrabajo: string | null;
   errorConsulta: string | null;
   iniciar: (trabajo: Trabajo, imagenId: string) => void;

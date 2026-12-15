@@ -97,7 +97,7 @@ export function CasoEcografias({
         </>
       ) : (
         <EmptyState
-          title="Sin ecografías"
+          title="Este caso todavía no tiene ecografías"
           description="Sube una ecografía PNG o JPEG para poder analizarla."
           action={
             <Button onClick={onSubir}>

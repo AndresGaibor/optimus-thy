@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.models.auditoria import Auditoria
 from app.models.instituciones import Institucion
+from app.models.pacientes import Paciente
 from app.models.usuarios import Rol, Usuario, UsuarioRol
 from app.security.passwords import hash_password
 
@@ -181,6 +183,81 @@ def test_lista_busca_por_codigo_y_pagina(client, mundo):
     pagina = client.get("/pacientes", params={"limite": 2, "desplazamiento": 4}).json()
     assert pagina["total"] == 5 and len(pagina["items"]) == 1
     assert client.get("/pacientes", params={"limite": 0}).status_code == 422
+
+
+def test_lista_admite_orden_y_direccion_validados(client, mundo):
+    _entrar(client, mundo["medico"])
+
+    for params in (
+        {"orden": "fecha"},
+        {"orden": "codigo", "direccion": "ascendente"},
+        {"direccion": "up"},
+    ):
+        assert client.get("/pacientes", params=params).status_code == 422
+
+
+def test_orden_de_pacientes_es_global_y_estable_en_tres_paginas(client, mundo, db_session):
+    _entrar(client, mundo["medico"])
+    institucion_id = (
+        db_session.query(Usuario.institucion_id).filter(Usuario.email == mundo["medico"]).scalar()
+    )
+    fecha = datetime(2026, 1, 1, tzinfo=UTC)
+    pacientes = [
+        Paciente(
+            id=uuid.UUID(int=indice),
+            institucion_id=institucion_id,
+            seudonimo=f"PAC-{45 - indice:08X}",
+            creado_en=fecha,
+        )
+        for indice in range(1, 46)
+    ]
+    db_session.add_all(pacientes)
+    db_session.commit()
+
+    def recorrer(orden: str, direccion: str) -> list[dict]:
+        salida = []
+        for desplazamiento in (0, 20, 40):
+            pagina = client.get(
+                "/pacientes",
+                params={
+                    "orden": orden,
+                    "direccion": direccion,
+                    "limite": 20,
+                    "desplazamiento": desplazamiento,
+                },
+            ).json()
+            assert pagina["total"] == 45
+            salida.extend(pagina["items"])
+        return salida
+
+    ascendente = recorrer("codigo", "asc")
+    descendente = recorrer("codigo", "desc")
+    por_fecha = recorrer("creado_en", "desc")
+
+    assert [p["codigo"] for p in ascendente] == sorted(p.seudonimo for p in pacientes)
+    assert [p["codigo"] for p in descendente] == sorted(
+        (p.seudonimo for p in pacientes), reverse=True
+    )
+    assert [p["id"] for p in por_fecha] == [
+        str(p.id) for p in sorted(pacientes, key=lambda p: p.id)
+    ]
+    assert len({p["id"] for p in ascendente}) == 45
+
+
+def test_lista_ordena_por_codigo_antes_de_paginar(client, mundo):
+    _entrar(client, mundo["medico"])
+    altas = [_alta(client) for _ in range(5)]
+    esperado = sorted(p["codigo"] for p in altas)
+
+    ascendente = client.get("/pacientes", params={"orden": "codigo", "direccion": "asc"}).json()
+    pagina = client.get(
+        "/pacientes",
+        params={"orden": "codigo", "direccion": "asc", "limite": 2, "desplazamiento": 2},
+    ).json()
+
+    assert ascendente["total"] == len(altas)
+    assert [p["codigo"] for p in ascendente["items"]] == esperado
+    assert [p["codigo"] for p in pagina["items"]] == esperado[2:4]
 
 
 def test_la_busqueda_trata_los_comodines_como_texto(client, mundo):

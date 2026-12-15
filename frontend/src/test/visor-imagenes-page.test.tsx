@@ -31,7 +31,7 @@ const IMAGENES = [
 async function abrirVisor() {
   const user = userEvent.setup();
   render(<AbrirVisor imagenes={IMAGENES} />);
-  await user.click(screen.getByRole('button', { name: 'Abrir visor' }));
+  await user.click(screen.getByRole('button', { name: 'Gestionar ecografías' }));
   const dialogo = await screen.findByRole('dialog', { name: 'Visor de ecografías' });
   return { user, dialogo };
 }

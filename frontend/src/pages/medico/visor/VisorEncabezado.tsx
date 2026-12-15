@@ -31,7 +31,9 @@ export function VisorEncabezado({ imagen, desdeCaso, contexto }: VisorEncabezado
           </Button>
         </DialogClose>
         <div className="flex min-w-0 flex-col">
-          <h2 className="visor-header-title">Visor de ecografías</h2>
+          <h2 className="visor-header-title">
+            {desdeCaso ? 'Gestionar ecografías' : 'Visor de ecografías'}
+          </h2>
           {codigos.length > 0 ? <p className="visor-context">{codigos.join(' · ')}</p> : null}
         </div>
       </div>

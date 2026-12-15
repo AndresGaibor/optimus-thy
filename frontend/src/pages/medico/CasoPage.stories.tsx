@@ -174,9 +174,11 @@ export const ConResultados: Story = {
     await canvas.findByText('Caso CASO-0001');
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await expect(
-      await canvas.findByText('Apoyo a la revisión profesional; no constituye un diagnóstico.'),
+      await canvas.findByText(
+        'Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.',
+      ),
     ).toBeInTheDocument();
-    await expect(canvas.getAllByText('Benigno').length).toBeGreaterThan(0);
+    await expect(await canvas.findByText('Clasificación del modelo: benigno')).toBeInTheDocument();
   },
 };
 
@@ -184,7 +186,7 @@ export const Vacio: Story = {
   parameters: { msw: { handlers: handlersCaso('vacio', { conResultados: false }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Sin ecografías');
+    await canvas.findByText('Este caso todavía no tiene ecografías');
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await canvas.findByText('Sin inferencias');
   },

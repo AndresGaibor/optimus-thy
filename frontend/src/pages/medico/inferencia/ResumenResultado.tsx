@@ -1,12 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Badge, Button, Callout, Spinner } from '../../../design-system';
 import type { Inferencia } from '../../../api/resultados';
-import {
-  clasificarResultado,
-  etiquetaPrediccion,
-  formatearProbabilidad,
-  partesFechaHora,
-} from '../resultadosFormato';
+import { clasificarResultado, etiquetaPrediccion, partesFechaHora } from '../resultadosFormato';
+import { formatearPuntuacion } from '../resultados/resultadoPuntuaciones';
 
 interface ResumenResultadoProps {
   /** Inferencias cargadas del caso, la más reciente primero. */
@@ -45,7 +41,7 @@ export function ResumenResultado({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 id="resumen-resultado" className="text-title font-semibold text-foreground">
-          Resultado del análisis
+          Resultado de IA
         </h2>
         {inferencia ? (
           <span className="text-caption text-muted-foreground">
@@ -75,8 +71,7 @@ export function ResumenResultado({
             </span>
           </div>
           <p className="text-small text-muted-foreground">
-            Puntuación de clasificación: {formatearProbabilidad(inferencia.confianza)}. Es la
-            probabilidad de la clase ganadora; no está calibrada y no es riesgo clínico.
+            Puntuación de la clase global: {formatearPuntuacion(inferencia.confianza)}
           </p>
           {inferencia.nodulos.length > 0 ? (
             <ul className="flex flex-col gap-1 text-sm" aria-label="Nódulos detectados">
@@ -86,15 +81,15 @@ export function ResumenResultado({
                     Nódulo {nodulo.indice} · {clasificarResultado(nodulo.clase).texto}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
-                    Benigno {formatearProbabilidad(nodulo.probabilidad_benigno)} · Maligno{' '}
-                    {formatearProbabilidad(nodulo.probabilidad_maligno)}
+                    Clase benigno: {formatearPuntuacion(nodulo.probabilidad_benigno)} · Clase
+                    maligno: {formatearPuntuacion(nodulo.probabilidad_maligno)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : null}
           <p className="text-caption text-muted-foreground">
-            Apoyo a la revisión profesional; no constituye un diagnóstico.
+            Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.
           </p>
           <Button asChild className="self-start" variant="outline" size="sm">
             <Link to={`/medico/casos/${casoId}?tab=resultados&inferencia=${inferencia.id}`}>

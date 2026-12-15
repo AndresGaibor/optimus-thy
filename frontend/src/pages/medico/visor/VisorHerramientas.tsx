@@ -90,8 +90,8 @@ export function VisorHerramientas({
           variant="ghost"
           size="icon"
           className="visor-control"
-          aria-label="Restablecer ajustes"
-          title="Restablecer ajustes"
+          aria-label="Restablecer zoom"
+          title="Restablecer zoom"
           onClick={onRestablecer}
           disabled={restablecido}
         >

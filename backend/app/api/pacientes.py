@@ -390,6 +390,8 @@ def listar_pacientes(
     limite: Annotated[int, Query(ge=1)] = 25,
     desplazamiento: Annotated[int, Query(ge=0)] = 0,
     incluir_archivados: bool = False,
+    orden: Literal["creado_en", "codigo"] = "creado_en",
+    direccion: Literal["asc", "desc"] = "desc",
 ) -> PacientesListOut:
     consulta = db.query(Paciente).filter(Paciente.institucion_id == actual.usuario.institucion_id)
     if not incluir_archivados:
@@ -398,8 +400,10 @@ def listar_pacientes(
         patron = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         consulta = consulta.filter(Paciente.seudonimo.ilike(patron, escape="\\"))
     total = consulta.count()
+    columna = Paciente.seudonimo.collate("C") if orden == "codigo" else Paciente.creado_en
+    primaria = columna.asc() if direccion == "asc" else columna.desc()
     filas = (
-        consulta.order_by(Paciente.creado_en.desc(), Paciente.id)
+        consulta.order_by(primaria, Paciente.id.asc())
         .offset(desplazamiento)
         .limit(min(limite, _LIMITE_MAXIMO))
         .all()

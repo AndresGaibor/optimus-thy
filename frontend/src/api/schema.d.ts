@@ -657,7 +657,10 @@ export interface paths {
         };
         /**
          * Listar Resultados Guardados
-         * @description Resultados guardados de la institución con filtros combinables (HU-081).
+         * @description Resultados de la institución; ``revisada`` indica decisión médica persistida.
+         *
+         *     ``confianza`` es confianza global de la clase ganadora; la confianza del
+         *     detector corresponde a cada nódulo y ninguna expresa riesgo clínico.
          */
         get: operations["listar_resultados_guardados_resultados_get"];
         put?: never;
@@ -1763,6 +1766,8 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+            /** Clave Idempotencia */
+            clave_idempotencia?: string | null;
         };
         /** CrearUsuarioRequest */
         CrearUsuarioRequest: {
@@ -2673,6 +2678,51 @@ export interface components {
              */
             id: string;
         };
+        /** TrabajoCreadoOut */
+        TrabajoCreadoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "en_cola" | "en_proceso" | "completado" | "error";
+            /** Inferencia Id */
+            inferencia_id: string | null;
+        };
+        /** TrabajoDetalleOut */
+        TrabajoDetalleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "en_cola" | "en_proceso" | "completado" | "error";
+            /** Inferencia Id */
+            inferencia_id: string | null;
+            /**
+             * Tipo
+             * @constant
+             */
+            tipo: "inferencia";
+            /** Intentos */
+            intentos: number;
+            /** Max Intentos */
+            max_intentos: number;
+            /** Resultado */
+            resultado: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Detalle */
+            error_detalle: string | null;
+        };
         /** UsuarioOut */
         UsuarioOut: {
             /** Id */
@@ -3088,6 +3138,8 @@ export interface operations {
                 limite?: number;
                 desplazamiento?: number;
                 incluir_archivados?: boolean;
+                orden?: "creado_en" | "codigo";
+                direccion?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -3807,7 +3859,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TrabajoCreadoOut"];
                 };
             };
             /** @description Validation Error */
@@ -3838,7 +3890,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TrabajoDetalleOut"];
                 };
             };
             /** @description Validation Error */
@@ -3869,7 +3921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TrabajoDetalleOut"];
                 };
             };
             /** @description Validation Error */
@@ -4085,6 +4137,9 @@ export interface operations {
                 desde?: string | null;
                 hasta?: string | null;
                 clase?: string | null;
+                revision?: string | null;
+                orden?: "creado_en" | "resultado" | "revisada" | "paciente";
+                direccion?: "asc" | "desc";
                 limite?: number;
                 desplazamiento?: number;
             };

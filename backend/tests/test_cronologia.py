@@ -36,7 +36,7 @@ def test_cronologia_orden_descendente_y_tipos(client: TestClient, mundo, db_sess
 
     assert respuesta.status_code == 200, respuesta.text
     items = respuesta.json()["items"]
-    assert {item["tipo"] for item in items} == {"imagen", "inferencia"}
+    assert {item["tipo"] for item in items} == {"consentimiento", "imagen", "inferencia"}
     assert all(
         primero["ocurrido_en"] >= siguiente["ocurrido_en"] for primero, siguiente in pairwise(items)
     )

@@ -34,6 +34,7 @@ def encolar(
     prioridad: int = 0,
     creado_por: uuid.UUID | None = None,
     timeout_segundos: int = 300,
+    clave_idempotencia: str | None = None,
 ) -> Trabajo:
     trabajo = Trabajo(
         tipo=tipo,
@@ -45,6 +46,7 @@ def encolar(
         payload=payload,
         creado_por=creado_por,
         timeout_segundos=timeout_segundos,
+        clave_idempotencia=clave_idempotencia,
     )
     db.add(trabajo)
     db.commit()

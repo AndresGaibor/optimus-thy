@@ -3,7 +3,8 @@ import { useState } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 import { Button } from '../../../design-system';
 import { HashCopiable } from '../../admin/HashCopiable';
-import { formatearNumero, formatearProbabilidad, formatearSegundos } from '../resultadosFormato';
+import { clasificarResultado, formatearNumero, formatearSegundos } from '../resultadosFormato';
+import { formatearPuntuacion } from './resultadoPuntuaciones';
 
 function texto(valor: unknown): string {
   return valor === null || valor === undefined || valor === '' ? 'No disponible' : String(valor);
@@ -67,24 +68,28 @@ export function DetalleTecnico({ inferencia, nodulo }: DetalleTecnicoProps) {
             <div>
               <dt className="text-muted-foreground">Clase informada por el modelo</dt>
               <dd>
-                {(() => {
-                  const clase = texto(nodulo ? nodulo.clase : inferencia.resultado);
-                  return clase.charAt(0).toUpperCase() + clase.slice(1);
-                })()}
+                {clasificarResultado(nodulo ? nodulo.clase : inferencia.resultado).texto.replace(
+                  /^IA: /,
+                  '',
+                )}
               </dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Puntuación de clasificación global</dt>
+              <dt className="text-muted-foreground">Puntuación de la clase global</dt>
               <dd>
                 {inferencia.resultado === 'sin_nodulo'
                   ? 'No aplica'
-                  : formatearProbabilidad(inferencia.confianza)}
+                  : formatearPuntuacion(inferencia.confianza)}
               </dd>
             </div>
             {nodulo ? (
               <div>
-                <dt className="text-muted-foreground">Confianza del detector (nódulo)</dt>
-                <dd>{formatearProbabilidad(nodulo.confianza)}</dd>
+                <dt className="text-muted-foreground">Puntuación de detección</dt>
+                <dd>{formatearPuntuacion(nodulo.confianza)}</dd>
+                <dd className="text-caption text-muted-foreground">
+                  Corresponde a confianza_detector; no es puntuación de clasificación ni riesgo
+                  clínico.
+                </dd>
               </div>
             ) : null}
             <div>

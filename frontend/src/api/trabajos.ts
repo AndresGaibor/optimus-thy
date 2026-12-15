@@ -10,6 +10,11 @@ export class EncoladoInseguroError extends Error {
 
 export type EstadoTrabajo = 'pendiente' | 'en_proceso' | 'completado' | 'error';
 
+/** Clave aleatoria por intento de encolado; permite reconciliar sin duplicar. */
+export function nuevaClaveIdempotencia(): string {
+  return crypto.randomUUID();
+}
+
 export interface Trabajo {
   id: string;
   tipo: string;
@@ -17,6 +22,7 @@ export interface Trabajo {
   intentos: number;
   max_intentos: number;
   error_detalle?: string | null;
+  inferencia_id?: string | null;
 }
 
 /** La API nombra «en_cola» al trabajo que espera; la interfaz lo trata como «pendiente». */
@@ -25,10 +31,17 @@ export function normalizarTrabajo(datos: unknown): Trabajo {
   return { ...trabajo, estado: trabajo.estado === 'en_cola' ? 'pendiente' : trabajo.estado };
 }
 
-export async function encolarInferencia(imagenId: string): Promise<Trabajo> {
+export async function encolarInferencia(
+  imagenId: string,
+  claveIdempotencia?: string,
+): Promise<Trabajo> {
   try {
     const { data, error, response } = await client.POST('/trabajos', {
-      body: { tipo: 'inferencia', payload: { imagen_id: imagenId } },
+      body: {
+        tipo: 'inferencia',
+        payload: { imagen_id: imagenId },
+        ...(claveIdempotencia ? { clave_idempotencia: claveIdempotencia } : {}),
+      },
     });
     if (data) return normalizarTrabajo(data);
     if (response)

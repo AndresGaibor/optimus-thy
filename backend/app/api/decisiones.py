@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.consentimientos import hay_consentimiento_vigente
 from app.audit.actions import AuditAction, AuditModule, AuditObjectType
 from app.audit.http import registrar
 from app.auth.deps import SesionActual, requiere_permiso
@@ -130,6 +131,13 @@ def registrar_decision(
     inferencia = _inferencia_de(db, actual, caso_id, inferencia_id)
     if inferencia is None:
         return _error(request, status.HTTP_404_NOT_FOUND, "not_found", "No encontrado")
+    if not hay_consentimiento_vigente(db, inferencia.imagen.caso_id):
+        return _error(
+            request,
+            status.HTTP_409_CONFLICT,
+            "sin_consentimiento",
+            "El caso no tiene un consentimiento vigente de atención de salud.",
+        )
     if (
         db.query(DecisionMedica).filter(DecisionMedica.inferencia_id == inferencia.id).first()
         is not None

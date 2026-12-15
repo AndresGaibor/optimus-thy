@@ -1,5 +1,4 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useState } from 'react';
 import {
   Button,
   Callout,
@@ -13,6 +12,7 @@ import {
   TableRow,
 } from '../../design-system';
 import type { Paciente } from '../../api/pacientes';
+import type { DireccionPacientes, OrdenPacientes } from './useListadoPacientes';
 import { FilaPaciente } from './FilaPaciente';
 
 export interface PacientesTablaProps {
@@ -21,6 +21,9 @@ export interface PacientesTablaProps {
   error: string | null;
   q: string;
   incluirArchivados: boolean;
+  orden: OrdenPacientes;
+  direccion: DireccionPacientes;
+  onOrdenar: (orden: OrdenPacientes) => void;
   onReintentar: () => void;
   onVerDetalle: (paciente: Paciente) => void;
   onArchivar: (paciente: Paciente) => void;
@@ -29,13 +32,16 @@ export interface PacientesTablaProps {
   onLimpiarFiltros: () => void;
 }
 
-/** Tabla y estados del listado de pacientes. */
+/** Tabla y estados del listado de pacientes; el orden pertenece al servidor. */
 export function PacientesTabla({
   pacientes,
   cargando,
   error,
   q,
   incluirArchivados,
+  orden,
+  direccion,
+  onOrdenar,
   onReintentar,
   onVerDetalle,
   onArchivar,
@@ -44,63 +50,40 @@ export function PacientesTabla({
   onLimpiarFiltros,
 }: PacientesTablaProps) {
   const conFiltro = q !== '' || incluirArchivados;
-  const [orden, setOrden] = useState<'paciente' | 'fecha'>('paciente');
-  const [direccion, setDireccion] = useState<'asc' | 'desc'>('asc');
-  const ordenados = [...pacientes].sort((uno, otro) => {
-    const diferencia =
-      orden === 'paciente'
-        ? uno.codigo.localeCompare(otro.codigo, 'es')
-        : new Date(uno.creado_en).getTime() - new Date(otro.creado_en).getTime();
-    return direccion === 'asc' ? diferencia : -diferencia;
-  });
-  const alternar = (campo: 'paciente' | 'fecha') => {
-    if (campo === orden) {
-      setDireccion((valor) => (valor === 'asc' ? 'desc' : 'asc'));
-      return;
-    }
-    setOrden(campo);
-    setDireccion('asc');
-  };
-  const ariaDe = (campo: 'paciente' | 'fecha') =>
-    orden === campo ? (direccion === 'asc' ? 'ascending' : 'descending') : 'none';
-  const flechaDe = (campo: 'paciente' | 'fecha') =>
-    orden === campo ? (
+  const cabeceraOrdenable = (campo: OrdenPacientes, titulo: string) => {
+    const activo = orden === campo;
+    const flecha = activo ? (
       direccion === 'asc' ? (
         <ArrowUp aria-hidden className="size-3.5" />
       ) : (
         <ArrowDown aria-hidden className="size-3.5" />
       )
     ) : null;
+    return (
+      <TableHead
+        aria-sort={activo ? (direccion === 'asc' ? 'ascending' : 'descending') : undefined}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2 h-auto gap-1 px-2 py-1 text-xs font-medium text-foreground"
+          onClick={() => onOrdenar(campo)}
+          aria-label={`Ordenar por ${titulo.toLocaleLowerCase('es')}`}
+        >
+          {titulo}
+          {flecha}
+        </Button>
+      </TableHead>
+    );
+  };
 
   return (
     <Table caption="Pacientes registrados">
       <TableHeader>
         <TableRow>
-          <TableHead aria-sort={ariaDe('paciente')}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 gap-1"
-              onClick={() => alternar('paciente')}
-              aria-label="Ordenar por paciente"
-            >
-              Paciente
-              {flechaDe('paciente')}
-            </Button>
-          </TableHead>
-          <TableHead>Casos</TableHead>
-          <TableHead aria-sort={ariaDe('fecha')}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 gap-1"
-              onClick={() => alternar('fecha')}
-              aria-label="Ordenar por fecha de alta"
-            >
-              Fecha de alta
-              {flechaDe('fecha')}
-            </Button>
-          </TableHead>
+          {cabeceraOrdenable('codigo', 'Código de paciente')}
+          <TableHead className="text-right">Casos</TableHead>
+          {cabeceraOrdenable('creado_en', 'Fecha de alta')}
           <TableHead>Estado</TableHead>
           <TableHead className="text-right">Acciones</TableHead>
         </TableRow>
@@ -151,7 +134,7 @@ export function PacientesTabla({
             </TableCell>
           </TableRow>
         ) : (
-          ordenados.map((paciente) => (
+          pacientes.map((paciente) => (
             <FilaPaciente
               key={paciente.id}
               paciente={paciente}

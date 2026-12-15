@@ -66,7 +66,13 @@ def _caso(client: TestClient, documento: str = PACIENTE["documento"]) -> str:
     assert paciente.status_code == 201, paciente.text
     caso = client.post(f"/pacientes/{paciente.json()['id']}/casos")
     assert caso.status_code == 201, caso.text
-    return caso.json()["id"]
+    caso_id = caso.json()["id"]
+    consentimiento = client.post(
+        f"/casos/{caso_id}/consentimientos",
+        json={"base_legal": "atencion_de_salud", "version_texto": "v1"},
+    )
+    assert consentimiento.status_code == 201, consentimiento.text
+    return caso_id
 
 
 def _inferencia(db, caso_id: str) -> Inferencia:
@@ -131,6 +137,27 @@ def test_registra_decision_con_autor(client, mundo, db_session) -> None:
     db_session.refresh(inferencia)
     assert inferencia.resultado == "benigno"
     assert inferencia.confianza == 0.93
+
+
+def test_decision_rechaza_caso_sin_consentimiento_vigente(
+    client, mundo, db_session, monkeypatch
+) -> None:
+    import app.api.decisiones as decisiones
+
+    _entrar(client, mundo["medico"])
+    caso_id = _caso(client)
+    inferencia = _inferencia(db_session, caso_id)
+    monkeypatch.setattr(
+        decisiones, "hay_consentimiento_vigente", lambda _db, _caso_id: False, raising=False
+    )
+
+    respuesta = client.post(
+        _url(caso_id, inferencia.id),
+        json={"decision": "acepta", "observaciones": OBSERVACIONES},
+    )
+
+    assert respuesta.status_code == 409
+    assert respuesta.json()["error"]["code"] == "sin_consentimiento"
 
 
 def test_segunda_decision_responde_409(client, mundo, db_session) -> None:

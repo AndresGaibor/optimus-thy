@@ -1,9 +1,8 @@
-import { Eye, Upload } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import { Button, Callout, EmptyState, Spinner } from '../../../design-system';
 import { InferenciaMiniatura } from './InferenciaMiniatura';
-import { DialogoVisor } from '../visor/DialogoVisor';
 import { formatearFecha } from '../visor/formato';
 import { VisorEstado } from '../visor/VisorEstado';
 
@@ -36,10 +35,8 @@ export function InferenciaSeleccionImagen({
   onRefrescar,
   subidaBloqueada,
   seleccionBloqueada,
-  contexto,
   vistaResultado,
 }: InferenciaSeleccionImagenProps) {
-  const [abierto, setAbierto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [estado, setEstado] = useState<EstadoImagen>('cargando');
   const [intento, setIntento] = useState(0);
@@ -60,7 +57,6 @@ export function InferenciaSeleccionImagen({
       !imagenes.some((imagen) => imagen.id === seleccionadaId)
     ) {
       setAviso('La ecografía seleccionada ya no está disponible. Selecciona otra.');
-      setAbierto(false);
       onSeleccionar(null);
     }
   }, [imagenes, onSeleccionar, seleccionadaId, cargando, error]);
@@ -84,10 +80,6 @@ export function InferenciaSeleccionImagen({
             </p>
           ) : null}
         </div>
-        <Button variant="outline" onClick={() => setAbierto(true)} disabled={seleccionada === null}>
-          <Eye aria-hidden="true" />
-          Abrir visor
-        </Button>
       </div>
 
       {aviso ? (
@@ -117,7 +109,7 @@ export function InferenciaSeleccionImagen({
         </div>
       ) : imagenes.length === 0 ? (
         <EmptyState
-          title="Sin ecografías"
+          title="Este caso todavía no tiene ecografías"
           description="Sube una ecografía PNG o JPEG para poder analizarla."
           action={<Button onClick={onAbrirSubida}>Subir ecografía</Button>}
         />
@@ -151,20 +143,22 @@ export function InferenciaSeleccionImagen({
               )}
             </div>
           )}
-          <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
-            {imagenes.map((imagen, indice) => (
-              <InferenciaMiniatura
-                key={`${imagen.id}:${imagen.url}`}
-                imagen={imagen}
-                posicion={indice + 1}
-                seleccionada={imagen.id === seleccionadaId}
-                disabled={seleccionBloqueada}
-                onSeleccionar={() => {
-                  if (!seleccionBloqueada) onSeleccionar(imagen.id);
-                }}
-              />
-            ))}
-          </div>
+          {imagenes.length > 1 ? (
+            <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
+              {imagenes.map((imagen, indice) => (
+                <InferenciaMiniatura
+                  key={`${imagen.id}:${imagen.url}`}
+                  imagen={imagen}
+                  posicion={indice + 1}
+                  seleccionada={imagen.id === seleccionadaId}
+                  disabled={seleccionBloqueada}
+                  onSeleccionar={() => {
+                    if (!seleccionBloqueada) onSeleccionar(imagen.id);
+                  }}
+                />
+              ))}
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-small text-muted-foreground">
               {seleccionBloqueada
@@ -184,19 +178,6 @@ export function InferenciaSeleccionImagen({
           </div>
         </div>
       )}
-
-      <DialogoVisor
-        imagenes={imagenes}
-        imagenId={seleccionadaId}
-        abierto={abierto && seleccionada !== null}
-        onOpenChange={setAbierto}
-        onImagenChange={(id) => {
-          if (!seleccionBloqueada) onSeleccionar(id);
-        }}
-        desdeCaso
-        contexto={contexto}
-        onRefrescarImagenes={onRefrescar}
-      />
     </section>
   );
 }

@@ -42,7 +42,7 @@ describe('galería integrada del caso', () => {
 
     await user.click(screen.getByRole('button', { name: 'Abrir visor de la ecografía 2' }));
 
-    const dialogo = await screen.findByRole('dialog', { name: 'Visor de ecografías' });
+    const dialogo = await screen.findByRole('dialog', { name: 'Gestionar ecografías' });
     expect(within(dialogo).getByText('Ecografía 2 de 2')).toBeInTheDocument();
     expect(within(dialogo).getAllByText('640 × 480 px').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -54,7 +54,7 @@ describe('galería integrada del caso', () => {
     const disparador = screen.getByRole('button', { name: 'Abrir visor de la ecografía 1' });
 
     await user.click(disparador);
-    const dialogo = await screen.findByRole('dialog', { name: 'Visor de ecografías' });
+    const dialogo = await screen.findByRole('dialog', { name: 'Gestionar ecografías' });
     await user.click(within(dialogo).getByRole('button', { name: 'Ecografía 2' }));
     expect(within(dialogo).getByText('Ecografía 2 de 2')).toBeInTheDocument();
     await user.click(within(dialogo).getByRole('button', { name: 'Cerrar ventana del visor' }));
@@ -66,7 +66,7 @@ describe('galería integrada del caso', () => {
     const user = userEvent.setup();
     const { rerender } = montar();
     await user.click(screen.getByRole('button', { name: 'Abrir visor de la ecografía 2' }));
-    const dialogo = await screen.findByRole('dialog', { name: 'Visor de ecografías' });
+    const dialogo = await screen.findByRole('dialog', { name: 'Gestionar ecografías' });
     expect(within(dialogo).getByText('Ecografía 2 de 2')).toBeInTheDocument();
 
     rerender(
@@ -80,7 +80,7 @@ describe('galería integrada del caso', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: 'Visor de ecografías' })).toHaveTextContent(
+      expect(screen.getByRole('dialog', { name: 'Gestionar ecografías' })).toHaveTextContent(
         'Ecografía 1 de 1',
       );
     });

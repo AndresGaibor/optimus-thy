@@ -39,6 +39,13 @@ export class DecisionRegistroInciertoError extends Error {
     this.name = 'DecisionRegistroInciertoError';
   }
 }
+/** Error de autorización o de contexto; no incluye detalles de la respuesta del servidor. */
+export class DecisionAccesoError extends Error {
+  constructor(readonly status: 401 | 403 | 404) {
+    super('No se pudo acceder a la conclusión.');
+    this.name = 'DecisionAccesoError';
+  }
+}
 
 /** Decisión ya registrada, o `null` si la inferencia todavía no tiene una. */
 export async function consultarDecision(
@@ -52,6 +59,9 @@ export async function consultarDecision(
   const codigo = (error as ErrorApi | undefined)?.error?.code;
   if (response.status === 404 && codigo === 'decision_no_encontrada') {
     return null;
+  }
+  if (response.status === 401 || response.status === 403 || response.status === 404) {
+    throw new DecisionAccesoError(response.status);
   }
   if (error || !data) throw new Error('No se pudo consultar la decisión registrada.');
   return data as DecisionRegistrada;
@@ -75,14 +85,18 @@ export async function registrarDecision(
     if (response.status === 409 && codigo === 'decision_existente') {
       throw new DecisionExistenteError();
     }
+    if (response.status === 401 || response.status === 403 || response.status === 404) {
+      throw new DecisionAccesoError(response.status);
+    }
     if (data) return data as DecisionRegistrada;
-    if (response) throw new DecisionRegistroError();
+    if (response && response.status < 500) throw new DecisionRegistroError();
     throw new DecisionRegistroInciertoError();
   } catch (error) {
     if (
       error instanceof DecisionExistenteError ||
       error instanceof DecisionRegistroError ||
-      error instanceof DecisionRegistroInciertoError
+      error instanceof DecisionRegistroInciertoError ||
+      error instanceof DecisionAccesoError
     ) {
       throw error;
     }

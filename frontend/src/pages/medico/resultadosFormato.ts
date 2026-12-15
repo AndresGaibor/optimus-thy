@@ -1,5 +1,3 @@
-import { fechaCorta, fechaHora, horaCorta } from '../../lib/fecha';
-
 /** Clasificación textual y semántica de una salida clínica del modelo. */
 export interface ClasificacionResultado {
   /** Valor original recibido del contrato; se conserva para trazabilidad. */
@@ -15,19 +13,14 @@ export interface ClasificacionResultado {
  * Una clase desconocida se informa como Sin clasificar, nunca como normal.
  */
 const CLASIFICACIONES: Record<string, Omit<ClasificacionResultado, 'codigo'>> = {
-  benigno: { texto: 'Benigno', tono: 'neutral' },
-  maligno: { texto: 'Maligno', tono: 'danger' },
-  sin_nodulo: { texto: 'Sin nódulos', tono: 'neutral' },
+  benigno: { texto: 'IA: benigno', tono: 'neutral' },
+  maligno: { texto: 'IA: maligno', tono: 'neutral' },
+  sin_nodulo: { texto: 'IA: sin nódulos detectados', tono: 'neutral' },
 };
 
 /** Etiqueta explícita de la predicción global; nunca la presenta como diagnóstico. */
 export function etiquetaPrediccion(codigo: string | null | undefined): string {
-  const clasificacion = clasificarResultado(codigo);
-  if (codigo === 'sin_nodulo') return 'Sin nódulos detectados';
-  if (codigo === 'maligno' || codigo === 'benigno') {
-    return `Predicción: ${clasificacion.texto.toLowerCase()}`;
-  }
-  return clasificacion.texto;
+  return clasificarResultado(codigo).texto;
 }
 
 export const SIN_CLASIFICAR: ClasificacionResultado = {
@@ -64,6 +57,19 @@ export function probabilidadMaxima(
   }
   return maximo;
 }
+
+const FECHA_RESULTADO = new Intl.DateTimeFormat('es-EC', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'America/Guayaquil',
+});
+const HORA_RESULTADO = new Intl.DateTimeFormat('es-EC', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'America/Guayaquil',
+});
 
 const PORCENTAJE = new Intl.NumberFormat('es-EC', {
   style: 'percent',
@@ -107,9 +113,9 @@ export function partesFechaHora(valor: string | null | undefined): FechaHora {
     };
   }
   return {
-    fecha: fechaCorta(fecha) ?? 'Fecha no disponible',
-    hora: horaCorta(fecha) ?? '—',
-    completa: fechaHora(fecha) ?? 'Fecha no disponible',
+    fecha: FECHA_RESULTADO.format(fecha),
+    hora: HORA_RESULTADO.format(fecha),
+    completa: `${FECHA_RESULTADO.format(fecha)}, ${HORA_RESULTADO.format(fecha)}`,
     valida: true,
   };
 }
@@ -117,6 +123,30 @@ export function partesFechaHora(valor: string | null | undefined): FechaHora {
 /** Fecha y hora en una línea, con la misma protección frente a fechas inválidas. */
 export function formatearFechaHora(valor: string | null | undefined): string {
   return partesFechaHora(valor).completa;
+}
+/** Fecha civil actual en la zona institucional, YYYY-MM-DD. */
+export function fechaCivilInstitucional(ahora = new Date()): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Guayaquil',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(ahora);
+  const valores = Object.fromEntries(partes.map(({ type, value }) => [type, value]));
+  return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
+/** Rango inclusivo de fechas civiles en zona institucional. */
+export function rangoPeriodo(
+  dias: 7 | 30,
+  hoy = fechaCivilInstitucional(),
+): {
+  desde: string;
+  hasta: string;
+} {
+  const fin = new Date(`${hoy}T12:00:00Z`);
+  fin.setUTCDate(fin.getUTCDate() - dias + 1);
+  return { desde: fin.toISOString().slice(0, 10), hasta: hoy };
 }
 
 export function idCorto(id: string): string {

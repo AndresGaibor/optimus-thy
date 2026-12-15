@@ -102,6 +102,44 @@ export function crearHandlersClinicos(
   demorar: Demorar,
   respuestaError: RespuestaError,
 ) {
+  let trabajoImagenId: string | null = null;
+  let trabajoCasoId: string | null = null;
+  const conArtefactosDemo = (items: Inferencia[]): Inferencia[] =>
+    items.map((inferencia) =>
+      inferencia.id === 'inf-1' || inferencia.id === 'inf-tres'
+        ? {
+            ...inferencia,
+            nodulos: inferencia.nodulos.map((nodulo) =>
+              nodulo.indice === 1
+                ? {
+                    ...nodulo,
+                    artefactos: {
+                      ...nodulo.artefactos,
+                      mascara_url: '/demo/artefactos/mascara-1.svg',
+                      mgac_url: '/demo/artefactos/mgac-1.svg',
+                      superposicion_url: '/demo/artefactos/superposicion-1.svg',
+                    },
+                  }
+                : nodulo,
+            ),
+          }
+        : inferencia,
+    );
+  const inferenciaGenerada = (): Inferencia | null => {
+    if (!trabajoImagenId || !trabajoCasoId) return null;
+    const base =
+      inferenciasDemo.find((item) => item.imagen_id === trabajoImagenId) ??
+      inferenciasDelCaso(trabajoCasoId)[0] ??
+      inferenciasDemo[0]!;
+    return {
+      ...base,
+      id: 'inf-trabajo-demo',
+      imagen_id: trabajoImagenId,
+      creado_en: '2026-12-15T12:00:00Z',
+      revisada: false,
+    };
+  };
+
   return [
     http.get(/\/(?:api\/)?pacientes\/[^/?]+(?:\?.*)?$/, async ({ request }) => {
       const error = respuestaError(escenario, 'Permiso insuficiente');
@@ -126,7 +164,12 @@ export function crearHandlersClinicos(
       await demorar();
       const casoId = segmentoDeCaso(request.url);
       if (!CASOS_DEMO.has(casoId)) return undefined;
-      const items = escenario === 'vacio' ? [] : inferenciasDelCaso(casoId);
+      const generada = trabajoCasoId === casoId ? inferenciaGenerada() : null;
+      const items = conArtefactosDemo(
+        escenario === 'vacio'
+          ? []
+          : [...(generada ? [generada] : []), ...inferenciasDelCaso(casoId)],
+      );
       return HttpResponse.json({ total: items.length, items });
     }),
     http.get(
@@ -183,12 +226,25 @@ export function crearHandlersClinicos(
       } | null;
       const imagenId = cuerpo?.imagen_id ?? cuerpo?.payload?.imagen_id;
       if (!imagenId || !IMAGENES_DEMO.has(imagenId)) return undefined;
+      trabajoImagenId = imagenId;
+      trabajoCasoId =
+        Object.keys({
+          demo: true,
+          'caso-sin-eco': true,
+          'caso-sin-analisis': true,
+          'caso-multiples': true,
+          'caso-sin-nodulo': true,
+          'caso-tres-nodulos': true,
+          'caso-geometria': true,
+        }).find((casoId) => imagenesDelCaso(casoId).some((imagen) => imagen.id === imagenId)) ??
+        'demo';
       await demorar();
       return HttpResponse.json(
         {
           id: 'trabajo-demo',
           tipo: 'inferencia',
           estado: escenario === 'error' ? 'error' : 'pendiente',
+          inferencia_id: null,
           intentos: 0,
         },
         { status: 201 },
@@ -198,15 +254,17 @@ export function crearHandlersClinicos(
       const id = new URL(request.url).pathname.split('/').filter(Boolean).at(-1) ?? '';
       if (id !== 'trabajo-demo') return undefined;
       await demorar();
+      const completado = (escenario as string) === 'trabajoCompletado';
       return HttpResponse.json({
         id: 'trabajo-demo',
         tipo: 'inferencia',
         estado:
           escenario === 'error' || escenario === 'trabajoError'
             ? 'error'
-            : (escenario as string) === 'trabajoCompletado'
+            : completado
               ? 'completado'
               : 'en_proceso',
+        inferencia_id: completado && trabajoImagenId ? 'inf-trabajo-demo' : null,
         intentos: 1,
         max_intentos: 3,
         error_detalle:

@@ -37,7 +37,7 @@ export function ResultadoInferencia({
   const nodulo = inferencia.nodulos.find((item) => item.indice === indice) ?? null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="resultado-inferencia flex flex-col gap-4">
       {imagen ? (
         <p className="text-small text-muted-foreground">
           Ecografía · {imagen.formato.toUpperCase()} · {inferencia.modelo.nombre}{' '}
@@ -47,6 +47,7 @@ export function ResultadoInferencia({
       <div className="resultado-revision">
         <div className="resultado-arte-col">
           <ResultadoArtefactos
+            key={`${inferencia.id}:${imagen?.id ?? ''}`}
             inferencia={inferencia}
             imagen={imagen}
             nodulo={nodulo}

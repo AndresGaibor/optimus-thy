@@ -7,12 +7,12 @@ import { DialogoVisor } from './DialogoVisor';
 export interface AbrirVisorProps {
   /** Ecografías del caso, en el orden de navegación. */
   imagenes: ImagenCaso[];
-  /** Texto del disparador; por defecto, `Abrir visor`. */
+  /** Texto del disparador; por defecto, `Gestionar ecografías`. */
   etiqueta?: string;
 }
 
 /** Punto de montaje compatible del visor para consumidores que no usan la galería. */
-export function AbrirVisor({ imagenes, etiqueta = 'Abrir visor' }: AbrirVisorProps) {
+export function AbrirVisor({ imagenes, etiqueta = 'Gestionar ecografías' }: AbrirVisorProps) {
   const [abierto, setAbierto] = useState(false);
   const [imagenId, setImagenId] = useState<string | null>(imagenes[0]?.id ?? null);
 

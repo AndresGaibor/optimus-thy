@@ -147,7 +147,7 @@ describe('ComparacionResultadosPage', () => {
     const tabla = within(detalle).getByRole('table');
     expect(within(tabla).getByText('Swin')).toBeInTheDocument();
     expect(within(tabla).getByText('ResNet')).toBeInTheDocument();
-    expect(within(tabla).getAllByText('Maligno')).toHaveLength(2);
+    expect(within(tabla).getAllByText('IA: maligno')).toHaveLength(2);
 
     expect(cifra('Imágenes')).toBe('1');
     expect(cifra('Comparables')).toBe('1');
@@ -180,8 +180,8 @@ describe('ComparacionResultadosPage', () => {
     ).toBeInTheDocument();
 
     const tabla = within(detalle).getByRole('table');
-    expect(within(tabla).getByText('Maligno')).toBeInTheDocument();
-    expect(within(tabla).getByText('Benigno')).toBeInTheDocument();
+    expect(within(tabla).getByText('IA: maligno')).toBeInTheDocument();
+    expect(within(tabla).getByText('IA: benigno')).toBeInTheDocument();
 
     const filaPrediccion = within(tabla).getByRole('row', { name: /Predicción del modelo/ });
     expect(filaPrediccion).toHaveClass('bg-warning/10');

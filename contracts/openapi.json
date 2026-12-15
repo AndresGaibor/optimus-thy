@@ -804,6 +804,34 @@
               "default": false,
               "title": "Incluir Archivados"
             }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "creado_en",
+                "codigo"
+              ],
+              "type": "string",
+              "default": "creado_en",
+              "title": "Orden"
+            }
+          },
+          {
+            "name": "direccion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Direccion"
+            }
           }
         ],
         "responses": {
@@ -1851,7 +1879,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TrabajoCreadoOut"
+                }
               }
             }
           },
@@ -1901,7 +1931,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TrabajoDetalleOut"
+                }
               }
             }
           },
@@ -1947,7 +1979,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TrabajoDetalleOut"
+                }
               }
             }
           },
@@ -2271,7 +2305,7 @@
           "resultados"
         ],
         "summary": "Listar Resultados Guardados",
-        "description": "Resultados guardados de la institución con filtros combinables (HU-081).",
+        "description": "Resultados de la institución; ``revisada`` indica decisión médica persistida.\n\n``confianza`` es confianza global de la clase ganadora; la confianza del\ndetector corresponde a cada nódulo y ninguna expresa riesgo clínico.",
         "operationId": "listar_resultados_guardados_resultados_get",
         "security": [
           {
@@ -2345,6 +2379,53 @@
                 }
               ],
               "title": "Clase"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(pendiente|revisada)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "creado_en",
+                "resultado",
+                "revisada",
+                "paciente"
+              ],
+              "type": "string",
+              "default": "creado_en",
+              "title": "Orden"
+            }
+          },
+          {
+            "name": "direccion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Direccion"
             }
           },
           {
@@ -5721,6 +5802,20 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Payload"
+          },
+          "clave_idempotencia": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Idempotencia"
           }
         },
         "type": "object",
@@ -8626,6 +8721,123 @@
           "id"
         ],
         "title": "SubidaOut"
+      },
+      "TrabajoCreadoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "en_cola",
+              "en_proceso",
+              "completado",
+              "error"
+            ],
+            "title": "Estado"
+          },
+          "inferencia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inferencia Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "estado",
+          "inferencia_id"
+        ],
+        "title": "TrabajoCreadoOut"
+      },
+      "TrabajoDetalleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "en_cola",
+              "en_proceso",
+              "completado",
+              "error"
+            ],
+            "title": "Estado"
+          },
+          "inferencia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inferencia Id"
+          },
+          "tipo": {
+            "type": "string",
+            "const": "inferencia",
+            "title": "Tipo"
+          },
+          "intentos": {
+            "type": "integer",
+            "title": "Intentos"
+          },
+          "max_intentos": {
+            "type": "integer",
+            "title": "Max Intentos"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado"
+          },
+          "error_detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detalle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "estado",
+          "inferencia_id",
+          "tipo",
+          "intentos",
+          "max_intentos",
+          "resultado",
+          "error_detalle"
+        ],
+        "title": "TrabajoDetalleOut"
       },
       "UsuarioOut": {
         "properties": {

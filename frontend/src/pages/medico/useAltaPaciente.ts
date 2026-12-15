@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { crearPaciente, esDocumentoDuplicado } from '../../api/pacientes';
+import { crearPaciente, esDocumentoDuplicado, type Paciente } from '../../api/pacientes';
 import {
   FORMULARIO_ALTA_VACIO,
   validarFormularioAlta,
@@ -14,7 +14,7 @@ import {
  * datos hasta que la API confirma el alta. La confirmación de duplicado solo se envía desde su
  * acción explícita y queda invalidada si cambia el documento.
  */
-export function useAltaPaciente(onCreado: () => void) {
+export function useAltaPaciente(onCreado: (paciente: Paciente) => void) {
   const [abierto, setAbierto] = useState(false);
   const [formulario, setFormulario] = useState<FormularioAltaPaciente>(FORMULARIO_ALTA_VACIO);
   const [errores, setErrores] = useState<ErroresAltaPaciente>({});
@@ -89,7 +89,7 @@ export function useAltaPaciente(onCreado: () => void) {
         }
         limpiar();
         setAbierto(false);
-        onCreado();
+        onCreado(resultado.data);
       } catch {
         setError('No se pudo crear el paciente. Reintenta la operación.');
       } finally {

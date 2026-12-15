@@ -10,6 +10,9 @@ interface Opciones {
   desde: string;
   hasta: string;
   clase: string;
+  estadoRevision: 'pendiente' | 'revisada' | '';
+  orden: 'creado_en' | 'resultado' | 'revisada' | 'paciente';
+  direccion: 'asc' | 'desc';
   desplazamiento: number;
   rangoValido: boolean;
 }
@@ -20,6 +23,9 @@ export function useResultadosGuardados({
   desde,
   hasta,
   clase,
+  estadoRevision,
+  orden,
+  direccion,
   desplazamiento,
   rangoValido,
 }: Opciones) {
@@ -47,6 +53,9 @@ export function useResultadosGuardados({
         ...(desde ? { desde } : {}),
         ...(hasta ? { hasta } : {}),
         ...(clase ? { clase } : {}),
+        ...(estadoRevision ? { revision: estadoRevision } : {}),
+        orden,
+        direccion,
         limite: LIMITE_POR_PAGINA,
         desplazamiento,
       });
@@ -61,7 +70,17 @@ export function useResultadosGuardados({
     } finally {
       if (actual === solicitud.current) setCargando(false);
     }
-  }, [paciente, desde, hasta, clase, desplazamiento, rangoValido]);
+  }, [
+    paciente,
+    desde,
+    hasta,
+    clase,
+    estadoRevision,
+    orden,
+    direccion,
+    desplazamiento,
+    rangoValido,
+  ]);
 
   useEffect(() => {
     void cargar();

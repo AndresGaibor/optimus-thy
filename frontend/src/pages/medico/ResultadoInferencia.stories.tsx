@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import type { Inferencia } from '../../api/resultados';
 import { ResultadoInferencia } from './ResultadoInferencia';
 
@@ -68,14 +68,33 @@ export const SinNodulo: Story = {
   args: { inferencia: { ...INFERENCIA, resultado: 'sin_nodulo', nodulos: [] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect((await canvas.findAllByText('Sin nódulos detectados')).length).toBeGreaterThan(0);
+    await expect(
+      canvas.getByText(
+        'El modelo no detectó nódulos en esta imagen. Esto no confirma ausencia de enfermedad.',
+      ),
+    ).toBeInTheDocument();
     await expect(canvas.queryByText('Nódulo 1')).not.toBeInTheDocument();
   },
 };
 
 export const Benigno: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByText('Benigno').length).toBeGreaterThan(0);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Clasificación del modelo: benigno')).toBeInTheDocument();
+    await expect(canvas.getByText('Clase benigno:')).toBeInTheDocument();
+    await expect(canvas.getByText('Clase maligno:')).toBeInTheDocument();
+    await expect(
+      canvas.getByText(
+        'Salida del modelo; no es un diagnóstico ni una estimación del riesgo clínico.',
+      ),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByRole('meter')).not.toBeInTheDocument();
+    const selectorVista = canvas.getByLabelText('Vista de la ecografía');
+    await userEvent.selectOptions(selectorVista, 'hallazgos');
+    const cajas = canvas.getByLabelText('Mostrar cajas de detección');
+    await expect(cajas).toBeInTheDocument();
+    await userEvent.click(cajas);
+    await expect(canvas.getByText('Cajas de detección ocultas.')).toBeInTheDocument();
   },
 };
 
@@ -88,6 +107,8 @@ export const Maligno: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByText('Maligno').length).toBeGreaterThan(0);
+    await expect(
+      within(canvasElement).getByText('Clasificación del modelo: maligno'),
+    ).toBeInTheDocument();
   },
 };

@@ -73,14 +73,18 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Original' }));
-    fireEvent.error(screen.getByRole('img', { name: 'Recurso original de la inferencia' }));
+    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'original');
+    fireEvent.error(
+      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescarImagenes).toHaveBeenCalledTimes(1));
     expect(onRefrescar).not.toHaveBeenCalled();
 
-    fireEvent.error(screen.getByRole('img', { name: 'Recurso original de la inferencia' }));
+    fireEvent.error(
+      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
+    );
     const reintentar = await screen.findByRole('button', { name: 'Reintentar' });
     await waitFor(() => expect(reintentar).toBeEnabled());
     await user.click(reintentar);
@@ -103,7 +107,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Máscara de segmentación' }));
+    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'mascara');
     fireEvent.error(
       screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
     );
@@ -125,8 +129,10 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Original' }));
-    fireEvent.error(screen.getByRole('img', { name: 'Recurso original de la inferencia' }));
+    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'original');
+    fireEvent.error(
+      screen.getByRole('img', { name: 'Recurso original (sin anotaciones) de la inferencia' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescar).toHaveBeenCalledTimes(1));
@@ -146,7 +152,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Máscara de segmentación' }));
+    await user.selectOptions(screen.getByLabelText('Vista de la ecografía'), 'mascara');
     fireEvent.error(
       screen.getByRole('img', { name: 'Recurso máscara de segmentación de la inferencia' }),
     );
