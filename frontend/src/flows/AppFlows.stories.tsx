@@ -155,11 +155,9 @@ export const AdministradorTablero: Story = {
       await canvas.findByRole('heading', { name: 'Tablero', level: 1 }, { timeout: 5000 }),
     ).toBeInTheDocument();
     await expect(
-      await canvas.findByRole('group', {
-        name: 'Totales acumulados de la institución; no dependen del período consultado',
-      }),
+      await canvas.findByRole('group', { name: 'Totales institucionales' }),
     ).toBeInTheDocument();
-    await expect(await canvas.findByText('Estado del sistema')).toBeInTheDocument();
+    await expect(await canvas.findByText('Estado de los servicios')).toBeInTheDocument();
   },
 };
 

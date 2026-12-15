@@ -1,5 +1,6 @@
 import { Cpu, Database, HardDrive } from 'lucide-react';
 import type { TableroAdministrador } from '../../api/tablero';
+import { instanteEnZona } from './tablero-datos';
 
 const ETIQUETAS_SERVICIO = {
   base_datos: 'Base de datos',
@@ -16,73 +17,81 @@ const ICONOS = {
 const ESTADOS = {
   ok: { texto: 'Operativo', clase: 'text-success', punto: 'bg-success' },
   degradado: { texto: 'Degradado', clase: 'text-warning', punto: 'bg-warning' },
-  caido: { texto: 'Caído', clase: 'text-danger', punto: 'bg-danger' },
+  caido: { texto: 'No disponible', clase: 'text-danger', punto: 'bg-danger' },
 } as const;
 
-/** Estado resumido de los servicios que alimentan el tablero. */
+const SIN_INFORMACION = {
+  texto: 'Sin información',
+  clase: 'text-muted-foreground',
+  punto: 'bg-muted-foreground',
+};
+
+export interface TableroServiciosProps {
+  servicios: TableroAdministrador['servicios'];
+  /** Instante de la comprobación real; `null` si el backend no la informa. */
+  comprobadoEn: string | null;
+  zonaHoraria: string;
+  /** La última actualización falló: el estado mostrado es el último conocido. */
+  ultimoConocido?: boolean;
+}
+
+/**
+ * Salud actual de los servicios; es una comprobación puntual, no un histórico, y no
+ * cambia al elegir otro período de actividad.
+ */
 export function TableroServicios({
   servicios,
-  desactualizado = false,
-}: {
-  servicios: TableroAdministrador['servicios'];
-  desactualizado?: boolean;
-}) {
-  const operativos = servicios.filter((servicio) => servicio.estado === 'ok').length;
-
+  comprobadoEn,
+  zonaHoraria,
+  ultimoConocido = false,
+}: TableroServiciosProps) {
+  const hora = instanteEnZona(comprobadoEn, zonaHoraria);
   return (
     <section
-      aria-labelledby="servicios-titulo"
-      className="flex h-full flex-col rounded-card border border-border bg-surface"
+      aria-labelledby="tablero-servicios"
+      className="rounded-panel border border-border bg-surface shadow-xs"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border p-4">
-        <h2 id="servicios-titulo" className="text-title text-foreground">
-          Estado del sistema
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-subtle px-4 py-3">
+        <h2 id="tablero-servicios" className="text-title text-foreground">
+          Estado de los servicios
         </h2>
         <p className="text-small text-muted-foreground">
-          {servicios.length ? `${operativos} de ${servicios.length} operativos` : 'Sin información'}
+          {ultimoConocido ? 'Último estado conocido' : null}
+          {ultimoConocido && hora ? ' · ' : null}
+          {hora ? `Última comprobación: ${hora}` : null}
         </p>
-      </div>
-      {desactualizado ? (
-        <p className="border-b border-border px-4 py-2 text-small text-muted-foreground">
-          Último estado conocido; pendiente de actualización.
-        </p>
-      ) : null}
+      </header>
       {servicios.length ? (
-        <ul className="divide-y divide-border">
+        <ul className="grid gap-px @3xl:grid-cols-3">
           {servicios.map((servicio) => {
-            const estado = ESTADOS[servicio.estado];
-            const Icono = ICONOS[servicio.nombre];
+            const conocido = servicio.nombre in ETIQUETAS_SERVICIO;
+            const estado = ESTADOS[servicio.estado] ?? SIN_INFORMACION;
+            const Icono = conocido ? ICONOS[servicio.nombre] : Database;
             return (
               <li key={servicio.nombre} className="flex items-start gap-3 px-4 py-3">
-                <span
+                <Icono
                   aria-hidden="true"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-border-subtle text-muted-foreground"
-                >
-                  <Icono className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-foreground">
-                    {ETIQUETAS_SERVICIO[servicio.nombre]}
-                  </span>
-                  {servicio.estado === 'ok' ? null : (
-                    <span className="mt-0.5 block text-caption text-muted-foreground">
-                      {servicio.detalle ?? 'Sin detalle adicional.'}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`flex items-center gap-1.5 text-small font-medium ${estado.clase}`}
-                >
-                  <span aria-hidden="true" className={`size-1.5 rounded-full ${estado.punto}`} />
-                  {estado.texto}
-                </span>
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground">
+                    {conocido ? ETIQUETAS_SERVICIO[servicio.nombre] : 'Servicio no reconocido'}
+                  </p>
+                  <p className={`flex items-center gap-1.5 text-small font-medium ${estado.clase}`}>
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${estado.punto}`} />
+                    {estado.texto}
+                  </p>
+                  {servicio.detalle && servicio.estado !== 'ok' ? (
+                    <p className="mt-0.5 text-caption text-muted-foreground">{servicio.detalle}</p>
+                  ) : null}
+                </div>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="p-4 text-small text-muted-foreground">
-          No hay información de servicios disponible.
+        <p className="px-4 py-3 text-small text-muted-foreground">
+          No hay información de los servicios.
         </p>
       )}
     </section>

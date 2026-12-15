@@ -1676,6 +1676,55 @@
         }
       }
     },
+    "/administrador/tablero/actividad": {
+      "get": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Actividad Tablero Administrador",
+        "description": "Solo actividad del período; no recalcula volumen ni comprueba salud.",
+        "operationId": "actividad_tablero_administrador_administrador_tablero_actividad_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Dias"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/administrador/tablero": {
       "get": {
         "tags": [

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Errores } from '../api/errores';
 import { ErroresPage } from '../pages/investigador/ErroresPage';
+import { modelosInvestigacionDemo } from '../mocks/investigador';
 
 const DATOS: Errores = {
   total: 2,
@@ -116,6 +117,23 @@ afterEach(() => {
 });
 
 describe('análisis de errores del investigador', () => {
+  it('el filtro demo ofrece cada modelo una sola vez', async () => {
+    fetchMock.mockImplementation((recurso) => {
+      if (esModelos(recurso)) return Promise.resolve(responder(modelosInvestigacionDemo));
+      if (esAgregados(recurso)) return Promise.resolve(responder(AGREGADOS));
+      return Promise.resolve(responder(DATOS));
+    });
+
+    render(<ErroresPage />);
+
+    const selector = await screen.findByLabelText('Modelo');
+    const ids = within(selector)
+      .getAllByRole('option')
+      .slice(1)
+      .map((opcion) => opcion.getAttribute('value'));
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
   it('muestra los contadores y distingue falsos positivos de negativos', async () => {
     render(<ErroresPage />);
 

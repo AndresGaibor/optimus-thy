@@ -1,148 +1,110 @@
 import { Link } from 'react-router-dom';
-import { EmptyState } from '../../design-system';
-import {
-  DonutChart,
-  HorizontalBarChart,
-  TimeSeriesChart,
-} from '../../design-system/components/charts';
-import type { TableroAdministrador } from '../../api/tablero';
-import { etiquetaEvento, nombreModulo } from './etiquetas-evento';
+import type { ActividadTablero, DiasTablero, ErrorTablero } from '../../api/tablero';
+import { Button, Callout, EmptyState, SegmentedControl } from '../../design-system';
 import { urlAuditoria } from './auditoriaEnlaces';
+import { instanteEnZona, rangoCivil } from './tablero-datos';
+import { PanelAcciones, PanelModulos, PanelSerie } from './TableroPaneles';
 
-function ultimaFecha(actividad: TableroAdministrador['actividad']): string {
-  const fechas = actividad
-    .map((evento) => new Date(evento.ultima))
-    .filter((fecha) => Number.isFinite(fecha.getTime()))
-    .sort((a, b) => b.getTime() - a.getTime());
-  const fecha = fechas[0];
-  if (!fecha) return 'Sin actividad registrada en el período';
-  const formato = new Intl.DateTimeFormat('es-EC', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `Último evento del ranking: ${formato.format(fecha)}`;
+const PERIODOS = [
+  { value: 7, label: '7 días' },
+  { value: 30, label: '30 días' },
+  { value: 90, label: '90 días' },
+] as const satisfies readonly { value: DiasTablero; label: string }[];
+
+function desfaseZona(zona: string): string {
+  const partes = new Intl.DateTimeFormat('es-EC', {
+    timeZone: zona,
+    timeZoneName: 'shortOffset',
+  }).formatToParts(new Date());
+  return partes.find((parte) => parte.type === 'timeZoneName')?.value ?? zona;
 }
 
-function etiquetaDia(fecha: string, dias: number): string {
-  const valor = new Date(`${fecha}T12:00:00`);
-  if (!Number.isFinite(valor.getTime())) return fecha;
-  return new Intl.DateTimeFormat(
-    'es-EC',
-    dias > 30 ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' },
-  ).format(valor);
+export interface TableroActividadProps {
+  /** Actividad visible; puede ser de un período distinto del solicitado. */
+  actividad: ActividadTablero;
+  diasSolicitados: DiasTablero;
+  cargando: boolean;
+  error: ErrorTablero | null;
+  onCambiarPeriodo: (dias: DiasTablero) => void;
+  onReintentar: () => void;
 }
 
-/** Actividad diaria del período; las cifras resumen el mismo universo que la serie. */
+/** Actividad de auditoría del período elegido, con su propio estado de carga y de error. */
 export function TableroActividad({
   actividad,
-  actividadDiaria,
-  totalEventos,
-  dias,
-}: {
-  actividad: TableroAdministrador['actividad'];
-  actividadDiaria: TableroAdministrador['actividad_diaria'];
-  totalEventos: number;
-  dias: number;
-}) {
-  const serie = (actividadDiaria ?? []).map((dia) => ({
-    label: etiquetaDia(dia.fecha, dias),
-    value: dia.total,
-  }));
-  const maximo = serie.reduce((max, punto) => Math.max(max, punto.value), 0);
-  const media = dias > 0 ? totalEventos / dias : 0;
-  const fechas = (actividadDiaria ?? [])
-    .map((dia) => dia.fecha)
-    .filter((fecha) => /^\d{4}-\d{2}-\d{2}$/.test(fecha))
-    .sort();
-  const desde = fechas[0];
-  const hasta = fechas[fechas.length - 1];
-  const periodo = desde && hasta ? { desde, hasta } : {};
-
+  diasSolicitados,
+  cargando,
+  error,
+  onCambiarPeriodo,
+  onReintentar,
+}: TableroActividadProps) {
+  const { periodo } = actividad;
+  const pendiente = diasSolicitados !== periodo.dias;
+  const ultima = instanteEnZona(actividad.ultima_actividad, periodo.zona_horaria);
   return (
-    <TimeSeriesChart
-      title="Actividad diaria"
-      description={`${dias} días · ${totalEventos.toLocaleString('es-EC')} eventos · Media diaria ${media.toLocaleString('es-EC', { maximumFractionDigits: 1 })} · Máximo ${maximo.toLocaleString('es-EC')}`}
-      footer={ultimaFecha(actividad)}
-      data={serie}
-      seriesName="Eventos"
-      actions={
-        <Link
-          to={urlAuditoria(periodo)}
-          className="inline-flex min-h-8 items-center text-small font-medium text-primary hover:underline"
-        >
-          Ver auditoría
-        </Link>
-      }
-      height={185}
-    />
-  );
-}
+    <section aria-labelledby="tablero-actividad" className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:justify-between">
+        <div className="min-w-0">
+          <h2 id="tablero-actividad" className="text-title text-foreground">
+            Actividad de auditoría
+          </h2>
+          <p className="text-small text-muted-foreground">
+            {rangoCivil(periodo.desde, periodo.hasta)}
+            {periodo.ultimo_dia_en_curso ? ' · Hoy en curso' : ''} ·{' '}
+            {desfaseZona(periodo.zona_horaria)}
+          </p>
+          {ultima ? (
+            <p className="text-small text-muted-foreground">
+              Última actividad registrada: {ultima}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            label="Período de actividad"
+            options={PERIODOS}
+            value={diasSolicitados}
+            onChange={onCambiarPeriodo}
+          />
+          <Button asChild variant="outline" size="sm">
+            <Link to={urlAuditoria({ desde: periodo.desde, hasta: periodo.hasta })}>
+              Ver auditoría
+            </Link>
+          </Button>
+        </div>
+      </header>
 
-/** Ranking de tipos de evento del período consultado. */
-export function TableroRanking({
-  actividad,
-  dias,
-}: {
-  actividad: TableroAdministrador['actividad'];
-  dias: number;
-}) {
-  const ranking = actividad.map((evento) => ({
-    label: etiquetaEvento(evento.accion).titulo,
-    value: evento.total,
-  }));
-  const visibles = ranking.slice(0, 10);
+      {pendiente && cargando ? (
+        <p className="text-small text-muted-foreground">
+          {`Cargando actividad de ${diasSolicitados} días. Se muestran datos de ${periodo.dias} días.`}
+        </p>
+      ) : null}
+      {pendiente && error ? (
+        <Callout tone="danger" role="alert">
+          <div className="flex flex-col items-start gap-3">
+            <p>
+              {error.tipo === 'datos'
+                ? `Los datos de actividad de ${diasSolicitados} días no son coherentes y no se muestran. Se mantienen los datos de ${periodo.dias} días.`
+                : `No pudimos cargar la actividad de ${diasSolicitados} días. Se mantienen los datos de ${periodo.dias} días.`}
+            </p>
+            <Button variant="outline" size="sm" onClick={onReintentar}>
+              Reintentar
+            </Button>
+          </div>
+        </Callout>
+      ) : null}
 
-  return ranking.length === 0 ? (
-    <EmptyState
-      title="Sin actividad en el período"
-      description={
-        dias === 7
-          ? 'No hay actividad registrada en los últimos siete días.'
-          : `No hay actividad registrada en los últimos ${dias} días.`
-      }
-    />
-  ) : (
-    <HorizontalBarChart
-      title="Tipos de evento más frecuentes"
-      description={
-        ranking.length > visibles.length
-          ? `Top 10 de ${ranking.length} tipos de evento. Cada barra cuenta eventos del período.`
-          : 'Eventos agrupados por acción.'
-      }
-      data={visibles}
-      seriesName="Eventos"
-      maxItems={10}
-      height={Math.max(200, visibles.length * 28)}
-    />
-  );
-}
-
-/** Actividad agregada por módulo de auditoría; no usa el top 10 del ranking. */
-export function TableroModulos({
-  actividadModulo,
-}: {
-  actividadModulo: TableroAdministrador['actividad_modulo'];
-}) {
-  const datos = actividadModulo.map((fila) => ({
-    label: nombreModulo(fila.modulo),
-    value: fila.total,
-  }));
-
-  return datos.length === 0 ? (
-    <EmptyState
-      title="Sin actividad por módulo"
-      description="No hay eventos de auditoría que agrupar en este período."
-    />
-  ) : (
-    <DonutChart
-      title="Actividad por módulo"
-      description="Eventos del período agrupados por el módulo que los originó."
-      data={datos}
-      centerLabel="eventos"
-      centerValue={datos.reduce((suma, fila) => suma + fila.value, 0).toLocaleString('es-EC')}
-      height={240}
-    />
+      {actividad.total_eventos === 0 ? (
+        <EmptyState title="No hay actividad registrada en este período." as="h3" />
+      ) : (
+        <>
+          <PanelSerie actividad={actividad} />
+          <div className="grid items-start gap-4 @5xl:grid-cols-2">
+            <PanelAcciones actividad={actividad} />
+            <PanelModulos actividad={actividad} />
+          </div>
+        </>
+      )}
+    </section>
   );
 }

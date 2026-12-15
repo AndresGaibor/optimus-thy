@@ -1,4 +1,5 @@
 import type { EventoAuditoria } from '../../api/auditoria';
+import { Disclosure } from '../../design-system';
 import { Campo, IdentificadorCopiable, NoRegistrado, Seccion } from './AuditoriaDetalleCampos';
 import { nombreCampo, nombresCampos } from './etiquetas-detalle';
 
@@ -15,15 +16,8 @@ export function AuditoriaDetalleTecnico({ evento }: { evento: EventoAuditoria })
   );
 
   return (
-    <details // ui-excepcion: divulgación nativa exigida para los detalles técnicos
-      className="rounded-card border border-border bg-surface"
-    >
-      <summary // ui-excepcion: resumen nativo de la divulgación
-        className="cursor-pointer px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Detalles técnicos
-      </summary>
-      <div className="space-y-3 border-t border-border px-3 pt-1 pb-3">
+    <Disclosure title="Detalles técnicos">
+      <div className="space-y-3 px-3 pt-1 pb-3">
         <Seccion titulo="Identificadores">
           <Campo
             nombre="Código de evento"
@@ -95,7 +89,7 @@ export function AuditoriaDetalleTecnico({ evento }: { evento: EventoAuditoria })
           La bitácora es de solo lectura: este registro no se modifica ni se elimina.
         </p>
       </div>
-    </details>
+    </Disclosure>
   );
 }
 

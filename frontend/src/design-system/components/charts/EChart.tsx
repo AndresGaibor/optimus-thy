@@ -11,7 +11,7 @@ import {
   type TooltipComponentOption,
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { cn } from '../../lib/cn';
 
 echarts.use([
@@ -91,6 +91,8 @@ export interface EChartProps {
  */
 export function EChart({ option, ariaLabel, height = 240, className }: EChartProps) {
   const contenedor = useRef<HTMLDivElement>(null);
+  const aplicarRef = useRef<(() => void) | null>(null);
+  const opcionActual = useRef(option);
 
   useEffect(() => {
     const nodo = contenedor.current;
@@ -120,11 +122,12 @@ export function EChart({ option, ariaLabel, height = 240, className }: EChartPro
             fontFamily: getComputedStyle(document.body).fontFamily,
             color: leerTema().foreground,
           },
-          ...option(leerTema()),
+          ...opcionActual.current(leerTema()),
         },
         true,
       );
     };
+    aplicarRef.current = aplicar;
     aplicar();
 
     const observador = new ResizeObserver(() => grafico.resize());
@@ -134,10 +137,18 @@ export function EChart({ option, ariaLabel, height = 240, className }: EChartPro
 
     return () => {
       cancelado = true;
+      aplicarRef.current = null;
       observador.disconnect();
       tema.disconnect();
       grafico.dispose();
     };
+  }, []);
+
+  // El lienzo se crea una vez; un cambio de datos solo vuelve a aplicar la opción.
+  useEffect(() => {
+    if (opcionActual.current === option) return;
+    opcionActual.current = option;
+    aplicarRef.current?.();
   }, [option]);
 
   return (
@@ -148,71 +159,5 @@ export function EChart({ option, ariaLabel, height = 240, className }: EChartPro
       className={cn('w-full', className)}
       style={{ height }}
     />
-  );
-}
-
-export interface ChartSurfaceProps {
-  title: ReactNode;
-  description?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-  /** Tabla o lista equivalente para lectores de pantalla y exportación manual. */
-  table?: ReactNode;
-  footer?: ReactNode;
-  className?: string;
-}
-
-/**
- * ## Cuándo usarlo
- * Para presentar una visualización con título, alcance, acciones y datos equivalentes.
- * ## Cuándo no usarlo
- * No para métricas sueltas; usa `MetricCard` o `MetricStrip`.
- * ## Anatomía
- * Encabezado, superficie del gráfico, detalle opcional y tabla plegable.
- * ## Accesibilidad
- * El título es `h2`; la tabla equivalente se abre con teclado y el gráfico expone un resumen.
- * ## Responsive
- * El encabezado se apila en pantallas estrechas y las acciones pasan debajo del título.
- */
-export function ChartSurface({
-  title,
-  description,
-  actions,
-  children,
-  table,
-  footer,
-  className,
-}: ChartSurfaceProps) {
-  return (
-    <section
-      className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-xs',
-        className,
-      )}
-    >
-      <header className="flex flex-col gap-3 border-b border-border-subtle px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-title text-foreground">{title}</h2>
-          {description ? (
-            <p className="mt-0.5 text-small text-muted-foreground">{description}</p>
-          ) : null}
-        </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-      </header>
-      <div className="min-w-0 flex-1 px-3 py-3 sm:px-4">{children}</div>
-      {table ? (
-        <details className="group border-t border-border-subtle px-4 py-2.5">
-          <summary className="cursor-pointer select-none text-caption font-medium text-muted-foreground hover:text-foreground">
-            Ver tabla de datos
-          </summary>
-          <div className="mt-3 overflow-x-auto">{table}</div>
-        </details>
-      ) : null}
-      {footer ? (
-        <p className="border-t border-border-subtle px-4 py-2.5 text-caption text-muted-foreground">
-          {footer}
-        </p>
-      ) : null}
-    </section>
   );
 }

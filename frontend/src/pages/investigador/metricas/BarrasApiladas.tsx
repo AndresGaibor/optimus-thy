@@ -8,11 +8,8 @@ import {
   TableHeader,
   TableRow,
 } from '../../../design-system/components/atoms/Table';
-import {
-  ChartSurface,
-  EChart,
-  type ChartOptionFactory,
-} from '../../../design-system/components/charts/EChart';
+import { ChartSurface } from '../../../design-system/components/charts/ChartSurface';
+import { EChart, type ChartOptionFactory } from '../../../design-system/components/charts/EChart';
 import { cn } from '../../../design-system/lib/cn';
 import { versionMostrada } from '../../../lib/modelo';
 import { formatearNumero } from '../formato';

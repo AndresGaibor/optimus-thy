@@ -22,7 +22,7 @@ const ETIQUETAS_COMPLETAS: Record<string, string> = {
   'RESEARCH.DATASET_READ': 'Consultó un conjunto de datos',
 };
 
-const MODULOS: Record<string, string> = {
+export const MODULOS: Record<string, string> = {
   AUTH: 'Autenticación',
   PATIENTS: 'Pacientes',
   CLINICAL: 'Ficha clínica',
@@ -37,6 +37,21 @@ const MODULOS: Record<string, string> = {
 export function nombreModulo(codigo: string | null): string {
   if (!codigo) return 'Otros';
   return MODULOS[codigo] ?? codigo;
+}
+
+export interface EtiquetaModulo {
+  /** Nombre en español, o un texto seguro si el código no se reconoce. */
+  titulo: string;
+  codigo: string;
+  conocido: boolean;
+}
+
+/** Etiqueta de un módulo sin perder el código: los desconocidos no se mezclan ni se ocultan. */
+export function etiquetaModulo(codigo: string): EtiquetaModulo {
+  const titulo = MODULOS[codigo];
+  return titulo
+    ? { titulo, codigo, conocido: true }
+    : { titulo: 'Módulo no reconocido', codigo, conocido: false };
 }
 
 export interface EtiquetaEvento {

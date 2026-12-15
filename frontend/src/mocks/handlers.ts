@@ -353,7 +353,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
       return HttpResponse.json<PacientesListResponse>(pacientesOk);
     }),
     ...crearHandlersAuditoria(escenario, demorar, respuestaError),
-    crearHandlerTablero(escenario),
+    ...crearHandlerTablero(escenario),
     crearHandlerPredicciones(escenario, demorar),
     http.get(API.metricasInvestigacion, async ({ request }) => {
       await demorar();

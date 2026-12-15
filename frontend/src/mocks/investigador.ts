@@ -109,7 +109,7 @@ export const metricasDemo: MetricasModelo[] = [
   },
 ];
 
-export const modelosInvestigacionDemo = [MODELO_SWIN, MODELO_PREPROCESADO, metricasDemo[2]!.modelo];
+export const modelosInvestigacionDemo = [MODELO_SWIN, MODELO_PREPROCESADO, metricasDemo[1]!.modelo];
 
 export const cohortesDemo: CohorteInvestigacion[] = [
   {
