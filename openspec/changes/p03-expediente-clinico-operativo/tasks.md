@@ -31,4 +31,4 @@
 - [x] 5.1 Pruebas focalizadas backend/frontend, regresiones P02.1–P02.3, lint, typecheck, build y OpenSpec strict.
 - [x] 5.2 Capturas reales 1366x768, 1440x900 y 1920x1080 en claro/oscuro con Vite/MSW/Playwright; teclado, foco, zoom y axe.
 - [x] 5.3 Cumplimentar matriz P03 con evidencia verificada y decisiones clínicas pendientes.
-- [x] 5.4 Empaquetar `OPTIMUS-THY-P03-DELIVERY-<commit>.zip`, transferir a MacBook y verificar SHA-256.
+- [ ] 5.4 Empaquetar `OPTIMUS-THY-P03-DELIVERY-<commit>.zip`, transferir a MacBook y verificar SHA-256. (Bloqueado: MacBook `100.69.241.51` offline en Tailscale al 2026-12-16T00:49Z; ZIP y SHA-256 local listos.)

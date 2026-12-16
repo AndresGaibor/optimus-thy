@@ -95,6 +95,10 @@ recursos no disponibles.
 - La revisión independiente del commit `3778bd6` señaló tres defectos de recuperación (diálogos de
   consentimiento/revocación atascados tras fallo incierto y clave idempotente nueva al reintentar
   el primer caso). Se corrigieron y cubrieron con regresiones en `e2ad70c`.
+- El paquete local y su SHA-256 se generaron, pero la transferencia SSH a `macbook`
+  (`100.69.241.51`) quedó **BLOCKED** en dos intentos porque el peer Tailscale está offline (última
+  señal 28 m). El ZIP permanece disponible en `/tmp/p03-delivery/` para reenviar cuando el MacBook
+  esté activo; no se declara transferencia verificada.
 
 ## Riesgos y mitigación
 
