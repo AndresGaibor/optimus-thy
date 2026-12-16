@@ -515,7 +515,7 @@ body {
   height: 100dvh;
   max-width: none;
   max-height: none;
-  transform: none;
+  /* Sin `transform` junto a `translate`: el minificador los fusiona y pierde el reset. */
   translate: none;
   border: 0;
   border-radius: 0;
