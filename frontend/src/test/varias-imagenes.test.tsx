@@ -138,8 +138,14 @@ describe('varias imágenes por caso', () => {
   it('lista las tres imágenes con la más reciente primero', async () => {
     montarApp();
 
-    expect(await screen.findByRole('heading', { name: 'Caso CASO-0001' })).toBeInTheDocument();
-    const datos = screen.getAllByText(/^PNG · \d+ × \d+ px$/).map((dato) => dato.textContent);
+    expect(await screen.findByRole('heading', { name: 'Caso clínico' })).toBeInTheDocument();
+    const dimensiones = ['300 × 300 px', '200 × 200 px', '100 × 100 px'];
+    const datos = dimensiones.map((dimension) => {
+      const coincidencias = screen.getAllByText(new RegExp(`PNG · ${dimension}$`));
+      expect(coincidencias).toHaveLength(1);
+      const texto = coincidencias[0]?.textContent ?? '';
+      return texto.slice(texto.indexOf('PNG'));
+    });
 
     expect(datos).toEqual(['PNG · 300 × 300 px', 'PNG · 200 × 200 px', 'PNG · 100 × 100 px']);
   });
@@ -148,7 +154,7 @@ describe('varias imágenes por caso', () => {
     const user = userEvent.setup();
     montarApp();
 
-    await screen.findByRole('heading', { name: 'Caso CASO-0001' });
+    await screen.findByRole('heading', { name: 'Caso clínico' });
     await user.click(screen.getByRole('button', { name: 'Subir ecografía' }));
     const dialogo = await screen.findByRole('dialog');
     await user.upload(within(dialogo).getByLabelText(/Selecciona una o varias ecografías/), [
@@ -174,7 +180,7 @@ describe('varias imágenes por caso', () => {
     const user = userEvent.setup();
     montarApp();
 
-    await screen.findByRole('heading', { name: 'Caso CASO-0001' });
+    await screen.findByRole('heading', { name: 'Caso clínico' });
     await user.click(screen.getByRole('button', { name: 'Subir ecografía' }));
     const dialogo = await screen.findByRole('dialog');
     await user.upload(within(dialogo).getByLabelText(/Selecciona una o varias ecografías/), [
@@ -202,7 +208,7 @@ describe('varias imágenes por caso', () => {
     fallarProximaSubida = true;
     montarApp();
 
-    await screen.findByRole('heading', { name: 'Caso CASO-0001' });
+    await screen.findByRole('heading', { name: 'Caso clínico' });
     await user.click(screen.getByRole('button', { name: 'Subir ecografía' }));
     const dialogo = await screen.findByRole('dialog');
     await user.upload(

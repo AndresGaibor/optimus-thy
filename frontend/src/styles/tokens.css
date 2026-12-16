@@ -121,6 +121,7 @@
 
 :root {
   color-scheme: light;
+  --visor-canvas: #090d12;
 
   /* Primitives */
   --primitive-white: oklch(1 0 0);
@@ -496,7 +497,6 @@ body {
 
 /* Estación clínica del visor: identidad local, oscura en ambos temas. */
 .visor-clinical {
-  --visor-canvas: #090d12;
   --visor-panel: var(--primitive-petrol-950);
   --visor-tools: var(--primitive-petrol-900);
   --visor-border: var(--primitive-petrol-700);

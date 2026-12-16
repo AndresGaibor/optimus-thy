@@ -24,6 +24,13 @@ if TYPE_CHECKING:
 
 class Caso(Base):
     __tablename__ = "casos"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "paciente_id",
+            "clave_idempotencia",
+            name="uq_casos_paciente_clave_idempotencia",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -43,6 +50,7 @@ class Caso(Base):
         index=True,
     )
     codigo_caso: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    clave_idempotencia: Mapped[str | None] = mapped_column(sa.String(64))
     creado_en: Mapped[datetime] = mapped_column(
         sa.TIMESTAMP(timezone=True), nullable=False, server_default=sa.func.now()
     )

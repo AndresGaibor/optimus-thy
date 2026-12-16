@@ -171,7 +171,7 @@ export const ConResultados: Story = {
   parameters: { msw: { handlers: handlersCaso('lista') } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Caso CASO-0001');
+    await canvas.findByRole('heading', { name: 'Caso clínico' });
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     await expect(
       await canvas.findByText(
@@ -190,21 +190,21 @@ export const Vacio: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText('Este caso todavía no tiene ecografías');
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
-    await canvas.findByText('Sin inferencias');
+    await canvas.findByText('Todavía no hay análisis');
   },
 };
 
 export const ErrorDeCarga: Story = {
   parameters: { msw: { handlers: handlersCaso('error') } },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText('No se pudo cargar el caso. Inténtalo de nuevo.');
+    await within(canvasElement).findByText('No se pudo cargar el caso');
   },
 };
 
 export const TrabajoEnCurso: Story = {
   parameters: { msw: { handlers: handlersCaso('trabajo', { conResultados: false }) } },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText('Caso CASO-0001');
+    await within(canvasElement).findByRole('heading', { name: 'Caso clínico' });
   },
 };
 
@@ -212,7 +212,7 @@ export const NormalSinNodulo: Story = {
   parameters: { msw: { handlers: handlersCaso('lista', { normal: true }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Caso CASO-0001');
+    await canvas.findByRole('heading', { name: 'Caso clínico' });
     await userEvent.click(canvas.getByRole('tab', { name: 'Resultados' }));
     expect((await canvas.findAllByText('Sin nódulos detectados')).length).toBeGreaterThan(0);
   },
@@ -224,11 +224,11 @@ export const SinConsentimiento: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Caso CASO-0001', undefined, { timeout: 5000 });
+    await canvas.findByRole('heading', { name: 'Caso clínico' }, { timeout: 5000 });
     await userEvent.click(canvas.getByRole('tab', { name: 'Consentimientos' }));
     await canvas.findByText('Sin consentimientos registrados');
     await expect(
-      canvas.getByText(/no analizarlas hasta registrar un consentimiento/i),
+      canvas.getByText(/No hay un consentimiento vigente verificado/),
     ).toBeInTheDocument();
   },
 };
@@ -237,9 +237,9 @@ export const FichaDelCaso: Story = {
   parameters: { msw: { handlers: handlersCaso('lista', { conResultados: false }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('Caso CASO-0001');
+    await canvas.findByRole('heading', { name: 'Caso clínico' });
     await userEvent.click(canvas.getByRole('tab', { name: 'Ficha clínica' }));
     await expect(await canvas.findByLabelText('Sexo')).toHaveValue('femenino');
-    await expect(canvas.getByLabelText('Edad al incluirse')).toHaveValue('46 años');
+    await expect(canvas.getByText('46 años')).toBeInTheDocument();
   },
 };

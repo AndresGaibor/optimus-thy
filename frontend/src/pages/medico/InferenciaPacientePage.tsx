@@ -11,8 +11,18 @@ import { VistaDelCaso } from './inferencia/VistaDelCaso';
 import { useInferenciaPaciente } from './useInferenciaPaciente';
 
 function InferenciaDePaciente({ pacienteId }: { pacienteId: string }) {
-  const { paciente, cargando, error, errorCaso, casos, casoSeleccionado, cambiarCaso, recargar } =
-    useInferenciaPaciente(pacienteId);
+  const {
+    paciente,
+    cargando,
+    error,
+    errorCaso,
+    casos,
+    casoSeleccionado,
+    imagenId,
+    cambiarCaso,
+    cambiarImagen,
+    recargar,
+  } = useInferenciaPaciente(pacienteId);
 
   return (
     <section className="space-y-4">
@@ -38,6 +48,8 @@ function InferenciaDePaciente({ pacienteId }: { pacienteId: string }) {
           paciente={paciente}
           casoSeleccionado={casoSeleccionado}
           casos={casos}
+          imagenUrl={imagenId}
+          onCambiarImagenUrl={cambiarImagen}
           onCambiarCaso={cambiarCaso}
         />
       ) : null}

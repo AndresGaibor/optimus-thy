@@ -7,16 +7,10 @@ interface FilaPacienteProps {
   paciente: Paciente;
   onVerDetalle: (paciente: Paciente) => void;
   onArchivar: (paciente: Paciente) => void;
-  onCrearCaso: (paciente: Paciente) => void;
 }
 
 /** Fila del listado con el código como acción principal y menú de acciones secundarias. */
-export function FilaPaciente({
-  paciente,
-  onVerDetalle,
-  onArchivar,
-  onCrearCaso,
-}: FilaPacienteProps) {
+export function FilaPaciente({ paciente, onVerDetalle, onArchivar }: FilaPacienteProps) {
   const archivado = paciente.archivado_en != null;
 
   return (
@@ -45,20 +39,13 @@ export function FilaPaciente({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {paciente.total_casos === 0 && !archivado ? (
-            <Button variant="secondary" size="sm" onClick={() => onCrearCaso(paciente)}>
-              Crear caso
-            </Button>
-          ) : null}
           <ActionsMenu
             label={`Más acciones de ${paciente.codigo}`}
             items={[
-              ...(paciente.total_casos > 0
-                ? [{ label: 'Abrir casos', onSelect: () => onVerDetalle(paciente) }]
-                : []),
-              ...(!archivado
-                ? [{ label: 'Crear caso', onSelect: () => onCrearCaso(paciente) }]
-                : []),
+              {
+                label: paciente.total_casos > 0 ? 'Abrir casos' : 'Abrir ficha',
+                onSelect: () => onVerDetalle(paciente),
+              },
               {
                 label: archivado ? 'Desarchivar paciente' : 'Archivar paciente',
                 onSelect: () => onArchivar(paciente),

@@ -3,8 +3,10 @@ import type { components } from './schema';
 
 type Esquemas = components['schemas'];
 
-/** Estado de la ficha y, cuando existe, sus valores guardados. */
-export type EstadoFicha = Esquemas['FichaEstadoOut'];
+/** Estado de ficha; tolera versiones antiguas del contrato sin `version_actual`. */
+export type EstadoFicha = Omit<Esquemas['FichaEstadoOut'], 'version_actual'> & {
+  version_actual?: number;
+};
 export type Ficha = Esquemas['FichaOut'];
 export type CambiosFicha = Esquemas['FichaCambio'];
 
@@ -19,7 +21,8 @@ export interface VersionFicha {
 }
 
 export type ResultadoGuardadoFicha =
-  { ok: true; estado: EstadoFicha } | { ok: false; status: number; mensaje: string };
+  | { ok: true; estado: EstadoFicha }
+  | { ok: false; status: number; mensaje: string; codigo?: string };
 
 function mensajeDelServidor(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
@@ -27,6 +30,14 @@ function mensajeDelServidor(error: unknown): string | null {
   if (!detalle || typeof detalle !== 'object') return null;
   const mensaje = (detalle as Record<string, unknown>).message;
   return typeof mensaje === 'string' && mensaje.trim() !== '' ? mensaje : null;
+}
+
+function codigoDelServidor(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const detalle = (error as Record<string, unknown>).error;
+  if (!detalle || typeof detalle !== 'object') return undefined;
+  const codigo = (detalle as Record<string, unknown>).code;
+  return typeof codigo === 'string' ? codigo : undefined;
 }
 
 export async function obtenerEstadoFicha(casoId: string): Promise<EstadoFicha> {
@@ -48,19 +59,34 @@ export async function obtenerHistorialFicha(casoId: string): Promise<VersionFich
 export async function actualizarFicha(
   casoId: string,
   cambios: CambiosFicha,
+  versionEsperada?: number,
 ): Promise<ResultadoGuardadoFicha> {
-  const { data, error, response } = await client.PATCH('/casos/{caso_id}/ficha', {
-    params: { path: { caso_id: casoId } },
-    body: cambios,
-  });
-  if (error || !data) {
+  try {
+    const body = {
+      ...cambios,
+      ...(versionEsperada === undefined ? {} : { version_esperada: versionEsperada }),
+    };
+    const { data, error, response } = await client.PATCH('/casos/{caso_id}/ficha', {
+      params: { path: { caso_id: casoId } },
+      body: body as CambiosFicha,
+    });
+    if (error || !data) {
+      const codigo = codigoDelServidor(error);
+      return {
+        ok: false,
+        status: response.status,
+        mensaje: mensajeDelServidor(error) ?? 'No se pudo guardar la ficha clínica.',
+        ...(codigo ? { codigo } : {}),
+      };
+    }
+    return { ok: true, estado: data as EstadoFicha };
+  } catch {
     return {
       ok: false,
-      status: response.status,
-      mensaje: mensajeDelServidor(error) ?? 'No se pudo guardar la ficha clínica.',
+      status: 0,
+      mensaje: 'No se pudo confirmar el guardado de la ficha clínica.',
     };
   }
-  return { ok: true, estado: data as EstadoFicha };
 }
 
 export async function cerrarFicha(casoId: string): Promise<EstadoFicha> {

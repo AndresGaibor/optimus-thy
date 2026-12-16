@@ -23,6 +23,11 @@ interface CasoEcografiasProps {
   estadoTrabajo: EstadoSeguimiento;
   trabajoImagenId: string | null;
   revision: Record<string, EstadoRevision>;
+  pacienteId?: string | undefined;
+  cargandoResultados?: boolean;
+  errorResultados?: string | null;
+  onReintentarResultados?: (() => void) | undefined;
+  imagenInicial?: string | null | undefined;
 }
 
 /** Pestaña de ecografías del caso; conserva la galería mientras se renueva la URL. */
@@ -43,6 +48,11 @@ export function CasoEcografias({
   estadoTrabajo,
   trabajoImagenId,
   revision,
+  pacienteId,
+  cargandoResultados = false,
+  errorResultados = null,
+  onReintentarResultados,
+  imagenInicial = null,
 }: CasoEcografiasProps) {
   const hayImagenes = imagenes.length > 0;
 
@@ -93,6 +103,11 @@ export function CasoEcografias({
             estadoTrabajo={estadoTrabajo}
             trabajoImagenId={trabajoImagenId}
             revision={revision}
+            pacienteId={pacienteId}
+            cargandoResultados={cargandoResultados}
+            errorResultados={errorResultados}
+            onReintentarResultados={onReintentarResultados}
+            imagenInicial={imagenInicial}
           />
         </>
       ) : (

@@ -34,19 +34,20 @@ export function useCargaFicha(casoId: string) {
     }
   }, [casoId]);
 
-  const cargarHistorial = useCallback(async () => {
+  const cargarHistorial = useCallback(async (): Promise<boolean> => {
     const actual = ++peticiones.current.historial;
-    if (casoId === '') return;
+    if (casoId === '') return false;
     setCargandoHistorial(true);
     setErrorHistorial(null);
     try {
       const datos = await obtenerHistorialFicha(casoId);
-      if (actual !== peticiones.current.historial) return;
+      if (actual !== peticiones.current.historial) return false;
       setVersiones(Array.isArray(datos) ? datos : []);
+      return true;
     } catch {
-      if (actual !== peticiones.current.historial) return;
-      setVersiones([]);
+      if (actual !== peticiones.current.historial) return false;
       setErrorHistorial('No se pudo cargar el historial de la ficha.');
+      return false;
     } finally {
       if (actual === peticiones.current.historial) setCargandoHistorial(false);
     }

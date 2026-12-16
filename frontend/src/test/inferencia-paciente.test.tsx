@@ -461,6 +461,29 @@ describe('espacio de inferencia del paciente', () => {
     );
   });
 
+  it('selecciona exactamente la ecografía indicada en la URL sin iniciar trabajo', async () => {
+    imagenes = [IMAGEN, { ...IMAGEN, id: 'imagen-2' }];
+    montarApp('/medico/pacientes/pac-demo/inferencia?caso=caso-demo&imagen=imagen-2');
+
+    expect(await screen.findByText('Ecografía 2 de 2 · PNG')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analizar ecografía' })).toBeEnabled();
+    expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('imagen=imagen-2');
+    expect(screen.getByRole('button', { name: 'Seleccionar ecografía 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('no sustituye una ecografía solicitada ausente por otra', async () => {
+    imagenes = [IMAGEN, { ...IMAGEN, id: 'imagen-2' }];
+    montarApp('/medico/pacientes/pac-demo/inferencia?caso=caso-demo&imagen=ajena');
+
+    expect(await screen.findByText('Ecografía solicitada no disponible')).toBeInTheDocument();
+    expect(screen.queryByText(/Ecografía 1 de 2/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Analizar ecografía' })).toBeDisabled();
+    expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('imagen=ajena');
+  });
+
   it('sube una ecografía desde la franja y confirma la copia saneada', async () => {
     const user = userEvent.setup();
     montarApp();

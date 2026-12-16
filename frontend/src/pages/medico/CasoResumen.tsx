@@ -1,4 +1,5 @@
-import { Activity, FileText, ScanLine } from 'lucide-react';
+import { Activity, ScanLine } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { CasoDetalle } from '../../api/casos';
 
 interface CasoResumenProps {
@@ -31,49 +32,49 @@ export function CasoResumen({
   errorResultados,
 }: CasoResumenProps) {
   const imagenes = cantidad(caso?.imagenes, cargandoCaso, errorCaso);
-  const documentos = cantidad(caso?.documentos, cargandoCaso, errorCaso);
   const inferencias = cantidad(cantidadResultados, cargandoResultados, errorResultados);
 
   const conteos = [
     {
       clave: 'ecografias',
-      etiqueta: 'Ecografías',
-      detalle: 'Estudios cargados',
-      valor: imagenes,
+      etiqueta: `${imagenes} ecografías`,
+      titulo: 'Ecografías',
       icono: ScanLine,
-    },
-    {
-      clave: 'documentos',
-      etiqueta: 'Documentos',
-      detalle: 'Adjuntos clínicos',
-      valor: documentos,
-      icono: FileText,
+      href: caso?.id ? `/medico/casos/${encodeURIComponent(caso.id)}?tab=ecografias` : null,
     },
     {
       clave: 'analisis',
-      etiqueta: 'Análisis realizados',
-      detalle: 'Inferencias del caso',
-      valor: inferencias,
+      etiqueta: `${inferencias} análisis`,
+      titulo: 'Análisis',
       icono: Activity,
+      href: caso?.id ? `/medico/casos/${encodeURIComponent(caso.id)}?tab=resultados` : null,
     },
   ];
 
   return (
     <section aria-label="Resumen del caso" className="rounded-card border border-border bg-surface">
-      <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         {conteos.map((conteo) => {
           const Icono = conteo.icono;
           return (
             <div key={conteo.clave} className="flex min-w-0 flex-col gap-1 px-4 py-3">
               <dt className="flex items-center gap-1.5 text-small text-muted-foreground">
                 <Icono aria-hidden="true" className="size-3.5" />
-                {conteo.etiqueta}
+                {conteo.titulo}
               </dt>
               <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-lg font-semibold tabular-nums text-foreground">
-                  {conteo.valor}
-                </span>
-                <span className="text-small text-muted-foreground">{conteo.detalle}</span>
+                {conteo.href ? (
+                  <Link
+                    className="text-lg font-semibold tabular-nums text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    to={conteo.href}
+                  >
+                    {conteo.etiqueta}
+                  </Link>
+                ) : (
+                  <span className="text-lg font-semibold tabular-nums text-foreground">
+                    {conteo.etiqueta}
+                  </span>
+                )}
               </dd>
             </div>
           );

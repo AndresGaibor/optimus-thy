@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Callout, Dialog, DialogClose, Field, Input, Select } from '../../design-system';
-import { crearConsentimiento } from '../../api/consentimientos';
+import {
+  Button,
+  Callout,
+  Checkbox,
+  Dialog,
+  DialogClose,
+  Field,
+  Input,
+  Select,
+} from '../../design-system';
+import { crearConsentimiento, ErrorMutacionConsentimiento } from '../../api/consentimientos';
 import { FINALIDADES } from './casoUtils';
 
 const PATRON_VERSION = /^[A-Za-z0-9._-]+$/;
@@ -12,44 +21,90 @@ interface ConsentimientoDialogProps {
   onRegistrado: () => void | Promise<void>;
 }
 
-/** Registro de finalidad y versión del texto firmado; no sustituye la obtención legal. */
+/** Registro de evidencia aportada; no sustituye la obtención legal del consentimiento. */
 export function ConsentimientoDialog({
   abierto,
   casoId,
   onAbiertoChange,
   onRegistrado,
 }: ConsentimientoDialogProps) {
-  const [baseLegal, setBaseLegal] = useState('atencion_de_salud');
-  const [version, setVersion] = useState('v1');
+  const [baseLegal, setBaseLegal] = useState('');
+  const [version, setVersion] = useState('');
+  const [confirmacion, setConfirmacion] = useState(false);
+  const [errorFinalidad, setErrorFinalidad] = useState<string | null>(null);
   const [errorVersion, setErrorVersion] = useState<string | null>(null);
+  const [errorConfirmacion, setErrorConfirmacion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [registrado, setRegistrado] = useState(false);
+  const [incierto, setIncierto] = useState(false);
   const enviando = useRef(false);
+  const estadoTerminal = registrado || incierto;
 
   useEffect(() => {
     if (!abierto) return;
-    setBaseLegal('atencion_de_salud');
-    setVersion('v1');
+    setBaseLegal('');
+    setVersion('');
+    setConfirmacion(false);
+    setErrorFinalidad(null);
     setErrorVersion(null);
+    setErrorConfirmacion(null);
     setError(null);
+    setRegistrado(false);
+    setIncierto(false);
   }, [abierto]);
 
   const registrar = async () => {
-    if (enviando.current) return;
+    if (enviando.current || estadoTerminal) return;
     const texto = version.trim();
-    if (texto === '' || texto.length > 32 || !PATRON_VERSION.test(texto)) {
-      setErrorVersion('Usa entre 1 y 32 caracteres: letras, números, punto, guion o guion bajo.');
-      return;
+    let valido = true;
+    if (!baseLegal) {
+      setErrorFinalidad('Selecciona la finalidad aplicable.');
+      valido = false;
     }
+    if (texto === '' || texto.length > 32 || !PATRON_VERSION.test(texto)) {
+      setErrorVersion('Introduce la versión que figura en el documento firmado.');
+      valido = false;
+    }
+    if (!confirmacion) {
+      setErrorConfirmacion('Confirma que registras la evidencia del consentimiento.');
+      valido = false;
+    }
+    if (!valido) return;
+
     enviando.current = true;
     setGuardando(true);
     setError(null);
     try {
       await crearConsentimiento(casoId, baseLegal, texto);
+    } catch (fallo) {
+      const esRechazo = fallo instanceof ErrorMutacionConsentimiento && fallo.tipo === 'rechazo';
+      if (!esRechazo) {
+        setIncierto(true);
+        try {
+          await onRegistrado();
+          setError(
+            'No se pudo confirmar si el consentimiento se registró. Se actualizó la lista; verifica el historial antes de volver a intentarlo.',
+          );
+        } catch {
+          setError(
+            'No se pudo confirmar el registro ni actualizar la lista. Cierra y verifica el estado antes de volver a intentarlo.',
+          );
+        }
+      } else {
+        setError('No se pudo registrar el consentimiento. Revisa los datos e inténtalo de nuevo.');
+      }
+      return;
+    }
+
+    setRegistrado(true);
+    try {
       await onRegistrado();
       onAbiertoChange(false);
     } catch {
-      setError('No se pudo registrar el consentimiento. Reintenta la operación.');
+      setError(
+        'El consentimiento se registró, pero no se pudo actualizar la lista. Cierra y verifica el estado antes de volver a registrarlo.',
+      );
     } finally {
       enviando.current = false;
       setGuardando(false);
@@ -64,27 +119,41 @@ export function ConsentimientoDialog({
         onAbiertoChange(siguiente);
       }}
       title="Registrar consentimiento"
-      description="Registra la finalidad y la versión del texto firmado. Estos metadatos no sustituyen la obtención del consentimiento legal."
+      description="Este registro documenta evidencia aportada; no es una firma electrónica ni captura el consentimiento legal."
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        estadoTerminal ? (
           <DialogClose asChild>
             <Button variant="secondary" disabled={guardando}>
-              Cancelar
+              Cerrar
             </Button>
           </DialogClose>
-          <Button onClick={() => void registrar()} loading={guardando}>
-            {guardando ? 'Registrando…' : 'Registrar consentimiento'}
-          </Button>
-        </div>
+        ) : (
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={guardando}>
+                Cancelar
+              </Button>
+            </DialogClose>
+            <Button onClick={() => void registrar()} loading={guardando}>
+              {guardando ? 'Registrando…' : 'Registrar consentimiento'}
+            </Button>
+          </div>
+        )
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Finalidad" required>
+        <Field label="Finalidad" required error={errorFinalidad ?? undefined}>
           <Select
             value={baseLegal}
-            onChange={(evento) => setBaseLegal(evento.currentTarget.value)}
-            disabled={guardando}
+            onChange={(evento) => {
+              setBaseLegal(evento.currentTarget.value);
+              setErrorFinalidad(null);
+            }}
+            disabled={guardando || estadoTerminal}
           >
+            <option value="" disabled>
+              Selecciona una finalidad
+            </option>
             {Object.entries(FINALIDADES).map(([valor, etiqueta]) => (
               <option key={valor} value={valor}>
                 {etiqueta}
@@ -92,20 +161,42 @@ export function ConsentimientoDialog({
             ))}
           </Select>
         </Field>
-        <Field label="Versión del texto firmado" required error={errorVersion ?? undefined}>
+        <Field
+          label="Versión del texto firmado"
+          required
+          hint="Introduce la versión que figura en el documento firmado."
+          error={errorVersion ?? undefined}
+        >
           <Input
             value={version}
             onChange={(evento) => {
               setVersion(evento.currentTarget.value);
               setErrorVersion(null);
             }}
-            disabled={guardando}
+            disabled={guardando || estadoTerminal}
             maxLength={32}
             autoComplete="off"
           />
         </Field>
+        <Field
+          label="Confirmo que registro la evidencia del consentimiento y que la versión coincide con el documento firmado."
+          required
+          error={errorConfirmacion ?? undefined}
+        >
+          <Checkbox
+            checked={confirmacion}
+            onChange={(evento) => {
+              setConfirmacion(evento.currentTarget.checked);
+              setErrorConfirmacion(null);
+            }}
+            disabled={guardando || estadoTerminal}
+          />
+        </Field>
         {error ? (
-          <Callout tone="danger" role="alert">
+          <Callout
+            tone={estadoTerminal ? 'warning' : 'danger'}
+            role={estadoTerminal ? 'status' : 'alert'}
+          >
             {error}
           </Callout>
         ) : null}

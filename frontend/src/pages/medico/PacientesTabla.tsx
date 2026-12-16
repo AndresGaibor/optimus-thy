@@ -27,7 +27,6 @@ export interface PacientesTablaProps {
   onReintentar: () => void;
   onVerDetalle: (paciente: Paciente) => void;
   onArchivar: (paciente: Paciente) => void;
-  onCrearCaso: (paciente: Paciente) => void;
   onRegistrar: () => void;
   onLimpiarFiltros: () => void;
 }
@@ -45,7 +44,6 @@ export function PacientesTabla({
   onReintentar,
   onVerDetalle,
   onArchivar,
-  onCrearCaso,
   onRegistrar,
   onLimpiarFiltros,
 }: PacientesTablaProps) {
@@ -140,7 +138,6 @@ export function PacientesTabla({
               paciente={paciente}
               onVerDetalle={onVerDetalle}
               onArchivar={onArchivar}
-              onCrearCaso={onCrearCaso}
             />
           ))
         )}

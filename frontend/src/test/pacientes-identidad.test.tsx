@@ -44,9 +44,11 @@ function urlDe(input: RequestInfo | URL): URL {
 
 function montarPacientes() {
   return render(
-    <MemoryRouter initialEntries={['/medico/pacientes']}>
-      <PacientesPage />
-    </MemoryRouter>,
+    <SessionProvider>
+      <MemoryRouter initialEntries={['/medico/pacientes']}>
+        <PacientesPage />
+      </MemoryRouter>
+    </SessionProvider>,
   );
 }
 
@@ -57,12 +59,14 @@ function RouteTarget() {
 
 function montarSelector() {
   return render(
-    <MemoryRouter initialEntries={['/medico/inferencia']}>
-      <Routes>
-        <Route path="/medico/inferencia" element={<SelectorPaciente />} />
-        <Route path="/medico/pacientes/:id/inferencia" element={<RouteTarget />} />
-      </Routes>
-    </MemoryRouter>,
+    <SessionProvider>
+      <MemoryRouter initialEntries={['/medico/inferencia']}>
+        <Routes>
+          <Route path="/medico/inferencia" element={<SelectorPaciente />} />
+          <Route path="/medico/pacientes/:id/inferencia" element={<RouteTarget />} />
+        </Routes>
+      </MemoryRouter>
+    </SessionProvider>,
   );
 }
 
@@ -111,6 +115,7 @@ describe('búsqueda clínica de pacientes', () => {
     fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const request = input instanceof Request ? input : null;
       const url = urlDe(input);
+      if (url.pathname.endsWith('/api/auth/me')) return json(SESION_MEDICO);
       if (url.pathname.endsWith('/pacientes/buscar-identidad')) {
         const cuerpo = (await request?.clone().json()) as Record<string, unknown>;
         if (opciones.buscar) return opciones.buscar(cuerpo);

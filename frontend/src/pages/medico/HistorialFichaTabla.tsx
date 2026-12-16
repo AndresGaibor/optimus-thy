@@ -1,7 +1,7 @@
 import {
   Button,
   Callout,
-  DataPanel,
+  Disclosure,
   EmptyState,
   Spinner,
   Table,
@@ -32,7 +32,7 @@ function fechaHora(valor: string): string {
   }
 }
 
-/** Historial de versiones en filas compactas; sin edición, borrado ni reversión. */
+/** Historial plegable de versiones; permite inspeccionar diferencias sin alterarlas. */
 export function HistorialFichaTabla({
   versiones,
   cargando,
@@ -41,16 +41,9 @@ export function HistorialFichaTabla({
   onVerVersion,
 }: HistorialFichaTablaProps) {
   return (
-    <DataPanel
-      filters={
-        <div className="flex flex-col gap-1">
-          <h2 className="text-base font-semibold text-foreground">Historial de versiones</h2>
-          <p className="text-small text-muted-foreground">Autor, fecha y campos de cada cambio.</p>
-        </div>
-      }
-    >
-      {error ? (
-        <div className="p-4">
+    <Disclosure title={`Historial de versiones (${versiones.length})`}>
+      <div className="flex flex-col gap-4 p-4">
+        {error ? (
           <Callout tone="danger" role="alert">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <span>{error}</span>
@@ -59,52 +52,55 @@ export function HistorialFichaTabla({
               </Button>
             </div>
           </Callout>
-        </div>
-      ) : cargando ? (
-        <div className="flex items-center gap-2 p-4 text-muted-foreground" role="status">
-          <Spinner /> Cargando el historial de la ficha…
-        </div>
-      ) : versiones.length === 0 ? (
-        <div className="p-6">
+        ) : null}
+        {cargando ? (
+          <div className="flex items-center gap-2 text-muted-foreground" role="status">
+            <Spinner /> Cargando el historial de la ficha…
+          </div>
+        ) : null}
+        {!cargando && !error && versiones.length === 0 ? (
           <EmptyState
             as="h3"
             title="Sin versiones registradas"
             description="Los cambios de la ficha aparecerán aquí."
           />
-        </div>
-      ) : (
-        <Table caption="Historial de versiones de la ficha">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Versión</TableHead>
-              <TableHead>Autor</TableHead>
-              <TableHead>Fecha y hora</TableHead>
-              <TableHead>Campos modificados</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {versiones.map((version) => (
-              <TableRow key={version.version} className="h-16">
-                <TableCell className="font-medium">{version.version}</TableCell>
-                <TableCell>{version.autor_nombre ?? 'Autor no disponible'}</TableCell>
-                <TableCell>{fechaHora(version.creado_en)}</TableCell>
-                <TableCell>{version.campos_cambiados.length}</TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-primary"
-                    onClick={() => onVerVersion(version)}
-                  >
-                    Ver cambios
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </DataPanel>
+        ) : null}
+        {versiones.length > 0 ? (
+          <div className="overflow-x-auto">
+            <Table caption="Historial de versiones de la ficha">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Versión</TableHead>
+                  <TableHead>Autor</TableHead>
+                  <TableHead>Fecha y hora</TableHead>
+                  <TableHead>Campos modificados</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {versiones.map((version) => (
+                  <TableRow key={version.version} className="h-16">
+                    <TableCell className="font-medium">{version.version}</TableCell>
+                    <TableCell>{version.autor_nombre ?? 'Autor no disponible'}</TableCell>
+                    <TableCell>{fechaHora(version.creado_en)}</TableCell>
+                    <TableCell>{version.campos_cambiados.length}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-primary"
+                        onClick={() => onVerVersion(version)}
+                      >
+                        Ver cambios
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </div>
+    </Disclosure>
   );
 }

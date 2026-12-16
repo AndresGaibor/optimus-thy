@@ -27,9 +27,9 @@ const FICHA_DEMO = {
   composicion_nodulo: 'mixto',
   ecogenicidad: 'hipoecoico',
   forma_nodulo: 'mas_ancha_que_alta',
-  margenes_nodulo: 'lobulados',
+  margenes_nodulo: 'mal_definidos',
   focos_ecogenicos: ['macrocalcificaciones'],
-  tirads_puntaje: 7,
+  tirads_puntaje: 5,
   tirads: 'TR4',
   bethesda: 'II',
   resultado_histopatologico: 'benigno',
@@ -63,6 +63,7 @@ export function crearHandlersFicha(escenario: EscenarioApi = 'ok') {
   let estado = {
     caso_id: 'caso-demo',
     registrada: true,
+    version_actual: 1,
     cerrada_en: null as string | null,
     cerrada_por_id: null as string | null,
     cerrada_por_nombre: null as string | null,
@@ -115,8 +116,20 @@ export function crearHandlersFicha(escenario: EscenarioApi = 'ok') {
         );
       }
       const cambios = (await request.json()) as Record<string, unknown>;
+      const versionEsperada = cambios.version_esperada;
+      delete cambios.version_esperada;
+      if (typeof versionEsperada === 'number' && versionEsperada !== estado.version_actual) {
+        return HttpResponse.json(
+          errorApi('version_conflict', 'La ficha cambió en otra sesión. Recarga antes de guardar.'),
+          { status: 409 },
+        );
+      }
       const antes = textoPlano(estado.ficha);
-      estado = { ...estado, ficha: { ...estado.ficha, ...cambios } };
+      estado = {
+        ...estado,
+        version_actual: estado.version_actual + 1,
+        ficha: { ...estado.ficha, ...cambios },
+      };
       versiones = [
         {
           version: siguienteVersion,

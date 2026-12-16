@@ -151,6 +151,7 @@ class FichaCambio(BaseModel):
     focos_ecogenicos: list[str] | None = None
     resultado_histopatologico: str | None = None
     estado_malignidad: str | None = None
+    version_esperada: int | None = None
 
 
 class FichaOut(BaseModel):
@@ -189,6 +190,7 @@ class FichaOut(BaseModel):
 class FichaEstadoOut(BaseModel):
     caso_id: uuid.UUID
     registrada: bool
+    version_actual: int = 0
     cerrada_en: datetime | None
     cerrada_por_id: uuid.UUID | None
     cerrada_por_nombre: str | None
@@ -385,6 +387,13 @@ def _ficha_out(ficha: FichaClinica, caso: Caso) -> FichaOut:
     )
 
 
+def _version_actual(db: Session, caso_id: uuid.UUID) -> int:
+    return (
+        db.query(func.max(FichaVersion.version)).filter(FichaVersion.caso_id == caso_id).scalar()
+        or 0
+    )
+
+
 def _estado(
     db: Session,
     caso: Caso,
@@ -394,6 +403,7 @@ def _estado(
     return FichaEstadoOut(
         caso_id=caso.id,
         registrada=ficha is not None,
+        version_actual=_version_actual(db, caso.id),
         cerrada_en=ficha.cerrada_en if ficha else None,
         cerrada_por_id=ficha.cerrada_por_id if ficha else None,
         cerrada_por_nombre=cerrada_por.nombre if cerrada_por else None,
@@ -492,6 +502,7 @@ def actualizar_ficha(
     db: Annotated[Session, Depends(session_dep)],
 ) -> FichaEstadoOut | JSONResponse:
     valores = cambios.model_dump(exclude_unset=True)
+    version_esperada = valores.pop("version_esperada", None)
     if not valores:
         return _error(
             request,
@@ -504,6 +515,15 @@ def actualizar_ficha(
     if caso is None:
         return _error(request, status.HTTP_404_NOT_FOUND, "not_found", "No encontrado")
     ficha = db.query(FichaClinica).filter(FichaClinica.caso_id == caso_id).first()
+    if version_esperada is not None:
+        version_actual = _version_actual(db, caso_id)
+        if version_esperada != version_actual:
+            return _error(
+                request,
+                status.HTTP_409_CONFLICT,
+                "version_conflict",
+                "La ficha cambió en otra sesión. Recarga antes de guardar.",
+            )
     if ficha is not None and ficha.cerrada_en is not None:
         return _error(
             request,

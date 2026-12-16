@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Callout } from '../../../design-system';
 import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
 import { usePermisosSesion } from '../../../session/SessionContext';
@@ -16,6 +17,8 @@ interface VistaDelCasoProps {
   paciente: PacienteDetalle;
   casoSeleccionado: CasoResumen;
   casos: CasoResumen[];
+  imagenUrl?: string | null;
+  onCambiarImagenUrl?: (id: string | null) => void;
   onCambiarCaso: (id: string) => void;
 }
 
@@ -27,6 +30,8 @@ export function VistaDelCaso({
   paciente,
   casoSeleccionado,
   casos,
+  imagenUrl = null,
+  onCambiarImagenUrl,
   onCambiarCaso,
 }: VistaDelCasoProps) {
   const clinico = useCasoClinico(casoSeleccionado.id);
@@ -79,6 +84,32 @@ export function VistaDelCaso({
     ? clinico.imagenes.find((imagen) => imagen.id === ultimoResultado.imagen_id)
     : undefined;
 
+  const imagenUrlInvalida =
+    imagenUrl !== null &&
+    !clinico.cargandoImagenes &&
+    clinico.errorImagenes === null &&
+    !clinico.imagenes.some((imagen) => imagen.id === imagenUrl);
+  useEffect(() => {
+    if (imagenUrl === null || clinico.cargandoImagenes || clinico.errorImagenes !== null) return;
+    if (clinico.imagenes.some((imagen) => imagen.id === imagenUrl)) {
+      if (seleccionadaId !== imagenUrl) seleccionarImagen(imagenUrl);
+    } else if (seleccionadaId !== null) {
+      seleccionarImagen(null);
+    }
+  }, [
+    imagenUrl,
+    clinico.imagenes,
+    clinico.cargandoImagenes,
+    clinico.errorImagenes,
+    seleccionadaId,
+    seleccionarImagen,
+  ]);
+
+  const cambiarImagen = (id: string | null) => {
+    seleccionarImagen(id);
+    onCambiarImagenUrl?.(id);
+  };
+
   const contextoConclusion = contextoConclusionDesdeResultado({
     pacienteCodigo: paciente.codigo,
     casoCodigo: casoSeleccionado.codigo,
@@ -118,6 +149,12 @@ export function VistaDelCaso({
           onSeleccionar={() => setSeleccionadaId(imagenDelUltimo.id)}
         />
       ) : null}
+      {imagenUrlInvalida ? (
+        <Callout tone="warning" title="Ecografía solicitada no disponible" role="alert">
+          La ecografía indicada no pertenece a este caso o no está disponible. Elige una ecografía
+          del listado o vuelve a abrir el análisis desde la ficha del caso.
+        </Callout>
+      ) : null}
       {clinico.aviso && clinico.aviso !== 'Inferencia completada.' ? (
         <Callout tone="success" role="status">
           {clinico.aviso}
@@ -130,7 +167,7 @@ export function VistaDelCaso({
             cargando={clinico.cargandoImagenes}
             error={clinico.errorImagenes}
             seleccionadaId={seleccionadaId}
-            onSeleccionar={seleccionarImagen}
+            onSeleccionar={cambiarImagen}
             vistaResultado={
               mostrarResultado && seleccionada && resultado ? (
                 <ResultadoArtefactos

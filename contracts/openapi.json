@@ -1240,6 +1240,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CrearCasoRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Successful Response",
@@ -5755,6 +5772,27 @@
         ],
         "title": "ConteoResultadoOut"
       },
+      "CrearCasoRequest": {
+        "properties": {
+          "clave_idempotencia": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Idempotencia"
+          }
+        },
+        "type": "object",
+        "title": "CrearCasoRequest",
+        "description": "Clave opcional para reintentos idempotentes del alta de caso."
+      },
       "CrearCohorteRequest": {
         "properties": {
           "nombre": {
@@ -6730,6 +6768,17 @@
               }
             ],
             "title": "Estado Malignidad"
+          },
+          "version_esperada": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Esperada"
           }
         },
         "additionalProperties": false,
@@ -6747,6 +6796,11 @@
           "registrada": {
             "type": "boolean",
             "title": "Registrada"
+          },
+          "version_actual": {
+            "type": "integer",
+            "title": "Version Actual",
+            "default": 0
           },
           "cerrada_en": {
             "anyOf": [
@@ -7327,6 +7381,10 @@
       },
       "HitoCronologia": {
         "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
           "tipo": {
             "type": "string",
             "enum": [
@@ -7369,10 +7427,21 @@
               }
             ],
             "title": "Actor"
+          },
+          "recurso": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecursoCronologia"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
+          "id",
           "tipo",
           "ocurrido_en",
           "titulo"
@@ -8509,6 +8578,30 @@
           "correo"
         ],
         "title": "RecuperacionRequest"
+      },
+      "RecursoCronologia": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "imagen",
+              "inferencia",
+              "ficha",
+              "consentimiento"
+            ],
+            "title": "Tipo"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "id"
+        ],
+        "title": "RecursoCronologia"
       },
       "ResponsableOut": {
         "properties": {

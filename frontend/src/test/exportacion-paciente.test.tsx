@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,16 @@ import { CasoPage } from '../pages/medico/CasoPage';
 const permisosSesion = vi.hoisted(() => ({ permisos: ['paciente.leer'] as string[] }));
 
 vi.mock('../session/SessionContext', () => ({
-  useSession: () => ({ permisos: permisosSesion.permisos }),
+  useSession: () => ({
+    permisos: permisosSesion.permisos,
+    usuario: { id: 'u-test' },
+    rolActivo: 'medico',
+  }),
+  useSesionOpcional: () => ({
+    permisos: permisosSesion.permisos,
+    usuario: { id: 'u-test' },
+    rolActivo: 'medico',
+  }),
   usePermisosSesion: () => permisosSesion.permisos,
 }));
 
@@ -76,8 +85,17 @@ describe('exportación de datos del paciente', () => {
     const user = userEvent.setup();
     montarCaso();
 
-    await user.selectOptions(await screen.findByLabelText('Formato de exportación'), 'csv');
-    await user.click(screen.getByRole('button', { name: /Exportar datos del paciente/i }));
+    await user.click(await screen.findByRole('button', { name: /Exportar datos del paciente/i }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Exportar datos del paciente' });
+    await user.selectOptions(within(dialogo).getByLabelText('Formato de exportación'), 'csv');
+    expect(within(dialogo).getByText(/puede contener datos personales/i)).toBeInTheDocument();
+    expect(
+      vi
+        .mocked(globalThis.fetch)
+        .mock.calls.some(([input]) => urlDe(input).includes('/pacientes/paciente-1/exportacion')),
+    ).toBe(false);
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Confirmar y descargar' }));
 
     await waitFor(() => {
       expect(globalThis.fetch).toHaveBeenCalledWith(
@@ -114,6 +132,7 @@ describe('exportación de datos del paciente', () => {
     montarCaso();
 
     await user.click(await screen.findByRole('button', { name: /Exportar datos del paciente/i }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmar y descargar' }));
 
     expect(
       await screen.findByText('No se pudieron exportar los datos del paciente.'),

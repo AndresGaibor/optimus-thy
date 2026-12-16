@@ -97,7 +97,7 @@ describe('selector de paciente para inferencia', () => {
     const user = userEvent.setup();
     globalThis.fetch = vi.fn(async (entrada: RequestInfo | URL) => {
       const url = urlDe(entrada);
-      if (url.pathname.endsWith('/pacientes/p3/casos')) return responderJson({}, 201);
+      if (url.pathname.endsWith('/pacientes/p3/casos')) return responderJson(CASO, 201);
       if (url.pathname.endsWith('/pacientes/p3')) {
         return responderJson({ ...PACIENTES[2], casos: [CASO] });
       }

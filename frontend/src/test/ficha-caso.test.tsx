@@ -59,6 +59,7 @@ const fichaDemo: Ficha = {
 const abierta: EstadoFicha = {
   caso_id: 'caso-1',
   registrada: true,
+  version_actual: 2,
   cerrada_en: null,
   cerrada_por_id: null,
   cerrada_por_nombre: null,
@@ -67,6 +68,7 @@ const abierta: EstadoFicha = {
 const cerrada: EstadoFicha = {
   caso_id: 'caso-1',
   registrada: true,
+  version_actual: 2,
   cerrada_en: '2026-11-20T10:00:00Z',
   cerrada_por_id: 'usuario-1',
   cerrada_por_nombre: 'Equipo médico',
@@ -135,7 +137,7 @@ describe('panel de ficha del caso', () => {
     estadoActual = { ...abierta, registrada: false, ficha: null };
     render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
-    expect(await screen.findByText('No registrada')).toBeInTheDocument();
+    expect(await screen.findByText('Sin registrar', { selector: 'span' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cerrar ficha' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reabrir ficha' })).not.toBeInTheDocument();
   });
@@ -156,7 +158,9 @@ describe('panel de ficha del caso', () => {
     obtenerEstado.mockRejectedValueOnce(new Error('fallo'));
     render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
-    expect(await screen.findByText('No disponible')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Estado no disponible', { selector: 'span' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cerrar ficha' })).not.toBeInTheDocument();
   });
@@ -218,8 +222,9 @@ describe('panel de ficha del caso', () => {
     render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
     expect(await screen.findByLabelText('Sexo')).toHaveValue('femenino');
-    expect(screen.getByLabelText('Edad al incluirse')).toHaveValue('46 años');
-    expect(screen.getByLabelText('Puntaje ACR TI-RADS')).toHaveValue('7');
+    expect(screen.getByText('Edad al registrar el caso')).toBeInTheDocument();
+    expect(screen.getByText('46 años')).toBeInTheDocument();
+    expect(screen.getByLabelText('Puntaje calculado')).toHaveValue('7');
     expect(screen.getByLabelText('Macrocalcificaciones')).toBeChecked();
     expect(screen.getByLabelText('Focos puntiformes')).not.toBeChecked();
   });
@@ -229,9 +234,9 @@ describe('panel de ficha del caso', () => {
     render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
     await user.selectOptions(await screen.findByLabelText('Sexo'), 'masculino');
-    await user.click(screen.getByRole('button', { name: 'Guardar ficha' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
-    await waitFor(() => expect(guardar).toHaveBeenCalledWith('caso-1', { sexo: 'masculino' }));
+    await waitFor(() => expect(guardar).toHaveBeenCalledWith('caso-1', { sexo: 'masculino' }, 2));
     expect(await screen.findByText('Ficha guardada. Versión 2.')).toBeInTheDocument();
   });
 
@@ -248,7 +253,7 @@ describe('panel de ficha del caso', () => {
       await screen.findByLabelText('Estado de malignidad del nódulo'),
       'maligno',
     );
-    await user.click(screen.getByRole('button', { name: 'Guardar ficha' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(await screen.findByText(/se requiere Bethesda V o VI/)).toBeInTheDocument();
     expect(screen.getByLabelText('Estado de malignidad del nódulo')).toHaveValue('maligno');
@@ -260,16 +265,13 @@ describe('panel de ficha del caso', () => {
 
     expect(await screen.findByText(/La ficha está cerrada/)).toBeInTheDocument();
     expect(screen.getByLabelText('Sexo')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Guardar ficha' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
   });
 
-  it('avisa cuando no hay cambios que guardar', async () => {
-    const user = userEvent.setup();
+  it('deshabilita guardar cuando no hay cambios', async () => {
     render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
 
-    await user.click(await screen.findByRole('button', { name: 'Guardar ficha' }));
-
-    expect(await screen.findByText('No hay cambios que guardar.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
     expect(guardar).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit.actions import AuditAction, AuditModule, AuditObjectType
@@ -193,6 +194,19 @@ class CasoDetalleOut(CasoOut):
 
 class PacienteDetalleOut(PacienteOut):
     casos: list[CasoOut]
+
+
+class CrearCasoRequest(BaseModel):
+    """Clave opcional para reintentos idempotentes del alta de caso."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    clave_idempotencia: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9._:-]+$",
+    )
 
 
 def _error(request: Request, codigo_http: int, clave: str, mensaje: str) -> JSONResponse:
@@ -777,7 +791,12 @@ def obtener_paciente(
     paciente = _paciente_de(db, actual, id)
     if paciente is None:
         return _no_encontrado(request)
-    casos = db.query(Caso).filter(Caso.paciente_id == paciente.id).order_by(Caso.creado_en).all()
+    casos = (
+        db.query(Caso)
+        .filter(Caso.paciente_id == paciente.id)
+        .order_by(Caso.creado_en.desc(), Caso.id.desc())
+        .all()
+    )
     registrar(
         db,
         request,
@@ -958,10 +977,24 @@ def crear_caso(
     id: str,
     db: Annotated[Session, Depends(session_dep)],
     actual: Annotated[SesionActual, Depends(requiere_permiso("paciente.escribir"))],
+    body: CrearCasoRequest | None = None,
 ) -> CasoOut | JSONResponse:
     paciente = _paciente_de(db, actual, id, bloquear=True)
     if paciente is None:
         return _no_encontrado(request)
+    clave = body.clave_idempotencia if body is not None else None
+    if clave is not None:
+        existente = (
+            db.query(Caso)
+            .filter(
+                Caso.paciente_id == paciente.id,
+                Caso.institucion_id == paciente.institucion_id,
+                Caso.clave_idempotencia == clave,
+            )
+            .first()
+        )
+        if existente is not None:
+            return _caso_out(existente, paciente)
     if paciente.archivado_en is not None:
         return _error(
             request,
@@ -978,9 +1011,30 @@ def crear_caso(
             is not None
         ),
     )
-    caso = Caso(institucion_id=paciente.institucion_id, paciente_id=paciente.id, codigo_caso=codigo)
+    caso = Caso(
+        institucion_id=paciente.institucion_id,
+        paciente_id=paciente.id,
+        codigo_caso=codigo,
+        clave_idempotencia=clave,
+    )
     db.add(caso)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if clave is not None:
+            existente = (
+                db.query(Caso)
+                .filter(
+                    Caso.paciente_id == paciente.id,
+                    Caso.institucion_id == paciente.institucion_id,
+                    Caso.clave_idempotencia == clave,
+                )
+                .first()
+            )
+            if existente is not None:
+                return _caso_out(existente, paciente)
+        raise
     db.refresh(caso)
     registrar(
         db,

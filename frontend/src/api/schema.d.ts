@@ -1755,6 +1755,14 @@ export interface components {
             /** Pendiente */
             pendiente: number;
         };
+        /**
+         * CrearCasoRequest
+         * @description Clave opcional para reintentos idempotentes del alta de caso.
+         */
+        CrearCasoRequest: {
+            /** Clave Idempotencia */
+            clave_idempotencia?: string | null;
+        };
         /** CrearCohorteRequest */
         CrearCohorteRequest: {
             /** Nombre */
@@ -2074,6 +2082,8 @@ export interface components {
             resultado_histopatologico?: string | null;
             /** Estado Malignidad */
             estado_malignidad?: string | null;
+            /** Version Esperada */
+            version_esperada?: number | null;
         };
         /** FichaEstadoOut */
         FichaEstadoOut: {
@@ -2084,6 +2094,11 @@ export interface components {
             caso_id: string;
             /** Registrada */
             registrada: boolean;
+            /**
+             * Version Actual
+             * @default 0
+             */
+            version_actual: number;
             /** Cerrada En */
             cerrada_en: string | null;
             /** Cerrada Por Id */
@@ -2218,6 +2233,8 @@ export interface components {
         };
         /** HitoCronologia */
         HitoCronologia: {
+            /** Id */
+            id: string;
             /**
              * Tipo
              * @enum {string}
@@ -2234,6 +2251,7 @@ export interface components {
             detalle?: string | null;
             /** Actor */
             actor?: string | null;
+            recurso?: components["schemas"]["RecursoCronologia"] | null;
         };
         /** ImagenPrediccionOut */
         ImagenPrediccionOut: {
@@ -2619,6 +2637,16 @@ export interface components {
         RecuperacionRequest: {
             /** Correo */
             correo: string;
+        };
+        /** RecursoCronologia */
+        RecursoCronologia: {
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "imagen" | "inferencia" | "ficha" | "consentimiento";
+            /** Id */
+            id: string;
         };
         /** ResponsableOut */
         ResponsableOut: {
@@ -3546,7 +3574,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CrearCasoRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

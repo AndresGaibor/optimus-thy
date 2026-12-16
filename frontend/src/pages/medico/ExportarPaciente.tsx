@@ -5,45 +5,54 @@ import {
   type FormatoExportacionPaciente,
 } from '../../api/exportacion-paciente';
 import { usePermisosSesion } from '../../session/SessionContext';
-import { Button, Select } from '../../design-system';
+import { Button, Callout, Dialog, DialogClose, Select } from '../../design-system';
 
 interface Props {
   pacienteId: string;
   deshabilitado?: boolean;
   onError: (mensaje: string | null) => void;
+  onDialogoAbiertoChange?: (abierto: boolean) => void;
 }
 
-/** Formato y botón para descargar los datos del paciente, con permiso efectivo. */
-export function ExportarPaciente({ pacienteId, deshabilitado = false, onError }: Props) {
+/** Exportación auditada del paciente, con confirmación explícita de alcance y formato. */
+export function ExportarPaciente({
+  pacienteId,
+  deshabilitado = false,
+  onError,
+  onDialogoAbiertoChange,
+}: Props) {
   const [formato, setFormato] = useState<FormatoExportacionPaciente>('json');
+  const [abierto, setAbierto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
   const puedeExportar = usePermisosSesion().includes('paciente.leer');
 
   const exportar = async () => {
+    if (exportando || sinPermiso || deshabilitado) return;
     setExportando(true);
+    setError(null);
     onError(null);
     try {
       await exportarDatosPaciente(pacienteId, formato);
+      cambiarAbierto(false);
     } catch {
-      onError('No se pudieron exportar los datos del paciente.');
+      const mensaje = 'No se pudieron exportar los datos del paciente.';
+      setError(mensaje);
+      onError(mensaje);
     } finally {
       setExportando(false);
     }
+  };
+
+  const cambiarAbierto = (siguiente: boolean) => {
+    setAbierto(siguiente);
+    onDialogoAbiertoChange?.(siguiente);
   };
 
   const sinPermiso = !puedeExportar;
 
   return (
     <>
-      <Select
-        aria-label="Formato de exportación"
-        containerClassName="w-24"
-        value={formato}
-        onChange={(evento) => setFormato(evento.target.value as FormatoExportacionPaciente)}
-      >
-        <option value="json">JSON</option>
-        <option value="csv">CSV</option>
-      </Select>
       <span
         {...(sinPermiso ? { title: 'No tienes permiso para exportar datos del paciente.' } : {})}
       >
@@ -51,16 +60,63 @@ export function ExportarPaciente({ pacienteId, deshabilitado = false, onError }:
           variant="outline"
           aria-label="Exportar datos del paciente"
           disabled={sinPermiso || deshabilitado}
-          loading={exportando}
-          onClick={() => void exportar()}
+          onClick={() => {
+            setError(null);
+            onError(null);
+            cambiarAbierto(true);
+          }}
         >
           <Download aria-hidden="true" className="size-4" />
-          Exportar
+          Exportar datos del paciente
         </Button>
       </span>
       {sinPermiso ? (
         <span className="sr-only">No tienes permiso para exportar datos del paciente.</span>
       ) : null}
+      <Dialog
+        open={abierto}
+        onOpenChange={cambiarAbierto}
+        closeDisabled={exportando}
+        title="Exportar datos del paciente"
+        description="Confirma el formato antes de generar una descarga auditada."
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={exportando}>
+                Cancelar
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={() => void exportar()}
+              disabled={exportando || sinPermiso || deshabilitado}
+              loading={exportando}
+            >
+              Confirmar y descargar
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-foreground">
+            La exportación incluye los datos del paciente y sus casos asociados. Puede contener
+            datos personales; guarda y comparte el archivo de forma segura.
+          </p>
+          <Select
+            aria-label="Formato de exportación"
+            containerClassName="w-full"
+            value={formato}
+            onChange={(evento) => setFormato(evento.target.value as FormatoExportacionPaciente)}
+          >
+            <option value="json">JSON</option>
+            <option value="csv">CSV</option>
+          </Select>
+          {error ? (
+            <Callout tone="danger" role="alert">
+              {error}
+            </Callout>
+          ) : null}
+        </div>
+      </Dialog>
     </>
   );
 }

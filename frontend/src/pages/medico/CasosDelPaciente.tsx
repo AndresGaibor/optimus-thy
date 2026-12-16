@@ -20,6 +20,10 @@ export function CasosDelPaciente({
   puedeAnalizar?: boolean;
   onNavegar?: () => void;
 }) {
+  const casosRecientes = [...casos].sort(
+    (a, b) => Date.parse(b.creado_en) - Date.parse(a.creado_en),
+  );
+
   if (casos.length === 0) {
     return (
       <EmptyState
@@ -32,7 +36,7 @@ export function CasosDelPaciente({
 
   return (
     <ul className="flex flex-col">
-      {casos.map((caso) => (
+      {casosRecientes.map((caso) => (
         <li
           key={caso.id}
           className="flex min-h-16 items-center justify-between gap-3 border-t border-border-subtle py-3 first:border-t-0"
@@ -47,18 +51,7 @@ export function CasosDelPaciente({
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-1">
-            {puedeAnalizar ? (
-              <Button asChild variant="secondary" size="sm">
-                <Link
-                  to={`/medico/pacientes/${caso.paciente_id}/inferencia?caso=${encodeURIComponent(caso.id)}`}
-                  aria-label={`Abrir análisis del caso ${caso.codigo}`}
-                  onClick={onNavegar}
-                >
-                  Abrir análisis
-                </Link>
-              </Button>
-            ) : null}
-            <Button asChild variant="ghost" size="sm" className="text-primary">
+            <Button asChild size="sm">
               <Link
                 to={`/medico/casos/${caso.id}`}
                 aria-label={`Abrir caso ${caso.codigo}`}
@@ -68,6 +61,17 @@ export function CasosDelPaciente({
                 <ChevronRight aria-hidden="true" className="size-4" />
               </Link>
             </Button>
+            {puedeAnalizar ? (
+              <Button asChild variant="ghost" size="sm">
+                <Link
+                  to={`/medico/pacientes/${caso.paciente_id}/inferencia?caso=${encodeURIComponent(caso.id)}`}
+                  aria-label={`Abrir análisis del caso ${caso.codigo}`}
+                  onClick={onNavegar}
+                >
+                  Abrir análisis
+                </Link>
+              </Button>
+            ) : null}
           </div>
         </li>
       ))}

@@ -10,6 +10,8 @@ import { CasoResumen } from './CasoResumen';
 import { ConsentimientosCaso } from './ConsentimientosCaso';
 import { CronologiaCaso } from './CronologiaCaso';
 import { FichaCasoPanel } from './FichaCasoPanel';
+import { FichaContextProvider, useFichaContext } from './FichaContext';
+import { GuardiaFicha } from './GuardiaFicha';
 import { ResultadosDelCaso } from './ResultadosDelCaso';
 import { DialogoSubida } from './inferencia/DialogoSubida';
 import { useCasoClinico } from './useCasoClinico';
@@ -22,6 +24,15 @@ export function CasoPage() {
 }
 
 function CasoWorkspace({ casoId }: { casoId: string }) {
+  return (
+    <FichaContextProvider casoId={casoId}>
+      <CasoWorkspaceContenido casoId={casoId} />
+    </FichaContextProvider>
+  );
+}
+
+function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
+  const fichaContexto = useFichaContext();
   const [parametros, setParametros] = useSearchParams();
   const caso = useCasoClinico(casoId);
   const [errorExportacion, setErrorExportacion] = useState<string | null>(null);
@@ -40,15 +51,18 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
   }, [tab]);
 
   const cambiarTab = (valor: string) => {
-    setParametros(
-      (previos) => {
-        const siguientes = new URLSearchParams(previos);
-        if (valor === 'ecografias') siguientes.delete('tab');
-        else siguientes.set('tab', valor);
-        return siguientes;
-      },
-      { replace: true },
-    );
+    if (valor === tab) return;
+    fichaContexto.solicitarNavegacion(() => {
+      setParametros(
+        (previos) => {
+          const siguientes = new URLSearchParams(previos);
+          if (valor === 'ecografias') siguientes.delete('tab');
+          else siguientes.set('tab', valor);
+          return siguientes;
+        },
+        { replace: true },
+      );
+    });
   };
 
   if (caso.cargandoCaso && caso.caso === null) {
@@ -72,6 +86,7 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
   const datosCaso = caso.caso;
   return (
     <section className="space-y-4">
+      <GuardiaFicha />
       <CasoEncabezado
         caso={datosCaso}
         errorExportacion={errorExportacion}
@@ -93,7 +108,7 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
         aviso={caso.aviso}
         onReintentarConsulta={caso.reintentarConsulta}
       />
-      <Tabs value={tab} onValueChange={cambiarTab}>
+      <Tabs value={tab} onValueChange={cambiarTab} activationMode="manual">
         <CasoNavegacion />
         <TabsContent value="ecografias" className="mt-4">
           <CasoEcografias
@@ -128,6 +143,11 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
             estadoTrabajo={caso.estadoTrabajo}
             trabajoImagenId={caso.trabajoImagenId}
             revision={revision}
+            pacienteId={datosCaso.paciente_id}
+            cargandoResultados={caso.cargandoResultados}
+            errorResultados={caso.errorResultados}
+            onReintentarResultados={() => void caso.cargarResultados()}
+            imagenInicial={parametros.get('imagen')}
           />
         </TabsContent>
 

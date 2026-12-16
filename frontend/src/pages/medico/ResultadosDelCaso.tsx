@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Callout, EmptyState } from '../../design-system';
+import { Link } from 'react-router-dom';
+import { Callout, Button, EmptyState } from '../../design-system';
 import type { ImagenCaso } from '../../api/imagenes';
 import { descargarReporte, type Inferencia } from '../../api/resultados';
 import { ResultadoInferencia } from './ResultadoInferencia';
@@ -9,7 +10,6 @@ interface ResultadosDelCasoProps {
   resultados: Inferencia[];
   casoId: string;
   imagenes: ImagenCaso[];
-  /** Inferencia solicitada en la URL; vacía cuando el caso aún no eligió una. */
   inferenciaId: string;
   onSeleccionarInferencia: (id: string) => void;
   onRefrescar: () => Promise<void>;
@@ -28,6 +28,7 @@ export function ResultadosDelCaso({
 }: ResultadosDelCasoProps) {
   const [descargando, setDescargando] = useState(false);
   const [errorDescarga, setErrorDescarga] = useState(false);
+  const [nombreInforme, setNombreInforme] = useState<string | null>(null);
 
   const solicitada = inferenciaId
     ? (resultados.find((inferencia) => inferencia.id === inferenciaId) ?? null)
@@ -44,11 +45,13 @@ export function ResultadosDelCaso({
 
   useEffect(() => {
     setErrorDescarga(false);
+    setNombreInforme(null);
   }, [seleccionada?.id]);
 
   async function descargar() {
     if (!seleccionada || descargando) return;
     setErrorDescarga(false);
+    setNombreInforme(null);
     setDescargando(true);
     try {
       const { contenido, nombre } = await descargarReporte(casoId, seleccionada.id);
@@ -58,6 +61,7 @@ export function ResultadosDelCaso({
       enlace.download = nombre;
       enlace.click();
       URL.revokeObjectURL(url);
+      setNombreInforme(nombre);
     } catch {
       setErrorDescarga(true);
     } finally {
@@ -65,40 +69,50 @@ export function ResultadosDelCaso({
     }
   }
 
+  const rutaEcografias = `/medico/casos/${encodeURIComponent(casoId)}?tab=ecografias`;
+
   return (
     <section className="flex flex-col gap-4" aria-labelledby="resultados-del-caso">
-      <div className="flex flex-col gap-1">
-        <h2 id="resultados-del-caso" className="text-lg font-semibold">
-          Resultados del caso
-        </h2>
-      </div>
+      <h2 id="resultados-del-caso" className="text-lg font-semibold">
+        Resultados del caso
+      </h2>
 
-      {resultados.length === 0 ? (
+      {invalida ? (
+        <Callout tone="warning" title="Análisis solicitado no disponible">
+          El análisis solicitado no pertenece a este caso o ya no está disponible. No se seleccionó
+          otro automáticamente.
+        </Callout>
+      ) : resultados.length === 0 ? (
         <EmptyState
-          title="Sin inferencias"
-          description="Analiza una ecografía para ver el resultado por nódulo."
+          title="Todavía no hay análisis"
+          description="Elige una ecografía para abrir el flujo de análisis; no se iniciará ningún trabajo automáticamente."
+          action={
+            <Button asChild variant="secondary">
+              <Link to={rutaEcografias}>Ir a ecografías</Link>
+            </Button>
+          }
         />
       ) : (
         <>
           <SelectorInferencia
             inferencias={resultados}
+            imagenes={imagenes}
             seleccionadaId={seleccionada?.id ?? null}
             descargando={descargando}
             onSeleccionar={onSeleccionarInferencia}
             onDescargar={() => void descargar()}
           />
           {errorDescarga ? (
-            <Callout tone="danger" title="No se pudo descargar el reporte">
+            <Callout tone="danger" title="No se pudo descargar el informe PDF">
               Inténtalo de nuevo; el resultado y la conclusión no cambiaron.
             </Callout>
           ) : null}
-          {invalida ? (
-            <Callout tone="warning" title="Inferencia no disponible">
-              La inferencia solicitada no pertenece a este caso o ya no está disponible. Elige otra
-              inferencia para continuar.
-            </Callout>
+          {nombreInforme ? (
+            <p role="status" className="text-small text-muted-foreground">
+              Informe PDF descargado: {nombreInforme}
+            </p>
           ) : null}
-          {seleccionada ? (
+          {invalida ? null : seleccionada ? (
             <ResultadoInferencia
               key={seleccionada.id}
               inferencia={seleccionada}

@@ -169,8 +169,12 @@ describe('espacio de trabajo del caso', () => {
 
   it('no condiciona el análisis a un consentimiento de atención', async () => {
     montar();
+    const usuario = userEvent.setup();
 
     await screen.findByText('Ecografías del caso');
-    expect(await screen.findByRole('button', { name: /^Analizar/ })).toBeEnabled();
+    const nuevo = await screen.findByRole('button', { name: 'Nuevo análisis' });
+    expect(nuevo).toBeEnabled();
+    await usuario.click(nuevo);
+    expect(await screen.findByRole('button', { name: 'Iniciar nuevo análisis' })).toBeEnabled();
   });
 });

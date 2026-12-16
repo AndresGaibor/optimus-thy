@@ -60,11 +60,11 @@ export const ConDatos: Story = {
     const canvas = within(canvasElement);
     const sexo = await canvas.findByLabelText('Sexo');
     await expect(sexo).toHaveValue('femenino');
-    await expect(canvas.getByLabelText('Edad al incluirse')).toHaveValue('46 años');
-    await expect(canvas.getByLabelText('Puntaje ACR TI-RADS')).toHaveValue('7');
+    await expect(canvas.getByText('46 años')).toBeInTheDocument();
+    await expect(canvas.getByLabelText('Puntaje calculado')).toHaveValue('5');
 
     await userEvent.selectOptions(sexo, 'masculino');
-    await userEvent.click(canvas.getByRole('button', { name: 'Guardar ficha' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Guardar cambios' }));
     await canvas.findByText('Ficha guardada. Versión 2.');
   },
 };
@@ -89,7 +89,7 @@ export const FichaCerrada: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(/La ficha está cerrada/);
     await expect(canvas.getByLabelText('Sexo')).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Guardar ficha' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
   },
 };
 
@@ -99,7 +99,7 @@ export const ErrorDeValidacion: Story = {
     const canvas = within(canvasElement);
     const estado = await canvas.findByLabelText('Estado de malignidad del nódulo');
     await userEvent.selectOptions(estado, 'maligno');
-    await userEvent.click(canvas.getByRole('button', { name: 'Guardar ficha' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Guardar cambios' }));
     await canvas.findByText(/se requiere Bethesda V o VI/);
     await expect(estado).toHaveValue('maligno');
   },
@@ -126,8 +126,8 @@ export const SinRegistrar: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('No registrada');
+    await canvas.findByText(/La ficha aún no está registrada/);
     await userEvent.selectOptions(canvas.getByLabelText('Sexo'), 'femenino');
-    await expect(canvas.getByRole('button', { name: 'Guardar ficha' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled();
   },
 };

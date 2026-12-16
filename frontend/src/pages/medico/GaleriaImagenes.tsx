@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
-import { Callout } from '../../design-system';
+import { Button, Callout } from '../../design-system';
 import type { EstadoSeguimiento } from './seguimientoTipos';
 import { TarjetaEcografia } from './TarjetaEcografia';
 import type { EstadoRevision } from './revision';
@@ -13,6 +14,7 @@ interface GaleriaImagenesProps {
   puedeAnalizar: boolean;
   /** Motivo real por el que no se puede analizar; evita atribuirlo al consentimiento. */
   motivoNoAnalizar?: string | null;
+  /** Solo se invoca tras confirmar «Nuevo análisis»; «Abrir análisis» solo navega. */
   onAnalizar: (imagen: ImagenCaso) => void;
   /** Análisis del caso, el más reciente primero; muestra el veredicto en cada tarjeta. */
   resultados?: Inferencia[];
@@ -29,6 +31,15 @@ interface GaleriaImagenesProps {
   trabajoImagenId?: string | null;
   /** Revisión médica por inferencia, consultada solo cuando existe el resultado. */
   revision?: Record<string, EstadoRevision>;
+  /** Paciente propietario del caso; necesario para la ruta canónica del análisis. */
+  pacienteId?: string | undefined;
+  /** La consulta de resultados sigue en curso. */
+  cargandoResultados?: boolean;
+  /** La consulta de resultados falló; no equivale a «Sin analizar». */
+  errorResultados?: string | null;
+  onReintentarResultados?: (() => void) | undefined;
+  /** Imagen solicitada por enlace exacto de cronología u otra ruta. */
+  imagenInicial?: string | null | undefined;
 }
 
 /** Galería de ecografías con una única estación de visualización. */
@@ -46,12 +57,32 @@ export function GaleriaImagenes({
   estadoTrabajo = null,
   trabajoImagenId = null,
   revision = {},
+  pacienteId,
+  cargandoResultados = false,
+  errorResultados = null,
+  onReintentarResultados,
+  imagenInicial = null,
 }: GaleriaImagenesProps) {
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const disparadores = useRef(new Map<string, HTMLButtonElement>());
   const disparadorOriginal = useRef<HTMLButtonElement | null>(null);
+  const imagenInicialAplicada = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!imagenInicial || imagenes.length === 0) return;
+    if (imagenInicialAplicada.current === imagenInicial) return;
+    imagenInicialAplicada.current = imagenInicial;
+    if (imagenes.some((imagen) => imagen.id === imagenInicial)) {
+      disparadorOriginal.current = disparadores.current.get(imagenInicial) ?? null;
+      setSeleccionadaId(imagenInicial);
+      setAviso(null);
+      setAbierto(true);
+    } else {
+      setAviso('La ecografía solicitada no está disponible en este caso. Elige otra ecografía.');
+    }
+  }, [imagenInicial, imagenes]);
 
   const registrarDisparador = useCallback((id: string, elemento: HTMLButtonElement | null) => {
     if (elemento) disparadores.current.set(id, elemento);
@@ -95,12 +126,45 @@ export function GaleriaImagenes({
   const motivo =
     motivoNoAnalizar ??
     (puedeAnalizar ? null : 'El análisis no está disponible con la información actual.');
+  const casoId = imagenes[0]?.caso_id ?? '';
 
   return (
     <div className="flex flex-col gap-4">
       {aviso ? (
         <Callout tone="info" role="status">
           {aviso}
+        </Callout>
+      ) : null}
+      {!pacienteId && imagenes.length > 0 ? (
+        <Callout tone="warning" title="No se puede abrir el análisis">
+          Falta el identificador del paciente para construir la ruta del análisis; no se iniciará
+          ningún trabajo desde aquí.
+        </Callout>
+      ) : null}
+      {cargandoResultados && !errorResultados ? (
+        <Callout tone="info" role="status">
+          Consultando los análisis del caso…
+        </Callout>
+      ) : null}
+      {errorResultados ? (
+        <Callout tone="danger" title="No se pudo verificar el estado de los análisis" role="alert">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              No se pudo verificar si hay análisis previos. No se ofrecerá iniciar otro hasta
+              consultar el estado del caso.
+            </span>
+            {onReintentarResultados ? (
+              <Button variant="secondary" size="sm" onClick={onReintentarResultados}>
+                Reintentar resultados
+              </Button>
+            ) : casoId ? (
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/medico/casos/${encodeURIComponent(casoId)}?tab=resultados`}>
+                  Ir a resultados
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </Callout>
       ) : null}
       <p className="text-small text-muted-foreground">
@@ -123,6 +187,9 @@ export function GaleriaImagenes({
                 onVerResultado={onVerResultado}
                 revision={resultado ? revision[resultado.id] : undefined}
                 fallido={estadoTrabajo === 'error' && trabajoImagenId === imagen.id}
+                cargandoResultados={cargandoResultados}
+                errorResultados={errorResultados}
+                pacienteId={pacienteId}
                 registrarDisparador={registrarDisparador}
               />
             </li>
@@ -131,7 +198,16 @@ export function GaleriaImagenes({
       </ul>
       {motivo ? (
         <Callout tone="warning" title="Análisis no disponible">
-          {motivo}
+          <div className="flex flex-col gap-2">
+            <p>{motivo}</p>
+            {/consent/i.test(motivo) && casoId ? (
+              <Button asChild variant="link" size="sm" className="h-auto justify-start px-0">
+                <Link to={`/medico/casos/${encodeURIComponent(casoId)}?tab=consentimientos`}>
+                  Ir a consentimientos
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </Callout>
       ) : null}
       <DialogoVisor

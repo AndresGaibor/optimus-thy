@@ -16,7 +16,9 @@ export interface InferenciaPaciente {
   casos: CasoResumen[];
   casoId: string;
   casoSeleccionado: CasoResumen | null;
+  imagenId: string | null;
   cambiarCaso: (id: string) => void;
+  cambiarImagen: (id: string | null) => void;
   recargar: () => void;
 }
 
@@ -76,6 +78,7 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
         (anteriores) => {
           const siguientes = new URLSearchParams(anteriores);
           siguientes.delete('caso');
+          siguientes.delete('imagen');
           return siguientes;
         },
         { replace: true },
@@ -92,6 +95,7 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
   const error = estado.pacienteId === pacienteId ? estado.error : null;
   const casos = useMemo(() => paciente?.casos ?? [], [paciente]);
   const casoUrl = parametros.get('caso');
+  const imagenId = parametros.get('imagen');
   const casoExplícito = casoUrl !== null;
   const casoSolicitado = casos.find((caso) => caso.id === casoUrl) ?? null;
   const casoSeleccionado = casoExplícito
@@ -110,10 +114,23 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
       setParametros((anteriores) => {
         const siguientes = new URLSearchParams(anteriores);
         siguientes.set('caso', id);
+        siguientes.delete('imagen');
         return siguientes;
       });
     },
     [casos, setParametros],
+  );
+
+  const cambiarImagen = useCallback(
+    (id: string | null) => {
+      setParametros((anteriores) => {
+        const siguientes = new URLSearchParams(anteriores);
+        if (id === null || id.trim() === '') siguientes.delete('imagen');
+        else siguientes.set('imagen', id);
+        return siguientes;
+      });
+    },
+    [setParametros],
   );
 
   return {
@@ -124,7 +141,9 @@ export function useInferenciaPaciente(pacienteId: string): InferenciaPaciente {
     casos,
     casoId: casoSeleccionado?.id ?? '',
     casoSeleccionado,
+    imagenId,
     cambiarCaso,
+    cambiarImagen,
     recargar: () => void cargar(),
   };
 }

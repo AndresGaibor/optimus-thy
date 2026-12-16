@@ -3,7 +3,14 @@ import { client } from './client';
 export type TipoHitoCronologia =
   'imagen' | 'inferencia' | 'consentimiento' | 'decision' | 'ficha' | 'cambio_ficha';
 
+export type RecursoCronologia = {
+  tipo: 'imagen' | 'inferencia' | 'ficha' | 'consentimiento';
+  id: string;
+};
+
 export interface HitoCronologia {
+  id?: string;
+  recurso?: RecursoCronologia | null;
   tipo: TipoHitoCronologia;
   ocurrido_en: string;
   titulo: string;
