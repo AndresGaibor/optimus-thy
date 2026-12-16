@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { cambioFichaDemo, eventosConCambio, eventosOk, eventosVacios } from './auditoria';
 import type { EscenarioApi } from './handlers';
+import { crearHandlersObservabilidad } from './handlers-observabilidad';
 
 type RespuestaError = (escenario: EscenarioApi, detalleSinPermiso: string) => Response | null;
 
@@ -78,5 +79,6 @@ export function crearHandlersAuditoria(
       await demorar();
       return HttpResponse.json(cambioFichaDemo);
     }),
+    ...crearHandlersObservabilidad(escenario, demorar, respuestaError),
   ];
 }

@@ -1,15 +1,5 @@
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  FILTROS_ERRORES_VACIOS,
-  listarErroresApp,
-  obtenerErrorApp,
-  resolverErrorApp,
-  type ErrorAppDetalle,
-  type ErrorAppGrupo,
-  type ErrorAppLista,
-  type FiltrosErroresApp,
-} from '../../api/observabilidad';
+import { FILTROS_ERRORES_VACIOS } from '../../api/observabilidad';
 import {
   Button,
   Callout,
@@ -22,88 +12,27 @@ import {
 import { ErroresAppDetalle } from './ErroresAppDetalle';
 import { ErroresAppFiltros } from './ErroresAppFiltros';
 import { ErroresAppTabla } from './ErroresAppTabla';
-
-const LIMITE = 25;
+import { LIMITE_ERRORES_APP, useErroresApp } from './useErroresApp';
 
 export function ErroresAppPage() {
-  const [filtros, setFiltros] = useState<FiltrosErroresApp>(FILTROS_ERRORES_VACIOS);
-  const [desplazamiento, setDesplazamiento] = useState(0);
-  const [datos, setDatos] = useState<ErrorAppLista | null>(null);
-  const [cargando, setCargando] = useState(true);
-  const [errorLista, setErrorLista] = useState<string | null>(null);
-  const [seleccionado, setSeleccionado] = useState<ErrorAppGrupo | null>(null);
-  const [detalle, setDetalle] = useState<ErrorAppDetalle | null>(null);
-  const [cargandoDetalle, setCargandoDetalle] = useState(false);
-  const [errorDetalle, setErrorDetalle] = useState<string | null>(null);
-  const [resolviendo, setResolviendo] = useState(false);
-  const generacion = useRef(0);
-  const generacionDetalle = useRef(0);
-
-  const cargar = useCallback(
-    async (mostrarCarga = true) => {
-      const actual = ++generacion.current;
-      if (mostrarCarga) setCargando(true);
-      const resultado = await listarErroresApp(filtros, LIMITE, desplazamiento);
-      if (actual !== generacion.current) return;
-      if (resultado.ok) {
-        setDatos(resultado.data);
-        setErrorLista(null);
-      } else {
-        setErrorLista(resultado.error);
-      }
-      setCargando(false);
-    },
-    [filtros, desplazamiento],
-  );
-
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
-
-  const cambiarFiltros = (nuevos: FiltrosErroresApp) => {
-    setFiltros(nuevos);
-    setDesplazamiento(0);
-  };
-
-  const abrirDetalle = useCallback(async (grupo: ErrorAppGrupo) => {
-    const actual = ++generacionDetalle.current;
-    setSeleccionado(grupo);
-    setDetalle(null);
-    setErrorDetalle(null);
-    setCargandoDetalle(true);
-    const resultado = await obtenerErrorApp(grupo.huella);
-    if (actual !== generacionDetalle.current) return;
-    if (resultado.ok) setDetalle(resultado.data);
-    else setErrorDetalle(resultado.error);
-    setCargandoDetalle(false);
-  }, []);
-
-  const cerrarDetalle = () => {
-    generacionDetalle.current += 1;
-    setSeleccionado(null);
-    setDetalle(null);
-    setErrorDetalle(null);
-    setCargandoDetalle(false);
-  };
-
-  const resolver = useCallback(async () => {
-    if (!seleccionado || resolviendo) return;
-    setResolviendo(true);
-    setErrorDetalle(null);
-    const resultado = await resolverErrorApp(seleccionado.huella);
-    if (!resultado.ok) {
-      setErrorDetalle(resultado.error);
-      setResolviendo(false);
-      return;
-    }
-    const actualizado = await obtenerErrorApp(seleccionado.huella);
-    if (actualizado.ok) {
-      setDetalle(actualizado.data);
-      setSeleccionado(actualizado.data);
-    }
-    setResolviendo(false);
-    void cargar(false);
-  }, [cargar, resolviendo, seleccionado]);
+  const {
+    filtros,
+    desplazamiento,
+    setDesplazamiento,
+    datos,
+    cargando,
+    errorLista,
+    seleccionado,
+    detalle,
+    cargandoDetalle,
+    errorDetalle,
+    resolviendo,
+    cargar,
+    cambiarFiltros,
+    abrirDetalle,
+    cerrarDetalle,
+    resolver,
+  } = useErroresApp();
 
   const hayFiltros = filtros.origen !== '' || filtros.estado !== '';
   const errores = datos?.items ?? [];
@@ -156,19 +85,17 @@ export function ErroresAppPage() {
               ? 'Ningún error coincide con los filtros aplicados. Ajusta el origen o el estado.'
               : 'Todavía no se ha registrado ningún error inesperado.'
           }
-          {...(hayFiltros
-            ? {
-                action: (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => cambiarFiltros(FILTROS_ERRORES_VACIOS)}
-                  >
-                    Limpiar filtros
-                  </Button>
-                ),
-              }
-            : {})}
+          action={
+            hayFiltros ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => cambiarFiltros(FILTROS_ERRORES_VACIOS)}
+              >
+                Limpiar filtros
+              </Button>
+            ) : undefined
+          }
         />
       ) : null}
 
@@ -177,7 +104,7 @@ export function ErroresAppPage() {
           <ErroresAppTabla errores={errores} onVerDetalle={(grupo) => void abrirDetalle(grupo)} />
           <Pagination
             total={total}
-            limit={LIMITE}
+            limit={LIMITE_ERRORES_APP}
             offset={desplazamiento}
             onOffsetChange={setDesplazamiento}
             itemLabel="error"

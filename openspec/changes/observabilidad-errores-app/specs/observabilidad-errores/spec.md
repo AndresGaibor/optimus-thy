@@ -1,11 +1,6 @@
 # observabilidad-errores Specification
 
-## Purpose
-
-Registrar y consultar errores inesperados de frontend y backend dentro de la propia aplicación,
-sin servicios externos y sin almacenar datos clínicos ni personales innecesarios.
-
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Registro de errores inesperados del backend
 

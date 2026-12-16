@@ -34,9 +34,11 @@ export const ConDetalleAbierto: Story = {
     if (!boton) throw new Error('sin errores');
     await userEvent.click(boton);
     const panel = await screen.findByRole('dialog', { name: /Detalle de/i });
-    await expect(within(panel).getByText('Traza')).toBeVisible();
-    await expect(within(panel).getByText(/ResultadoNodulo/)).toBeVisible();
-    await userEvent.click(within(panel).getByRole('button', { name: 'Marcar como resuelto' }));
+    await expect(await within(panel).findByText('Traza')).toBeVisible();
+    await expect(await within(panel).findByText(/ResultadoNodulo/)).toBeVisible();
+    await userEvent.click(
+      await within(panel).findByRole('button', { name: 'Marcar como resuelto' }),
+    );
     await expect(await within(panel).findByText('Error resuelto')).toBeVisible();
     await expect(within(panel).queryByRole('button', { name: 'Marcar como resuelto' })).toBeNull();
   },

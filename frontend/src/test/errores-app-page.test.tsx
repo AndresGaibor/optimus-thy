@@ -128,7 +128,7 @@ describe('página de administración de errores', () => {
 
     const panel = await screen.findByRole('dialog', { name: /Detalle de TypeError/ });
     expect(within(panel).getByText('Traza')).toBeInTheDocument();
-    expect(within(panel).getByText(/Fallo simulado/)).toBeInTheDocument();
+    expect(within(panel).getByText(/at Prueba\.tsx/)).toBeInTheDocument();
 
     await userEvent
       .setup()
