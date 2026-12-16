@@ -149,6 +149,7 @@ def client(test_engine):
 
     app_instance.dependency_overrides[session_dep] = _override_session
     app_global.dependency_overrides[session_dep] = _override_session
+    app_instance.state.error_session_factory = TestingSessionLocal
 
     with TestClient(app_instance) as c:
         yield c
@@ -172,4 +173,5 @@ def bare_app(test_engine):
 
     app_instance.dependency_overrides[session_dep] = _override_session
     app_global.dependency_overrides[session_dep] = _override_session
+    app_instance.state.error_session_factory = TestingSessionLocal
     return app_instance

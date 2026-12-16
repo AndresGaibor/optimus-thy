@@ -84,6 +84,9 @@ def sesion_actual(
     if sesion.rol_activo_id is not None:
         rol_activo = db.query(Rol).filter(Rol.id == sesion.rol_activo_id).first()
 
+    request.state.usuario_id = usuario.id
+    request.state.institucion_id = usuario.institucion_id
+    request.state.rol = rol_activo.nombre if rol_activo is not None else None
     return SesionActual(
         sesion_id=str(sesion.id),
         usuario=usuario,

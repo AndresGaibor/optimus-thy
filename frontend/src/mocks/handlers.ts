@@ -6,6 +6,7 @@ import { crearHandlersDatasets } from './datasets';
 import { crearHandlersErrores } from './errores';
 import { crearHandlersAuditoria } from './handlers-auditoria';
 import { crearHandlersClinicos } from './handlers-clinicos';
+import { crearHandlersObservabilidad } from './handlers-observabilidad';
 import { crearHandlersIdentidad } from './handlers-identidad';
 import { crearHandlerPacientes } from './handlers-pacientes';
 import { crearHandlerPredicciones } from './predicciones';
@@ -344,6 +345,7 @@ export function crearHandlersDatos(escenario: EscenarioApi = 'ok') {
     ...crearHandlersClinicos(escenario, demorar, respuestaError),
     crearHandlerPacientes(escenario, demorar, respuestaError, pacientesOk, pacientesVacios),
     ...crearHandlersAuditoria(escenario, demorar, respuestaError),
+    ...crearHandlersObservabilidad(escenario, demorar, respuestaError),
     ...crearHandlerTablero(escenario),
     crearHandlerPredicciones(escenario, demorar),
     http.get(API.metricasInvestigacion, async ({ request }) => {

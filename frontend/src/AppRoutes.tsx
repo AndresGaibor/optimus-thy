@@ -32,6 +32,9 @@ const CorreoPage = lazy(() =>
 const AuditoriaPage = lazy(() =>
   import('./pages/admin/AuditoriaPage').then((modulo) => ({ default: modulo.AuditoriaPage })),
 );
+const ErroresAppPage = lazy(() =>
+  import('./pages/admin/ErroresAppPage').then((modulo) => ({ default: modulo.ErroresAppPage })),
+);
 const PacientesPage = lazy(() =>
   import('./pages/medico/PacientesPage').then((modulo) => ({ default: modulo.PacientesPage })),
 );
@@ -139,6 +142,7 @@ export function AppRoutes() {
           <Route path="modelos" element={<ModelosPage />} />
           <Route path="correo" element={<CorreoPage />} />
           <Route path="auditoria" element={<AuditoriaPage />} />
+          <Route path="errores" element={<ErroresAppPage />} />
         </Route>
         <Route
           path="/perfil"

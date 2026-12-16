@@ -89,6 +89,12 @@ const NAV_BY_ROLE: Record<Role, SidebarNavItem[]> = {
     { to: '/administrador/modelos', label: 'Modelos de IA', icon: Cpu, group: 'Sistema' },
     { to: '/administrador/correo', label: 'Correo', icon: Mail, group: 'Sistema' },
     {
+      to: '/administrador/errores',
+      label: 'Errores',
+      icon: AlertTriangle,
+      group: 'Sistema',
+    },
+    {
       to: '/administrador/auditoria',
       label: 'Auditoría',
       icon: ClipboardList,

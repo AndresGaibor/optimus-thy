@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportarError } from '../lib/observabilidad';
 import { ErrorScreen, type MotivoError } from './ErrorScreen';
 
 interface State {
@@ -24,8 +25,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    // TODO: enviar a la observabilidad del backend; nunca al cliente.
-    console.error('Error de render no controlado', error, info.componentStack);
+    reportarError({
+      mensaje: error.message || 'Error de render',
+      tipo: error.name || 'Error',
+      traza: [error.stack, info.componentStack].filter(Boolean).join('\n'),
+    });
   }
 
   private reintentar = (): void => {

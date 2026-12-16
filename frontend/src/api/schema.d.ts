@@ -1453,6 +1453,58 @@ export interface paths {
         patch: operations["actualizar_solicitud_administrador_solicitudes_derechos__solicitud_id__patch"];
         trace?: never;
     };
+    "/observabilidad/errores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar errores agrupados por huella */
+        get: operations["listarErroresApp"];
+        put?: never;
+        /** Reportar un error inesperado del frontend */
+        post: operations["reportarError"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/observabilidad/errores/{huella}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle de un error agrupado */
+        get: operations["obtenerErrorApp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/observabilidad/errores/{huella}/resolver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marcar como resueltas las ocurrencias pendientes de un error */
+        post: operations["resolverErrorApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1995,6 +2047,49 @@ export interface components {
             /** Positivos */
             positivos: number;
         };
+        /** ErrorDetalleOut */
+        ErrorDetalleOut: {
+            /** Huella */
+            huella: string;
+            /** Origen */
+            origen: string;
+            /** Tipo */
+            tipo: string | null;
+            /** Mensaje */
+            mensaje: string;
+            /** Ruta */
+            ruta: string | null;
+            /** Ocurrencias */
+            ocurrencias: number;
+            /**
+             * Primera En
+             * Format: date-time
+             */
+            primera_en: string;
+            /**
+             * Ultima En
+             * Format: date-time
+             */
+            ultima_en: string;
+            /** Resuelto */
+            resuelto: boolean;
+            /** Resuelto En */
+            resuelto_en?: string | null;
+            /** Traza */
+            traza: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /** Metodo */
+            metodo: string | null;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Rol */
+            rol: string | null;
+            /** User Agent */
+            user_agent: string | null;
+            /** Ultimas Ocurrencias */
+            ultimas_ocurrencias: components["schemas"]["ErrorOcurrenciaOut"][];
+        };
         /** ErrorDuplicado */
         ErrorDuplicado: {
             error: components["schemas"]["ErrorDuplicadoDetalle"];
@@ -2010,6 +2105,73 @@ export interface components {
             code: "posible_duplicado";
             /** Message */
             message: string;
+        };
+        /** ErrorGrupoOut */
+        ErrorGrupoOut: {
+            /** Huella */
+            huella: string;
+            /** Origen */
+            origen: string;
+            /** Tipo */
+            tipo: string | null;
+            /** Mensaje */
+            mensaje: string;
+            /** Ruta */
+            ruta: string | null;
+            /** Ocurrencias */
+            ocurrencias: number;
+            /**
+             * Primera En
+             * Format: date-time
+             */
+            primera_en: string;
+            /**
+             * Ultima En
+             * Format: date-time
+             */
+            ultima_en: string;
+            /** Resuelto */
+            resuelto: boolean;
+            /** Resuelto En */
+            resuelto_en?: string | null;
+        };
+        /** ErrorIngestaOut */
+        ErrorIngestaOut: {
+            /** Huella */
+            huella: string;
+        };
+        /** ErrorListaOut */
+        ErrorListaOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["ErrorGrupoOut"][];
+        };
+        /** ErrorOcurrenciaOut */
+        ErrorOcurrenciaOut: {
+            /** Id */
+            id: number;
+            /**
+             * Ocurrido En
+             * Format: date-time
+             */
+            ocurrido_en: string;
+            /** Mensaje */
+            mensaje: string;
+            /** Tipo */
+            tipo: string | null;
+            /** Ruta */
+            ruta: string | null;
+            /** Metodo */
+            metodo: string | null;
+            /** Request Id */
+            request_id: string | null;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Rol */
+            rol: string | null;
+            /** Resuelto */
+            resuelto: boolean;
         };
         /**
          * ErrorPrediccionOut
@@ -2677,6 +2839,28 @@ export interface components {
             tipo: "imagen" | "inferencia" | "ficha" | "consentimiento";
             /** Id */
             id: string;
+        };
+        /** ReporteErrorIn */
+        ReporteErrorIn: {
+            /** Mensaje */
+            mensaje: string;
+            /** Tipo */
+            tipo?: string | null;
+            /** Traza */
+            traza?: string | null;
+            /** Ruta */
+            ruta?: string | null;
+            /** Metodo */
+            metodo?: string | null;
+            /** Request Id */
+            request_id?: string | null;
+        };
+        /** ResolucionOut */
+        ResolucionOut: {
+            /** Huella */
+            huella: string;
+            /** Resueltos */
+            resueltos: number;
         };
         /** ResponsableOut */
         ResponsableOut: {
@@ -5718,6 +5902,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listarErroresApp: {
+        parameters: {
+            query?: {
+                origen?: ("frontend" | "backend") | null;
+                resuelto?: boolean | null;
+                limite?: number;
+                desplazamiento?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorListaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reportarError: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReporteErrorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIngestaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenerErrorApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                huella: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetalleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolverErrorApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                huella: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolucionOut"];
                 };
             };
             /** @description Validation Error */

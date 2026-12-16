@@ -4891,6 +4891,236 @@
           }
         }
       }
+    },
+    "/observabilidad/errores": {
+      "post": {
+        "tags": [
+          "observabilidad"
+        ],
+        "summary": "Reportar un error inesperado del frontend",
+        "operationId": "reportarError",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReporteErrorIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorIngestaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "observabilidad"
+        ],
+        "summary": "Listar errores agrupados por huella",
+        "operationId": "listarErroresApp",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "frontend",
+                    "backend"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origen"
+            }
+          },
+          {
+            "name": "resuelto",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resuelto"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Desplazamiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observabilidad/errores/{huella}": {
+      "get": {
+        "tags": [
+          "observabilidad"
+        ],
+        "summary": "Detalle de un error agrupado",
+        "operationId": "obtenerErrorApp",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "huella",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Huella"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetalleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observabilidad/errores/{huella}/resolver": {
+      "post": {
+        "tags": [
+          "observabilidad"
+        ],
+        "summary": "Marcar como resueltas las ocurrencias pendientes de un error",
+        "operationId": "resolverErrorApp",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "huella",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Huella"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolucionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6448,6 +6678,167 @@
         ],
         "title": "DistribucionOut"
       },
+      "ErrorDetalleOut": {
+        "properties": {
+          "huella": {
+            "type": "string",
+            "title": "Huella"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta"
+          },
+          "ocurrencias": {
+            "type": "integer",
+            "title": "Ocurrencias"
+          },
+          "primera_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Primera En"
+          },
+          "ultima_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ultima En"
+          },
+          "resuelto": {
+            "type": "boolean",
+            "title": "Resuelto"
+          },
+          "resuelto_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelto En"
+          },
+          "traza": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traza"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "metodo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metodo"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          },
+          "ultimas_ocurrencias": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorOcurrenciaOut"
+            },
+            "type": "array",
+            "title": "Ultimas Ocurrencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "huella",
+          "origen",
+          "tipo",
+          "mensaje",
+          "ruta",
+          "ocurrencias",
+          "primera_en",
+          "ultima_en",
+          "resuelto",
+          "traza",
+          "request_id",
+          "metodo",
+          "usuario_id",
+          "rol",
+          "user_agent",
+          "ultimas_ocurrencias"
+        ],
+        "title": "ErrorDetalleOut"
+      },
       "ErrorDuplicado": {
         "properties": {
           "error": {
@@ -6483,6 +6874,222 @@
           "message"
         ],
         "title": "ErrorDuplicadoDetalle"
+      },
+      "ErrorGrupoOut": {
+        "properties": {
+          "huella": {
+            "type": "string",
+            "title": "Huella"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta"
+          },
+          "ocurrencias": {
+            "type": "integer",
+            "title": "Ocurrencias"
+          },
+          "primera_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Primera En"
+          },
+          "ultima_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ultima En"
+          },
+          "resuelto": {
+            "type": "boolean",
+            "title": "Resuelto"
+          },
+          "resuelto_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelto En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "huella",
+          "origen",
+          "tipo",
+          "mensaje",
+          "ruta",
+          "ocurrencias",
+          "primera_en",
+          "ultima_en",
+          "resuelto"
+        ],
+        "title": "ErrorGrupoOut"
+      },
+      "ErrorIngestaOut": {
+        "properties": {
+          "huella": {
+            "type": "string",
+            "title": "Huella"
+          }
+        },
+        "type": "object",
+        "required": [
+          "huella"
+        ],
+        "title": "ErrorIngestaOut"
+      },
+      "ErrorListaOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorGrupoOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "ErrorListaOut"
+      },
+      "ErrorOcurrenciaOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ocurrido_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ocurrido En"
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta"
+          },
+          "metodo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metodo"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          },
+          "resuelto": {
+            "type": "boolean",
+            "title": "Resuelto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ocurrido_en",
+          "mensaje",
+          "tipo",
+          "ruta",
+          "metodo",
+          "request_id",
+          "usuario_id",
+          "rol",
+          "resuelto"
+        ],
+        "title": "ErrorOcurrenciaOut"
       },
       "ErrorPrediccionOut": {
         "properties": {
@@ -8717,6 +9324,100 @@
           "id"
         ],
         "title": "RecursoCronologia"
+      },
+      "ReporteErrorIn": {
+        "properties": {
+          "mensaje": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Mensaje"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "traza": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traza"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "pattern": "^/\\S*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta"
+          },
+          "metodo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metodo"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "title": "ReporteErrorIn"
+      },
+      "ResolucionOut": {
+        "properties": {
+          "huella": {
+            "type": "string",
+            "title": "Huella"
+          },
+          "resueltos": {
+            "type": "integer",
+            "title": "Resueltos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "huella",
+          "resueltos"
+        ],
+        "title": "ResolucionOut"
       },
       "ResponsableOut": {
         "properties": {

@@ -156,6 +156,7 @@ class Settings(BaseSettings):
     )
     retencion_trabajos_dias: int = Field(default=90, alias="RETENCION_TRABAJOS_DIAS", ge=1)
     retencion_alertas_dias: int = Field(default=365, alias="RETENCION_ALERTAS_DIAS", ge=1)
+    retencion_errores_dias: int = Field(default=90, alias="RETENCION_ERRORES_DIAS", ge=1)
     purga_habilitada: bool = Field(default=False, alias="PURGA_HABILITADA")
     consentimiento_requerido: bool = Field(default=True, alias="CONSENTIMIENTO_REQUERIDO")
     modelos_dir: str = Field(default="/modelos", alias="MODELOS_DIR")

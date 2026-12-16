@@ -14,10 +14,12 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import get_settings
 from app.db import get_session_factory
+from app.models.observabilidad import ErrorApp
 from app.models.trabajos import Trabajo
 
 TAMANO_LOTE = 1000
 TABLA_TRABAJOS = cast("sa.Table", Trabajo.__table__)
+TABLA_ERRORES = cast("sa.Table", ErrorApp.__table__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,11 +29,13 @@ class PoliticaRetencion:
     trabajos_dias: int
     alertas_dias: int
     purga_habilitada: bool
+    errores_dias: int = 90
 
 
 class ResultadoPurga(TypedDict):
     trabajos: int
     alertas: int
+    errores: int
     omitido: NotRequired[dict[str, str]]
 
 
@@ -42,6 +46,7 @@ def politica_desde_settings() -> PoliticaRetencion:
         trabajos_dias=settings.retencion_trabajos_dias,
         alertas_dias=settings.retencion_alertas_dias,
         purga_habilitada=settings.purga_habilitada,
+        errores_dias=settings.retencion_errores_dias,
     )
 
 
@@ -67,6 +72,10 @@ def _condicion_alertas(tabla: sa.Table, corte: datetime) -> ColumnElement[bool]:
     return sa.and_(tabla.c.revisada_en.is_not(None), tabla.c.creado_en < corte)
 
 
+def _condicion_errores(corte: datetime) -> ColumnElement[bool]:
+    return TABLA_ERRORES.c.ocurrido_en < corte
+
+
 def _contar(db: Session, tabla: sa.Table, condicion: ColumnElement[bool]) -> int:
     cuenta = db.scalar(sa.select(sa.func.count()).select_from(tabla).where(condicion))
     return int(cuenta or 0)
@@ -89,7 +98,9 @@ def _borrar_en_lotes(db: Session, tabla: sa.Table, condicion: ColumnElement[bool
 def _contar_candidatos(db: Session, ahora: datetime, politica: PoliticaRetencion) -> ResultadoPurga:
     corte_trabajos = ahora - timedelta(days=politica.trabajos_dias)
     trabajos = _contar(db, TABLA_TRABAJOS, _condicion_trabajos(corte_trabajos))
-    resultado: ResultadoPurga = {"trabajos": trabajos, "alertas": 0}
+    corte_errores = ahora - timedelta(days=politica.errores_dias)
+    errores = _contar(db, TABLA_ERRORES, _condicion_errores(corte_errores))
+    resultado: ResultadoPurga = {"trabajos": trabajos, "alertas": 0, "errores": errores}
 
     tabla_alertas = _tabla_alertas(db)
     if tabla_alertas is None:
@@ -111,6 +122,11 @@ def purgar(db: Session, ahora: datetime, politica: PoliticaRetencion) -> Resulta
     resultado: ResultadoPurga = {
         "trabajos": _borrar_en_lotes(db, TABLA_TRABAJOS, _condicion_trabajos(corte_trabajos)),
         "alertas": 0,
+        "errores": _borrar_en_lotes(
+            db,
+            TABLA_ERRORES,
+            _condicion_errores(ahora - timedelta(days=politica.errores_dias)),
+        ),
     }
 
     tabla_alertas = _tabla_alertas(db)
@@ -126,7 +142,8 @@ def purgar(db: Session, ahora: datetime, politica: PoliticaRetencion) -> Resulta
 
 def _imprimir(resultado: ResultadoPurga, estado: str) -> None:
     print(
-        f"{estado}: trabajos={resultado['trabajos']} alertas={resultado['alertas']}; "
+        f"{estado}: trabajos={resultado['trabajos']} alertas={resultado['alertas']} "
+        f"errores={resultado['errores']}; "
         "auditoria: no se purga (append-only con cadena y ancla)"
     )
     if "omitido" in resultado:

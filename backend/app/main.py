@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Final
@@ -12,6 +13,7 @@ from typing import Final
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from app.api.alertas import router as alertas_router
 from app.api.auditoria import router as auditoria_router
@@ -26,6 +28,7 @@ from app.api.imagenes import router as imagenes_router
 from app.api.instituciones import router as instituciones_router
 from app.api.metricas import router as metricas_router
 from app.api.modelos_ia import router as modelos_ia_router
+from app.api.observabilidad import router as observabilidad_router
 from app.api.pacientes import router as pacientes_router
 from app.api.predicciones import router as predicciones_router
 from app.api.reportes import router as reportes_router
@@ -37,7 +40,9 @@ from app.api.usuarios import router as usuarios_router
 from app.auth.errors import NoAutenticado, Prohibido
 from app.auth.routes import router as auth_router
 from app.config import get_settings
+from app.db import get_session_factory
 from app.logging import configure_logging
+from app.observabilidad.service import registrar_error_seguro
 from app.schemas import Health
 from app.security.limites import (
     ESTADO_LIMITE_GLOBAL,
@@ -69,6 +74,26 @@ def _get_request_id(request: Request) -> str:
     return str(getattr(request.state, "request_id", "-"))
 
 
+def _persistir_error_backend(request: Request, exc: Exception, request_id: str) -> None:
+    """Guarda la excepción no controlada sin alterar nunca la respuesta 500."""
+    traza = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    fabrica = getattr(request.app.state, "error_session_factory", None) or get_session_factory()
+    registrar_error_seguro(
+        fabrica,
+        origen="backend",
+        mensaje=str(exc) or type(exc).__name__,
+        tipo=type(exc).__name__,
+        traza=traza,
+        ruta=request.url.path,
+        metodo=request.method,
+        request_id=request_id,
+        usuario_id=getattr(request.state, "usuario_id", None),
+        institucion_id=getattr(request.state, "institucion_id", None),
+        rol=getattr(request.state, "rol", None),
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
 def _respuesta_limite(request: Request, segundos_reintento: int) -> JSONResponse:
     """429 con el sobre de error habitual y el tiempo de espera."""
     return JSONResponse(
@@ -95,6 +120,7 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url=None,
     )
+    app.state.error_session_factory = get_session_factory
     # El estado del límite es de esta instancia, no de un global de módulo.
     app.state.limite_global = VentanaDeslizante(settings.rate_limit_por_minuto)
     app.state.limite_inferencia = VentanaDeslizante(settings.inferencia_por_minuto)
@@ -219,6 +245,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(correo_router)
     app.include_router(solicitudes_derechos_router)
+    app.include_router(observabilidad_router)
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(
@@ -271,14 +298,16 @@ def create_app() -> FastAPI:
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         # Detalle completo solo en el log del servidor; el cliente ve mensaje genérico.
+        request_id = _get_request_id(request)
         logger.exception(
             "unhandled_exception",
             extra={
-                "request_id": _get_request_id(request),
+                "request_id": request_id,
                 "method": request.method,
                 "path": request.url.path,
             },
         )
+        await run_in_threadpool(_persistir_error_backend, request, exc, request_id)
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={

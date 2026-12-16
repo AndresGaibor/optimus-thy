@@ -13,6 +13,7 @@ from app.models.documentos import Documento
 from app.models.fichas import Caso, FichaClinica, FichaVersion
 from app.models.imagenes import DecisionMedica, Imagen, Inferencia, ModeloIA, Nodulo
 from app.models.instituciones import Institucion
+from app.models.observabilidad import ErrorApp
 from app.models.pacientes import IdentidadPaciente, Paciente
 from app.models.segundo_factor import CodigoRecuperacion, DesafioOtp
 from app.models.sesiones import Sesion
@@ -33,6 +34,7 @@ __all__ = [
     "DecisionMedica",
     "DesafioOtp",
     "Documento",
+    "ErrorApp",
     "FichaClinica",
     "FichaVersion",
     "IdentidadPaciente",
@@ -86,4 +88,5 @@ TABLAS: list[str] = [
     "plantillas_correo",
     "tokens_recuperacion",
     "solicitudes_derechos",
+    "errores_app",
 ]
