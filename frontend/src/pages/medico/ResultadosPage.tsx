@@ -5,7 +5,7 @@ import { useSesionOpcional } from '../../session/SessionContext';
 import { ConclusionMedica } from './ConclusionMedica';
 import { ResultadosEstadoLista } from './ResultadosEstadoLista';
 import { ResultadosListado } from './ResultadosListado';
-import { partesFechaHora, rangoPeriodo } from './resultadosFormato';
+import { rangoPeriodo } from './resultadosFormato';
 import { ERROR_RANGO, useResultadosGuardados } from './useResultadosGuardados';
 import { useDescargaReporte } from './useDescargaReporte';
 import { useFiltrosResultadosUrl } from './useFiltrosResultadosUrl';
@@ -87,6 +87,9 @@ export function ResultadosPage() {
   ]);
 
   const errorRango = rangoInvalido ? ERROR_RANGO : null;
+  const indiceConclusion = conclusionDe
+    ? resultados.findIndex((item) => item.id === conclusionDe.id)
+    : -1;
 
   return (
     <div className="flex flex-col gap-6">
@@ -180,7 +183,10 @@ export function ResultadosPage() {
             pacienteCodigo: conclusionDe.paciente_codigo,
             casoCodigo: conclusionDe.caso_codigo,
             imagenReferencia: 'Ecografía asociada al resultado del caso',
-            inferenciaReferencia: `${partesFechaHora(conclusionDe.creado_en).completa} · ${conclusionDe.modelo.nombre} ${conclusionDe.modelo.version}`,
+            inferenciaReferencia:
+              indiceConclusion >= 0
+                ? `Análisis ${desplazamiento + indiceConclusion + 1} de ${total}`
+                : 'Análisis del caso',
           }}
           onRegistrada={() => {
             if (conclusionDe.revisada !== true) {

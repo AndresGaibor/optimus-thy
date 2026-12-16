@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { DecisionRegistrada } from '../../../api/decisiones';
 import type { Inferencia } from '../../../api/resultados';
 import { Badge, Button, Callout, Spinner } from '../../../design-system';
+import { useSesionOpcional } from '../../../session/SessionContext';
 import { ConclusionMedica } from '../ConclusionMedica';
 import { textoDecisionResultado, type ContextoClinicoConclusion } from '../conclusion/compartidos';
 import { partesFechaHora } from '../resultadosFormato';
@@ -46,6 +47,7 @@ export function ConclusionSeleccionada({
     casoId,
     inferencia.id,
   );
+  const sesion = useSesionOpcional();
   const [abierta, setAbierta] = useState(false);
   const [inicial, setInicial] = useState<DecisionRegistrada | null>(null);
   const [aviso, setAviso] = useState(false);
@@ -110,7 +112,7 @@ export function ConclusionSeleccionada({
 
       {aviso ? (
         <Callout tone="success" title="Conclusión registrada" role="status">
-          La conclusión quedó guardada sin modificar la predicción original.
+          La conclusión quedó guardada.
         </Callout>
       ) : null}
 
@@ -180,7 +182,8 @@ export function ConclusionSeleccionada({
         onRegistrada={(registrada) => {
           actualizar(registrada);
           marcarIncierto(casoId, inferencia.id, false);
-          setAviso(true);
+          const usuarioActual = sesion?.usuario?.id;
+          if (usuarioActual && registrada.autor.id === usuarioActual) setAviso(true);
           void onRegistrada?.();
         }}
       />

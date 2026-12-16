@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useSesionOpcional } from '../../session/SessionContext';
 import { clasificarResultado } from './resultadosFormato';
 import { ConclusionVista } from './conclusion/ConclusionVista';
 import { CATEGORIAS, type ConclusionMedicaProps } from './conclusion/compartidos';
@@ -10,6 +11,7 @@ export function ConclusionMedica({
   abierta,
   onAbiertaChange,
   inferencia,
+  usuarioId,
   bloqueado = false,
   contextoVerificado = true,
   contextoClinico,
@@ -24,6 +26,8 @@ export function ConclusionMedica({
   const permitido = !bloqueado && contextoVerificado;
   const puedeRegistrar = permitido && puedeEscribir;
   const enviandoRef = useRef(false);
+  const sesion = useSesionOpcional();
+  const autorIdEsperado = usuarioId !== undefined ? usuarioId : (sesion?.usuario?.id ?? null);
   const estado = useEstadoConclusion({
     abierta,
     inferencia,
@@ -41,6 +45,7 @@ export function ConclusionMedica({
   );
   const { enviando, enviar } = useEnvioConclusion({
     inferencia,
+    autorIdEsperado,
     categoria: estado.categoria,
     resultadoCorregido: estado.resultadoCorregido,
     nota: estado.nota,

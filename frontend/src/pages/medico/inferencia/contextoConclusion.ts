@@ -8,6 +8,7 @@ interface EntradaContextoConclusion {
   casoCodigo?: string | null | undefined;
   imagenes?: ImagenCaso[] | undefined;
   imagen?: ImagenCaso | null | undefined;
+  analisisReferencia?: string | null | undefined;
   resultado: Inferencia | null;
 }
 
@@ -17,6 +18,7 @@ export function contextoConclusionDesdeResultado({
   casoCodigo,
   imagenes,
   imagen,
+  analisisReferencia,
   resultado,
 }: EntradaContextoConclusion): ContextoClinicoConclusion {
   const lista = imagenes ?? [];
@@ -32,7 +34,7 @@ export function contextoConclusionDesdeResultado({
         ? `Imagen registrada el ${partesFechaHora(imagenDelResultado.creado_en).completa}`
         : null;
   const inferenciaReferencia = resultado
-    ? `${partesFechaHora(resultado.creado_en).completa} · ${resultado.modelo.nombre} ${resultado.modelo.version}`
+    ? analisisReferencia?.trim() || 'Análisis del resultado'
     : null;
   return {
     pacienteCodigo: pacienteCodigo ?? null,

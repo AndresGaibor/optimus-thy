@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
@@ -58,17 +59,61 @@ ETIQUETAS_IA = {
     "benigno": "IA: benigno",
     "sin_nodulo": "IA: sin nódulos detectados",
 }
+ETIQUETAS_CLINICAS = {
+    "maligno": "Maligno",
+    "benigno": "Benigno",
+    "sin_nodulo": "Sin nódulo detectado",
+}
 ETIQUETAS_DECISION = {
     "acepta": "Estoy de acuerdo con la clasificación",
     "corrige": "Corrijo la clasificación",
     "descarta": "Descarto este resultado",
 }
+ETIQUETAS_ROL = {
+    "admin": "Administrador",
+    "administrador": "Administrador",
+    "doctor": "Médico",
+    "medico": "Médico",
+    "medica": "Médica",
+    "researcher": "Investigador",
+    "investigador": "Investigador",
+}
+ETIQUETAS_UMBRAL = {
+    "max_nodulos": "Máximo de nódulos",
+    "benigno": "Umbral benigno",
+    "maligno": "Umbral maligno",
+    "confianza": "Umbral de confianza",
+    "confianza_detector": "Umbral del detector",
+}
+ETIQUETAS_REGION = {
+    "xmin": "x mínima",
+    "ymin": "y mínima",
+    "xmax": "x máxima",
+    "ymax": "y máxima",
+    "x": "x",
+    "y": "y",
+    "w": "ancho",
+    "h": "alto",
+    "ancho": "ancho",
+    "alto": "alto",
+    "ancho_imagen": "ancho de imagen",
+    "alto_imagen": "alto de imagen",
+    "confianza": "confianza",
+}
 
 
-def _etiqueta(valor: str | None) -> str:
+def _etiqueta_ia(valor: str | None) -> str:
+    """Etiqueta de una clasificación generada por IA; nunca se usa para una corrección."""
     if valor is None or valor == "":
         return "Sin clasificar"
     return ETIQUETAS_IA.get(valor, str(valor))
+
+
+def _etiqueta_clinica(valor: str | None) -> str:
+    """Etiqueta de una clasificación registrada por el profesional, sin prefijo IA."""
+    if valor is None or valor == "":
+        return "No disponible"
+    return ETIQUETAS_CLINICAS.get(valor, str(valor))
 
 
 def _decision_texto(valor: str | None) -> str:
@@ -247,6 +292,69 @@ def _texto(valor: Any, vacio: str = "No disponible") -> str:
     return str(valor)
 
 
+def _numero(valor: Any) -> str:
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return _texto(valor)
+    redondeado = round(float(valor), 2)
+    texto = f"{redondeado:.2f}".rstrip("0").rstrip(".")
+    return texto.replace(".", ",")
+
+
+def _formatear_mapa(
+    valor: Any,
+    etiquetas: Mapping[str, str] | None = None,
+) -> str:
+    """Convierte mapas técnicos en texto legible, sin representaciones de Python."""
+    if valor is None or valor == "":
+        return "No disponible"
+    if isinstance(valor, Mapping):
+        if not valor:
+            return "No disponible"
+        partes: list[str] = []
+        for clave, item in valor.items():
+            nombre = str(clave)
+            etiqueta = (etiquetas or {}).get(nombre, nombre.replace("_", " "))
+            if isinstance(item, Mapping):
+                contenido = _formatear_mapa(item, etiquetas)
+            elif isinstance(item, (list, tuple)):
+                contenido = "; ".join(
+                    _formatear_mapa(elemento, etiquetas)
+                    if isinstance(elemento, Mapping)
+                    else _numero(elemento)
+                    if isinstance(elemento, (int, float)) and not isinstance(elemento, bool)
+                    else _texto(elemento)
+                    for elemento in item
+                )
+            elif isinstance(item, (int, float)) and not isinstance(item, bool):
+                contenido = _numero(item)
+            else:
+                contenido = _texto(item)
+            partes.append(f"{etiqueta}: {contenido}")
+        return "; ".join(partes)
+    if isinstance(valor, (list, tuple)):
+        return (
+            "; ".join(
+                _formatear_mapa(elemento, etiquetas)
+                if isinstance(elemento, Mapping)
+                else _numero(elemento)
+                if isinstance(elemento, (int, float)) and not isinstance(elemento, bool)
+                else _texto(elemento)
+                for elemento in valor
+            )
+            or "No disponible"
+        )
+    return _texto(valor)
+
+
+def _rol_texto(valor: Any) -> str:
+    """Traduce roles conocidos para presentación y conserva el código original."""
+    if valor is None or valor == "":
+        return "Sin rol registrado"
+    codigo = str(valor).strip()
+    etiqueta = ETIQUETAS_ROL.get(codigo.lower())
+    return f"{etiqueta} ({codigo})" if etiqueta else codigo
+
+
 def _porcentaje(valor: float | None) -> str:
     if valor is None:
         return "No disponible"
@@ -288,8 +396,12 @@ def _imagen(contenido: bytes | None, estilos: dict[str, ParagraphStyle] | None =
     dimensiones = imagen_utilizable(contenido)
     if dimensiones is None or not contenido:
         return [
-            Paragraph("Imagen analizada", estilos["seccion"]),
-            _parrafo("Imagen no disponible en este informe.", estilos["nota"]),
+            KeepTogether(
+                [
+                    Paragraph("Imagen analizada", estilos["seccion"]),
+                    _parrafo("Imagen no disponible en este informe.", estilos["nota"]),
+                ]
+            )
         ]
     ancho, alto = dimensiones
     max_ancho, max_alto = 150 * mm, 140 * mm
@@ -317,10 +429,13 @@ def _caja_texto(nodulo: Any) -> str:
         getattr(nodulo, "caja_w", None),
         getattr(nodulo, "caja_h", None),
     ]
-    if any(valor is None for valor in valores):
+    if any(
+        valor is None or isinstance(valor, bool) or not isinstance(valor, (int, float))
+        for valor in valores
+    ):
         return "No disponible"
-    redondeados = [round(float(valor), 1) for valor in valores if valor is not None]
-    return ", ".join(str(valor).replace(".", ",") for valor in redondeados)
+    x, y, ancho, alto = valores
+    return f"x={_numero(x)}; y={_numero(y)}; ancho={_numero(ancho)}; alto={_numero(alto)}"
 
 
 def _filas_nodulos(inferencia: Any) -> tuple[list[list[str]], list[list[str]]]:
@@ -330,21 +445,24 @@ def _filas_nodulos(inferencia: Any) -> tuple[list[list[str]], list[list[str]]]:
         filas.append(
             [
                 str(nodulo.indice),
-                _etiqueta(getattr(nodulo, "clase", None)),
+                _etiqueta_ia(getattr(nodulo, "clase", None)),
                 _porcentaje(getattr(nodulo, "confianza", None)),
                 _porcentaje(getattr(nodulo, "probabilidad_benigno", None)),
                 _porcentaje(getattr(nodulo, "probabilidad_maligno", None)),
                 _caja_texto(nodulo),
             ]
         )
-        region = getattr(nodulo, "region_analizada", None)
+        region = _formatear_mapa(
+            getattr(nodulo, "region_analizada", None),
+            ETIQUETAS_REGION,
+        )
         tecnicas.append(
             [
                 f"Nódulo {nodulo.indice}",
                 (
                     f"Caja: {_caja_texto(nodulo)}; píxeles de máscara: "
                     f"{_texto(getattr(nodulo, 'pixeles_mascara', None))}; "
-                    f"región analizada: {_texto(region)}"
+                    f"región analizada: {region}"
                 ),
             ]
         )
@@ -360,40 +478,56 @@ def _bloque_conclusion(
 ) -> list[Any]:
     if not decision_incluida:
         return [
-            Paragraph("Conclusión médica", estilos["seccion"]),
-            _parrafo(
-                "Conclusión no incluida: el usuario no dispone de permiso de lectura clínica "
-                "para incluirla en este informe.",
-                estilos["nota"],
-            ),
+            KeepTogether(
+                [
+                    Paragraph("Conclusión médica", estilos["seccion"]),
+                    _parrafo(
+                        "Conclusión no incluida: el usuario no dispone de permiso de lectura "
+                        "clínica para incluirla en este informe.",
+                        estilos["nota"],
+                    ),
+                ]
+            )
         ]
     if decision is None:
         return [
-            Paragraph("Conclusión médica", estilos["seccion"]),
-            _parrafo("Revisión médica pendiente.", estilos["nota"]),
+            KeepTogether(
+                [
+                    Paragraph("Conclusión médica", estilos["seccion"]),
+                    _parrafo("Revisión médica pendiente.", estilos["nota"]),
+                ]
+            )
         ]
     rol = getattr(decision, "rol_efectivo", None)
     corregido = getattr(decision, "resultado_corregido", None)
     filas = [
         ["Decisión sobre el resultado de IA", _decision_texto(getattr(decision, "decision", None))],
-        ["Resultado original de IA", _etiqueta(getattr(inferencia, "resultado", None))],
+        ["Resultado original de IA", _etiqueta_ia(getattr(inferencia, "resultado", None))],
         [
             "Clasificación corregida por el profesional",
-            _etiqueta(corregido) if corregido is not None else "No aplica",
+            _etiqueta_clinica(corregido) if corregido is not None else "No aplica",
         ],
         ["Fecha de registro", _fecha(decision.creado_en)],
-        ["Rol del autor", _texto(rol, "Sin rol registrado")],
+        ["Rol del autor", _rol_texto(rol)],
     ]
-    partes: list[Any] = [
-        Paragraph("Conclusión médica", estilos["seccion"]),
-        _tabla(filas, anchos=[64 * mm, 110 * mm], encabezado=False, estilos=estilos),
+    return [
+        KeepTogether(
+            [
+                Paragraph("Conclusión médica", estilos["seccion"]),
+                _tabla(
+                    filas,
+                    anchos=[64 * mm, 110 * mm],
+                    encabezado=False,
+                    estilos=estilos,
+                ),
+            ]
+        ),
         Paragraph("Observaciones clínicas", estilos["subseccion"]),
         _parrafo(
             getattr(decision, "observaciones", None) or "Sin observaciones registradas.",
             estilos["nota"],
         ),
     ]
-    return partes
 
 
 def _crear_canvas(*args: Any, **kwargs: Any) -> Canvas:
@@ -521,32 +655,46 @@ def construir_reporte(
             ]
         )
 
-    partes.extend(_imagen(imagen, estilos))
     nodulos = list(getattr(inferencia, "nodulos", []) or [])
     puntuacion_global = (
         "No aplica (sin nódulo detectado)"
         if getattr(inferencia, "resultado", None) == "sin_nodulo"
         else _porcentaje(getattr(inferencia, "confianza", None))
     )
-    partes.extend(
-        [
-            Paragraph("Resultado de IA", estilos["seccion"]),
-            _tabla(
-                [
-                    ["Clasificación de IA", _etiqueta(getattr(inferencia, "resultado", None))],
-                    ["Puntuación de la clase global", puntuacion_global],
-                    ["Nódulos detectados", str(len(nodulos))],
-                    ["Aclaración de la puntuación", ACLARACION_PUNTUACION],
-                ],
-                anchos=[56 * mm, 118 * mm],
-                encabezado=False,
-                estilos=estilos,
-            ),
-        ]
+    partes.append(
+        KeepTogether(
+            [
+                Paragraph("Resultado de IA", estilos["seccion"]),
+                _tabla(
+                    [
+                        [
+                            "Clasificación de IA",
+                            _etiqueta_ia(getattr(inferencia, "resultado", None)),
+                        ],
+                        ["Puntuación de la clase global", puntuacion_global],
+                        ["Nódulos detectados", str(len(nodulos))],
+                        ["Aclaración de la puntuación", ACLARACION_PUNTUACION],
+                    ],
+                    anchos=[56 * mm, 118 * mm],
+                    encabezado=False,
+                    estilos=estilos,
+                ),
+            ]
+        )
     )
     if not nodulos:
         partes.append(Spacer(1, 2 * mm))
         partes.append(_parrafo(ACLARACION_SIN_NODULOS, estilos["nota"]))
+
+    partes.extend(
+        _bloque_conclusion(
+            inferencia=inferencia,
+            decision=decision,
+            decision_incluida=decision_incluida,
+            estilos=estilos,
+        )
+    )
+    partes.extend(_imagen(imagen, estilos))
 
     parte_tecnica_nodulos: list[list[str]] = []
     if nodulos:
@@ -562,7 +710,7 @@ def construir_reporte(
                             "Puntuación de detección",
                             "Probabilidad de la clase benigno",
                             "Probabilidad de la clase maligno",
-                            "Caja (x, y, w, h)",
+                            "Caja (x, y, ancho, alto)",
                         ],
                         *filas_nodulos,
                     ],
@@ -571,15 +719,6 @@ def construir_reporte(
                 ),
             ]
         )
-
-    partes.extend(
-        _bloque_conclusion(
-            inferencia=inferencia,
-            decision=decision,
-            decision_incluida=decision_incluida,
-            estilos=estilos,
-        )
-    )
 
     filas_tecnicas: list[list[str]] = [
         ["Versión del contrato", _texto(getattr(inferencia, "version_contrato", None))],
@@ -594,7 +733,10 @@ def construir_reporte(
                 else "No disponible"
             ),
         ],
-        ["Umbrales", _texto(getattr(inferencia, "umbrales", None))],
+        [
+            "Umbrales",
+            _formatear_mapa(getattr(inferencia, "umbrales", None), ETIQUETAS_UMBRAL),
+        ],
         *parte_tecnica_nodulos,
     ]
     partes.extend(
@@ -605,6 +747,13 @@ def construir_reporte(
                 anchos=[48 * mm, 126 * mm],
                 encabezado=False,
                 estilos=estilos,
+            ),
+            Spacer(1, 2 * mm),
+            _parrafo(
+                "El identificador de contenido (REP) identifica este informe; la huella "
+                "SHA-256 del archivo se entrega en la verificación de descarga y no constituye "
+                "una firma digital.",
+                estilos["nota"],
             ),
         ]
     )

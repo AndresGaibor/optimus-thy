@@ -69,6 +69,8 @@ export interface ConclusionMedicaProps {
   abierta: boolean;
   onAbiertaChange: (abierta: boolean) => void;
   inferencia: InferenciaResumen;
+  /** Identidad de la sesión para no atribuir una conclusión ajena reconciliada. */
+  usuarioId?: string | null | undefined;
   bloqueado?: boolean;
   contextoVerificado?: boolean;
   contextoClinico?: ContextoClinicoConclusion | undefined;

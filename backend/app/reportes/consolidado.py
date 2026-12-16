@@ -14,7 +14,7 @@ from typing import Any
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.reportes.inferencia import (
     ACENTO,
@@ -27,7 +27,7 @@ from app.reportes.inferencia import (
     _crear_canvas,
     _decorador,
     _estilos,
-    _etiqueta,
+    _etiqueta_ia,
     _fecha,
     _filas_nodulos,
     _modelo_texto,
@@ -115,7 +115,7 @@ def construir_consolidado(
                 _fecha(inferencia.creado_en),
                 imagen_ref,
                 analisis_ref_item,
-                _etiqueta(inferencia.resultado),
+                _etiqueta_ia(inferencia.resultado),
                 _estado_revision(inferencia.id, decisiones, no_incluidas),
                 str(len(inferencia.nodulos or [])),
             ]
@@ -192,26 +192,30 @@ def construir_consolidado(
         story.extend(
             [
                 Spacer(1, 4 * mm),
-                _parrafo(
-                    f"{analisis_ref_item} · {imagen_ref} · "
-                    f"{_estado_revision(inferencia.id, decisiones, no_incluidas)}",
-                    estilos["seccion"],
-                ),
-                _tabla(
+                KeepTogether(
                     [
-                        ["Fecha y hora del análisis", _fecha(inferencia.creado_en)],
-                        ["Ecografía", imagen_ref],
-                        ["Análisis", analisis_ref_item],
-                        ["Modelo y versión", _modelo_texto(inferencia)],
-                        ["Clasificación de IA", _etiqueta(inferencia.resultado)],
-                        ["Puntuación de la clase global", puntuacion],
-                        ["Nódulos detectados", str(len(nodulos))],
-                    ],
-                    anchos=[56 * mm, 118 * mm],
-                    encabezado=False,
-                    estilos=estilos,
+                        _parrafo(
+                            f"{analisis_ref_item} · {imagen_ref} · "
+                            f"{_estado_revision(inferencia.id, decisiones, no_incluidas)}",
+                            estilos["seccion"],
+                        ),
+                        _tabla(
+                            [
+                                ["Fecha y hora del análisis", _fecha(inferencia.creado_en)],
+                                ["Ecografía", imagen_ref],
+                                ["Análisis", analisis_ref_item],
+                                ["Modelo y versión", _modelo_texto(inferencia)],
+                                ["Clasificación de IA", _etiqueta_ia(inferencia.resultado)],
+                                ["Puntuación de la clase global", puntuacion],
+                                ["Nódulos detectados", str(len(nodulos))],
+                            ],
+                            anchos=[56 * mm, 118 * mm],
+                            encabezado=False,
+                            estilos=estilos,
+                        ),
+                        _parrafo(ACLARACION_PUNTUACION, estilos["nota"]),
+                    ]
                 ),
-                _parrafo(ACLARACION_PUNTUACION, estilos["nota"]),
             ]
         )
         if not nodulos:
@@ -229,7 +233,7 @@ def construir_consolidado(
                                 "Puntuación de detección",
                                 "Probabilidad de la clase benigno",
                                 "Probabilidad de la clase maligno",
-                                "Caja (x, y, w, h)",
+                                "Caja (x, y, ancho, alto)",
                             ],
                             *filas_nodulos,
                         ],
@@ -254,7 +258,9 @@ def construir_consolidado(
             Spacer(1, 3 * mm),
             _parrafo(
                 "Documento generado a partir de los datos registrados en OPTIMUS-THY. "
-                "No contiene imágenes ni constituye una firma digital.",
+                "No contiene imágenes. El identificador de contenido (REP) identifica el "
+                "informe; la huella SHA-256 del archivo se entrega en la verificación de "
+                "descarga y no constituye una firma digital.",
                 estilos["nota"],
             ),
         ]

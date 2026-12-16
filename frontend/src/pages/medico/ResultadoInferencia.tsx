@@ -14,6 +14,7 @@ interface ResultadoInferenciaProps {
   pacienteCodigo?: string | undefined;
   casoCodigo?: string | undefined;
   imagen?: ImagenCaso | undefined;
+  analisisReferencia?: string | undefined;
   onRefrescar: () => Promise<void>;
   onRefrescarImagenes?: (() => Promise<void>) | undefined;
 }
@@ -29,6 +30,7 @@ export function ResultadoInferencia({
   pacienteCodigo,
   casoCodigo,
   imagen,
+  analisisReferencia,
   onRefrescar,
   onRefrescarImagenes,
 }: ResultadoInferenciaProps) {
@@ -50,6 +52,7 @@ export function ResultadoInferencia({
     casoCodigo,
     imagenes,
     imagen: imagen ?? null,
+    analisisReferencia,
     resultado: inferencia,
   });
 

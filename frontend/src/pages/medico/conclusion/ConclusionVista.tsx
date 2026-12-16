@@ -1,6 +1,10 @@
 import type { DecisionRegistrada } from '../../../api/decisiones';
 import { Callout, Dialog } from '../../../design-system';
-import type { ClasificacionResultado } from '../resultadosFormato';
+import {
+  formatearProbabilidad,
+  partesFechaHora,
+  type ClasificacionResultado,
+} from '../resultadosFormato';
 import { ContenidoConclusion } from './ContenidoConclusion';
 import { IdentificacionConclusion } from './IdentificacionConclusion';
 import { PieConclusion } from './PieConclusion';
@@ -94,7 +98,24 @@ export function ConclusionVista({
         ? 'Ya existe una conclusión para esta inferencia; puedes consultarla, no reenviarla.'
         : paso === 'consulta'
           ? 'Comprobando si la inferencia ya tiene una conclusión registrada.'
-          : 'Redacta tu criterio aparte de la predicción; la inferencia original no cambia.';
+          : 'Registra tu criterio clínico. La salida original de IA no se modifica.';
+  const detallesTecnicos = [
+    {
+      etiqueta: 'Puntuación de la clase global',
+      valor:
+        resultado.codigo === 'sin_nodulo'
+          ? 'No aplica (sin nódulo detectado)'
+          : formatearProbabilidad(inferencia.confianza),
+    },
+    {
+      etiqueta: 'Fecha del análisis',
+      valor: partesFechaHora(inferencia.creado_en).completa,
+    },
+    {
+      etiqueta: 'Modelo y versión',
+      valor: `${inferencia.modelo.nombre} ${inferencia.modelo.version}`,
+    },
+  ];
 
   return (
     <Dialog
@@ -135,6 +156,7 @@ export function ConclusionVista({
         imagenId={inferencia.imagen_id}
         contextoClinico={contextoClinico}
         autorId={decision?.autor.id}
+        detallesTecnicos={detallesTecnicos}
       />
       {!puedeRegistrar && paso === 'formulario' ? (
         <Callout tone="warning" title="No puedes registrar conclusiones" role="alert">
@@ -152,7 +174,6 @@ export function ConclusionVista({
         errorCodigo={errorCodigo}
         errorAcceso={errorAcceso}
         incierto={incierto}
-        inferencia={inferencia}
         resultado={resultado}
         etiquetaCategoria={etiquetaCategoria}
         categoria={categoria}

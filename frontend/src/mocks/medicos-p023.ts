@@ -78,7 +78,7 @@ const inferenciasComplejas: Inferencia[] = [
     nodulos: [
       noduloComplejo(1, 'benigno', cajaComun),
       noduloComplejo(2, 'maligno', { x: 120, y: 96, w: 168, h: 140 }),
-      noduloComplejo(3, 'indeterminado', { x: 640, y: 420, w: 150, h: 120 }),
+      noduloComplejo(3, 'benigno', { x: 640, y: 420, w: 150, h: 120 }),
     ],
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-complejo-2', 'img-complejo', {

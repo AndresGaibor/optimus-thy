@@ -7,6 +7,7 @@ import { validarConclusion } from './validacion';
 /** Envío validado de conclusión y reconciliación cuando la respuesta es incierta. */
 export function useEnvioConclusion({
   inferencia,
+  autorIdEsperado,
   categoria,
   resultadoCorregido,
   nota,
@@ -90,6 +91,7 @@ export function useEnvioConclusion({
       await manejarErrorEnvio({
         error,
         inferencia,
+        autorIdEsperado,
         categoria,
         resultadoCorregido,
         nota,

@@ -37,7 +37,7 @@ export function ResultadosEstadoLista({
       </p>
       {avisoConclusion ? (
         <Callout tone="success" title="Conclusión disponible" role="status">
-          El servidor confirmó la conclusión médica. La predicción original se conserva.
+          El servidor confirmó la conclusión médica.
         </Callout>
       ) : null}
       {errorDescarga ? (

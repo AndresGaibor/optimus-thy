@@ -163,6 +163,11 @@ export function ResultadosDelCaso({
               pacienteCodigo={pacienteCodigo}
               casoCodigo={casoCodigo}
               imagen={imagenes.find((imagen) => imagen.id === seleccionada.imagen_id)}
+              analisisReferencia={
+                resultados.some((item) => item.id === seleccionada.id)
+                  ? `Análisis ${resultados.findIndex((item) => item.id === seleccionada.id) + 1} de ${resultados.length}`
+                  : undefined
+              }
               onRefrescar={onRefrescar}
               onRefrescarImagenes={onRefrescarImagenes}
             />

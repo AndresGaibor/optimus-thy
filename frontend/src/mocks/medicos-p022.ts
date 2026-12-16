@@ -124,7 +124,7 @@ const inferenciasArtefactos: Inferencia[] = [
           superposicion_url: '/demo/artefactos/superposicion-1.svg',
         },
       ),
-      nodulo(3, 'indeterminado', 0.4, null, null, { x: 640, y: 420, w: 150, h: 120 }),
+      nodulo(3, 'benigno', 0.4, 0.7, 0.3, { x: 640, y: 420, w: 150, h: 120 }),
     ],
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-art-2', 'img-art-1', {

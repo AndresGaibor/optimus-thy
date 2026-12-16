@@ -82,7 +82,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function montar() {
+function montar(usuarioId?: string) {
   const onAbiertaChange = vi.fn();
   const onRegistrada = vi.fn();
   render(
@@ -90,6 +90,7 @@ function montar() {
       abierta
       onAbiertaChange={onAbiertaChange}
       inferencia={INFERENCIA}
+      usuarioId={usuarioId}
       onRegistrada={onRegistrada}
     />,
   );
@@ -138,14 +139,21 @@ describe('ConclusionMedica P04', () => {
     expect(within(dialogo).getByText('IA: maligno')).toBeInTheDocument();
     expect(
       within(dialogo).getByText(
-        'La conclusión médica se registra aparte y no modifica la salida de IA.',
+        'Registra tu criterio clínico. La salida original de IA no se modifica.',
       ),
     ).toBeInTheDocument();
-    expect(within(dialogo).getByText('Puntuación de la clase global')).toBeInTheDocument();
+    expect(within(dialogo).getAllByText(/La salida original de IA no se modifica/)).toHaveLength(1);
+    expect(within(dialogo).queryByText('Puntuación de la clase global')).not.toBeInTheDocument();
     expect(
       within(dialogo).getByText('La puntuación no es riesgo clínico ni confianza del detector.'),
     ).toBeInTheDocument();
     expect(within(dialogo).queryByText(/50\s?%/)).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(within(dialogo).getByRole('button', { name: 'Detalles técnicos' }));
+    expect(within(dialogo).getByText('Puntuación de la clase global')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Fecha del análisis')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Modelo y versión')).toBeInTheDocument();
     for (const radio of within(dialogo).getAllByRole('radio')) {
       expect(radio).not.toBeChecked();
     }
@@ -353,6 +361,54 @@ describe('ConclusionMedica P04', () => {
     expect(screen.getByText('Benigno')).toBeInTheDocument();
   });
 
+  it('no atribuye una conclusión ajena de igual contenido al reconciliar respuesta incierta', async () => {
+    const user = userEvent.setup();
+    const coincidente = {
+      ...DECISION,
+      observaciones: NOTA_VALIDA,
+      autor: { id: 'otro-profesional', rol: 'doctor' },
+    };
+    let getCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (entrada: Request) => {
+        if (entrada.method === 'POST') throw new TypeError('respuesta perdida');
+        getCount += 1;
+        return getCount === 1 ? responder(ERROR_SIN_DECISION, 404) : responder(coincidente);
+      }),
+    );
+    const { onRegistrada } = montar('usuario-7');
+    await screen.findByRole('button', { name: 'Revisar conclusión' });
+    await completarYRevisar(user);
+    await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
+    expect(await screen.findByText('Otra conclusión ya estaba registrada')).toBeInTheDocument();
+    expect(onRegistrada).toHaveBeenCalledWith(coincidente);
+  });
+
+  it('reconcilia respuesta incierta propia con igual contenido sin marcarla como ajena', async () => {
+    const user = userEvent.setup();
+    const propia = {
+      ...DECISION,
+      observaciones: NOTA_VALIDA,
+      autor: { id: 'usuario-7', rol: 'doctor' },
+    };
+    let getCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (entrada: Request) => {
+        if (entrada.method === 'POST') throw new TypeError('respuesta perdida');
+        getCount += 1;
+        return getCount === 1 ? responder(ERROR_SIN_DECISION, 404) : responder(propia);
+      }),
+    );
+    const { onRegistrada } = montar('usuario-7');
+    await screen.findByRole('button', { name: 'Revisar conclusión' });
+    await completarYRevisar(user);
+    await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
+    await waitFor(() => expect(onRegistrada).toHaveBeenCalledWith(propia));
+    expect(screen.queryByText('Otra conclusión ya estaba registrada')).not.toBeInTheDocument();
+  });
+
   it('limpia todo el estado al cambiar de inferencia', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
@@ -446,8 +502,30 @@ describe('Lectura de conclusión y contexto', () => {
     expect(within(dialogo).getByText('PAC-0001')).toBeInTheDocument();
     expect(within(dialogo).getByText('CASO-0001')).toBeInTheDocument();
     expect(within(dialogo).getByText(/Ecografía 1 de 1/)).toBeInTheDocument();
+    expect(within(dialogo).queryByText(/Swin 1.0/)).not.toBeInTheDocument();
+    expect(within(dialogo).getByText('Análisis del resultado')).toBeInTheDocument();
+    await user.click(within(dialogo).getByRole('button', { name: 'Detalles técnicos' }));
     expect(within(dialogo).getAllByText(/Swin 1.0/).length).toBeGreaterThan(0);
     expect(within(dialogo).queryByText('No disponible')).not.toBeInTheDocument();
+  });
+
+  it('no anuncia guardado propio si la sesión no permite verificar la autoría', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(responder(ERROR_SIN_DECISION, 404));
+    fetchMock.mockResolvedValueOnce(responder(DECISION, 201));
+    fetchMock.mockResolvedValueOnce(responder(DECISION));
+    render(<ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" />);
+    await user.click(await screen.findByRole('button', { name: 'Registrar conclusión' }));
+    const dialogo = await screen.findByRole('dialog');
+    await user.click(
+      within(dialogo).getByRole('radio', { name: 'Estoy de acuerdo con la clasificación' }),
+    );
+    await user.type(within(dialogo).getByLabelText(/^Observaciones clínicas/), NOTA_VALIDA);
+    await user.click(within(dialogo).getByRole('button', { name: 'Revisar conclusión' }));
+    await user.click(within(dialogo).getByRole('button', { name: 'Registrar conclusión' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('Registrada')).toBeInTheDocument();
+    expect(screen.queryByText('Conclusión registrada')).not.toBeInTheDocument();
   });
 
   it('sin_nodulo no muestra porcentaje ficticio ni afirma ausencia de enfermedad', async () => {
@@ -461,6 +539,10 @@ describe('Lectura de conclusión y contexto', () => {
     );
     await screen.findByRole('button', { name: 'Revisar conclusión' });
     const dialogo = screen.getByRole('dialog');
+    expect(within(dialogo).queryByText('No aplica (sin nódulo detectado)')).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(within(dialogo).getByRole('button', { name: 'Detalles técnicos' }));
     expect(within(dialogo).getByText('No aplica (sin nódulo detectado)')).toBeInTheDocument();
     expect(
       within(dialogo).getByText(

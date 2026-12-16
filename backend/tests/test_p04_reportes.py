@@ -101,7 +101,7 @@ def test_pdf_individual_vertical_horizontal_corrupto_y_largo() -> None:
                     assert -1 <= palabra[1] <= pagina.rect.height + 1
                     assert -1 <= palabra[2] <= pagina.rect.width + 1
                     assert -1 <= palabra[3] <= pagina.rect.height + 1
-            info_imagenes = documento[0].get_image_info()
+            info_imagenes = [imagen for pagina in documento for imagen in pagina.get_image_info()]
             assert info_imagenes
             caja = info_imagenes[0]["bbox"]
             ancho_pdf = caja[2] - caja[0]
@@ -130,6 +130,88 @@ def test_pdf_individual_vertical_horizontal_corrupto_y_largo() -> None:
         assert "Imagen no disponible en este informe" in texto
         assert "No aplica (sin nódulo detectado)" in texto
         assert "Esto no confirma ausencia de enfermedad" in texto
+
+
+def test_p04_1_formateadores_separan_ia_clinica_y_tecnica() -> None:
+    from app.reportes.inferencia import (
+        ETIQUETAS_REGION,
+        ETIQUETAS_UMBRAL,
+        _caja_texto,
+        _etiqueta_clinica,
+        _etiqueta_ia,
+        _formatear_mapa,
+        _rol_texto,
+    )
+
+    assert _etiqueta_ia("benigno") == "IA: benigno"
+    assert _etiqueta_clinica("benigno") == "Benigno"
+    assert _etiqueta_clinica("maligno") == "Maligno"
+    assert _etiqueta_clinica("sin_nodulo") == "Sin nódulo detectado"
+    assert "IA:" not in _etiqueta_clinica("maligno")
+    assert _rol_texto("doctor") == "Médico (doctor)"
+    assert _rol_texto("admin") == "Administrador (admin)"
+    assert _rol_texto("rol_futuro") == "rol_futuro"
+    assert _rol_texto(None) == "Sin rol registrado"
+    umbrales = _formatear_mapa({"max_nodulos": 3, "benigno": 0.5}, ETIQUETAS_UMBRAL)
+    assert umbrales == "Máximo de nódulos: 3; Umbral benigno: 0,5"
+    region = _formatear_mapa(
+        {"xmin": 1, "ymin": 2, "xmax": 3.5, "ymax": 4},
+        ETIQUETAS_REGION,
+    )
+    assert region == "x mínima: 1; y mínima: 2; x máxima: 3,5; y máxima: 4"
+    assert "{" not in umbrales and "'" not in umbrales
+    assert "{" not in region and "'" not in region
+    nodulo = SimpleNamespace(caja_x=16.0, caja_y=20.0, caja_w=42.0, caja_h=36.0)
+    assert _caja_texto(nodulo) == "x=16; y=20; ancho=42; alto=36"
+
+
+def test_p04_1_pdf_individual_prioriza_resultado_y_conclusion_y_formatea_tecnica() -> None:
+    inferencia = _inferencia(resultado="maligno", confianza=0.82, nodulos=1)
+    inferencia.umbrales = {"max_nodulos": 3, "benigno": 0.5}
+    inferencia.nodulos[0].region_analizada = {"xmin": 1, "ymin": 2, "xmax": 4, "ymax": 6}
+    decision = SimpleNamespace(
+        decision="corrige",
+        resultado_corregido="benigno",
+        observaciones="Conclusión clínica sintética breve.",
+        creado_en=datetime(2026, 12, 15, 15, 45, tzinfo=UTC),
+        rol_efectivo="doctor",
+    )
+    pdf = construir_reporte(
+        paciente_codigo="PAC-0001",
+        caso_codigo="CASO-0001",
+        inferencia=inferencia,
+        usuario="u@example.test",
+        imagen=_imagen(100, 100),
+        generado_en=datetime(2026, 12, 15, 16, 0, tzinfo=UTC),
+        identificador="REP-0123456789ab",
+        decision=decision,
+        decision_incluida=True,
+        imagen_referencia="Ecografía 1 de 1",
+        analisis_referencia="Análisis 1 de 1",
+    )
+    with fitz.open(stream=pdf, filetype="pdf") as documento:
+        textos = [pagina.get_text() for pagina in documento]
+        primero = textos[0]
+        assert "Paciente" in primero
+        assert "Resultado de IA" in primero
+        assert "Conclusión médica" in primero
+        assert primero.index("Paciente") < primero.index("Resultado de IA")
+        assert primero.index("Resultado de IA") < primero.rindex("Conclusión médica")
+        completo = "\n".join(textos)
+        assert "Médico (doctor)" in completo
+        assert "IA: maligno" in completo
+        assert "Benigno" in completo
+        assert "IA: benigno" not in completo
+        assert completo.rindex("Conclusión médica") < completo.index("Imagen original analizada")
+        assert completo.index("Imagen original analizada") < completo.rindex("Nódulos detectados")
+        assert completo.rindex("Nódulos detectados") < completo.index("Detalles técnicos")
+        assert "Máximo de nódulos: 3; Umbral benigno: 0,5" in completo
+        assert "x mínima: 1" in completo
+        assert "Caja: x=1; y=2; ancho=3; alto=4" in completo
+        assert "'max_nodulos'" not in completo
+        assert "{'x':" not in completo
+        assert "identificador de contenido" in completo
+        assert "firma digital" in completo
 
 
 def test_fecha_pdf_usa_zona_institucional_explicita() -> None:
@@ -174,8 +256,8 @@ def test_pdf_consolidado_sin_pagebreak_forzado_y_conclusiones_autorizadas() -> N
         inferencia.creado_en = datetime(2026, 12, 15, 15, posicion, tzinfo=UTC)
     decisiones = {
         inferencias[0].id: SimpleNamespace(
-            decision="acepta",
-            resultado_corregido=None,
+            decision="corrige",
+            resultado_corregido="maligno",
             observaciones="Conclusión sintética autorizada.",
             creado_en=datetime(2026, 12, 15, 16, 0, tzinfo=UTC),
             rol_efectivo="doctor",
@@ -206,6 +288,10 @@ def test_pdf_consolidado_sin_pagebreak_forzado_y_conclusiones_autorizadas() -> N
         assert "Conclusión médica registrada" in completo
         assert "Revisión médica pendiente" in completo
         assert "Conclusión sintética autorizada." in completo
+        assert "Médico (doctor)" in completo
+        assert "IA: benigno" in completo
+        assert "Maligno" in completo
+        assert "IA: maligno" not in completo
         assert "America/Guayaquil" in completo
         assert "UTC-05:00" in completo
         assert "Imagen analizada" not in completo

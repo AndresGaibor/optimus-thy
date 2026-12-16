@@ -83,6 +83,13 @@ export const inferenciasMultiplesDemo: Inferencia[] = [
   }),
   inferenciaDeCaso(inferenciasDemo[0]!, 'inf-multi-2', 'img-1', {
     creado_en: '2026-11-19T10:00:00Z',
+    nodulos: [
+      {
+        ...inferenciasDemo[0]!.nodulos[0]!,
+        caja: { x: 240, y: 180, w: 180, h: 140 },
+        region_analizada: { xmin: 240, ymin: 180, xmax: 420, ymax: 320 },
+      },
+    ],
   }),
 ];
 

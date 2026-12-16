@@ -10,6 +10,7 @@ import type {
 
 export interface ParametrosEnvio {
   inferencia: InferenciaResumen;
+  autorIdEsperado: string | null;
   categoria: CategoriaConclusion | '';
   resultadoCorregido: ResultadoCorreccion | '';
   nota: string;

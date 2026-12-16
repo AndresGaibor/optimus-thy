@@ -19,12 +19,7 @@ export function ResumenConfirmacion({
   nota,
 }: ResumenConfirmacionProps) {
   return (
-    <div className="flex flex-col gap-4">
-      <Callout tone="info" title="Se registrará como tu conclusión">
-        La inferencia original no cambia; la conclusión se guarda con tu usuario y la fecha del
-        servidor.
-      </Callout>
-
+    <div className="flex flex-col gap-3">
       <dl className="grid gap-3 text-sm">
         <div>
           <dt className="text-muted-foreground">Decisión sobre el resultado de IA</dt>

@@ -1,7 +1,6 @@
 import { CircleAlert } from 'lucide-react';
 import { useEffect } from 'react';
-import { Badge, Callout, Field, Radio, Select, Textarea } from '../../../design-system';
-import { formatearProbabilidad, partesFechaHora } from '../resultadosFormato';
+import { Badge, Field, Radio, Select, Textarea } from '../../../design-system';
 import {
   CATEGORIAS,
   NOTA_MAXIMA,
@@ -9,13 +8,11 @@ import {
   RESULTADOS_CORREGIDOS,
   type CategoriaConclusion,
   type Errores,
-  type InferenciaResumen,
   type ResultadoCorreccion,
   type ResultadoInferencia,
 } from './compartidos';
 
 interface FormularioConclusionProps {
-  inferencia: InferenciaResumen;
   resultado: ResultadoInferencia;
   categoria: CategoriaConclusion | '';
   resultadoCorregido: ResultadoCorreccion | '';
@@ -27,7 +24,6 @@ interface FormularioConclusionProps {
 }
 
 export function FormularioConclusion({
-  inferencia,
   resultado,
   categoria,
   resultadoCorregido,
@@ -51,40 +47,13 @@ export function FormularioConclusion({
     (opcion) => opcion.valor !== resultado.codigo,
   );
   const sinNodulo = resultado.codigo === 'sin_nodulo';
-  const puntuacion = sinNodulo
-    ? 'No aplica (sin nódulo detectado)'
-    : inferencia.confianza === null
-      ? 'No disponible'
-      : formatearProbabilidad(inferencia.confianza);
 
   return (
-    <div className="flex flex-col gap-4">
-      <Callout tone="info" title="La conclusión médica se registra aparte">
-        La conclusión médica se registra aparte y no modifica la salida de IA.
-      </Callout>
-
-      <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">Resultado de IA</dt>
-          <dd>
-            <Badge tone={resultado.tono}>{resultado.texto}</Badge>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Puntuación de la clase global</dt>
-          <dd>{puntuacion}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Fecha del análisis</dt>
-          <dd>{partesFechaHora(inferencia.creado_en).completa}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Modelo y versión</dt>
-          <dd>
-            {inferencia.modelo.nombre} {inferencia.modelo.version}
-          </dd>
-        </div>
-      </dl>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Resultado de IA</span>
+        <Badge tone={resultado.tono}>{resultado.texto}</Badge>
+      </div>
       <p className="text-small text-muted-foreground">
         {sinNodulo
           ? 'La IA no detectó nódulos en esta imagen. Esto no confirma ausencia de enfermedad.'
@@ -176,10 +145,6 @@ export function FormularioConclusion({
       </Field>
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {nota.length} / {NOTA_MAXIMA} caracteres
-      </p>
-
-      <p className="text-sm text-muted-foreground">
-        La fecha y el autor se asignan en el servidor al guardar.
       </p>
     </div>
   );

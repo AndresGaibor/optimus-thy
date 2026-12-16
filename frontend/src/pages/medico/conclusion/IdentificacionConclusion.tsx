@@ -4,12 +4,18 @@ import { Button } from '../../../design-system';
 import { ValorCopiable } from '../resultados/ValorCopiable';
 import type { ContextoClinicoConclusion } from './compartidos';
 
+interface DetalleTecnicoConclusion {
+  etiqueta: string;
+  valor: string;
+}
+
 interface IdentificacionConclusionProps {
   casoId: string;
   inferenciaId: string;
   imagenId?: string | undefined;
   contextoClinico?: ContextoClinicoConclusion | undefined;
   autorId?: string | null | undefined;
+  detallesTecnicos?: DetalleTecnicoConclusion[] | undefined;
 }
 
 /**
@@ -17,7 +23,7 @@ interface IdentificacionConclusionProps {
  *
  * Cuándo usarlo: en confirmación y lectura de una conclusión médica.
  * Cuándo no usarlo: como tarjeta permanente en el panel clínico.
- * Anatomía: resumen de paciente/caso/ecografía/análisis y divulgación con IDs completos.
+ * Anatomía: resumen de paciente/caso/ecografía/análisis y divulgación con detalles técnicos e IDs completos.
  * Accesibilidad: el botón usa `aria-expanded`/`aria-controls` y cada valor técnico tiene copia nombrada.
  * Responsive: dos columnas en escritorio y una columna en anchos estrechos.
  */
@@ -27,6 +33,7 @@ export function IdentificacionConclusion({
   imagenId,
   contextoClinico,
   autorId,
+  detallesTecnicos,
 }: IdentificacionConclusionProps) {
   const [abierto, setAbierto] = useState(false);
   const panelId = useId();
@@ -74,6 +81,12 @@ export function IdentificacionConclusion({
         </Button>
         {abierto ? (
           <dl id={panelId} className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+            {detallesTecnicos?.map((detalle) => (
+              <div key={detalle.etiqueta}>
+                <dt className="text-muted-foreground">{detalle.etiqueta}</dt>
+                <dd>{detalle.valor}</dd>
+              </div>
+            ))}
             <div>
               <dt className="text-muted-foreground">ID del caso</dt>
               <dd>

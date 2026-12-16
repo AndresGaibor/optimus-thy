@@ -17,7 +17,9 @@ export function coincideBorrador(
   categoria: string,
   resultadoCorregido: string,
   nota: string,
+  autorIdEsperado?: string | null,
 ): boolean {
+  if (!autorIdEsperado || registrada.autor.id !== autorIdEsperado) return false;
   const corregidoEsperado = categoria === 'corrige' ? resultadoCorregido : null;
   return (
     registrada.decision === categoria &&
@@ -43,6 +45,7 @@ export function construirEntrada(
 interface ContextoErrorEnvio {
   error: unknown;
   inferencia: InferenciaResumen;
+  autorIdEsperado: string | null;
   categoria: CategoriaConclusion;
   resultadoCorregido: ResultadoCorreccion | '';
   nota: string;
@@ -67,6 +70,7 @@ interface ContextoErrorEnvio {
 export async function manejarErrorEnvio({
   error,
   inferencia,
+  autorIdEsperado,
   categoria,
   resultadoCorregido,
   nota,
@@ -145,7 +149,7 @@ export async function manejarErrorEnvio({
       resolverIncierto();
       return;
     }
-    if (coincideBorrador(encontrada, categoria, resultadoCorregido, nota)) {
+    if (coincideBorrador(encontrada, categoria, resultadoCorregido, nota, autorIdEsperado)) {
       confirmarRegistro(encontrada);
       return;
     }

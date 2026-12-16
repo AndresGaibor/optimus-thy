@@ -4,13 +4,7 @@ import type { ClasificacionResultado } from '../resultadosFormato';
 import { DecisionRegistradaVista } from './DecisionRegistradaVista';
 import { FormularioConclusion } from './FormularioConclusion';
 import { ResumenConfirmacion } from './ResumenConfirmacion';
-import type {
-  CategoriaConclusion,
-  Errores,
-  InferenciaResumen,
-  Paso,
-  ResultadoCorreccion,
-} from './compartidos';
+import type { CategoriaConclusion, Errores, Paso, ResultadoCorreccion } from './compartidos';
 
 interface ContenidoConclusionProps {
   paso: Paso;
@@ -22,7 +16,6 @@ interface ContenidoConclusionProps {
   errorCodigo: string | null;
   errorAcceso: 401 | 403 | 404 | null;
   incierto: boolean;
-  inferencia: InferenciaResumen;
   resultado: ClasificacionResultado;
   etiquetaCategoria: string;
   categoria: CategoriaConclusion | '';
@@ -46,7 +39,6 @@ export function ContenidoConclusion({
   errorCodigo,
   errorAcceso,
   incierto,
-  inferencia,
   resultado,
   etiquetaCategoria,
   categoria,
@@ -97,7 +89,6 @@ export function ContenidoConclusion({
           </Callout>
         ) : null}
         <FormularioConclusion
-          inferencia={inferencia}
           resultado={resultado}
           categoria={categoria}
           resultadoCorregido={resultadoCorregido}
