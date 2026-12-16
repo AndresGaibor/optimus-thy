@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Button,
   Callout,
@@ -28,6 +28,7 @@ export function SelectorPaciente() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [porVerificar, setPorVerificar] = useState<CoincidenciaIdentidad | null>(null);
+  const clavesRef = useRef(new Map<string, string>());
 
   const abrirAnalisis = async (pacienteId: string, cantidadCasos: number) => {
     if (ocupado) return;
@@ -36,13 +37,16 @@ export function SelectorPaciente() {
       return;
     }
     const crear = cantidadCasos === 0;
+    const clave = crear ? (clavesRef.current.get(pacienteId) ?? crypto.randomUUID()) : null;
+    if (clave) clavesRef.current.set(pacienteId, clave);
     setOcupado(pacienteId);
     setError(null);
     try {
-      if (crear) await crearCaso(pacienteId);
+      if (clave) await crearCaso(pacienteId, clave);
       const resultado = await obtenerPaciente(pacienteId);
       if (!resultado.ok) throw new Error();
       const casoUnico = resultado.data.casos.length === 1 ? resultado.data.casos[0] : null;
+      if (clave) clavesRef.current.delete(pacienteId);
       if (casoUnico) {
         navigate(
           `/medico/pacientes/${pacienteId}/inferencia?caso=${encodeURIComponent(casoUnico.id)}`,

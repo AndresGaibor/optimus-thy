@@ -76,35 +76,39 @@ export function ConsentimientoDialog({
     setGuardando(true);
     setError(null);
     try {
-      await crearConsentimiento(casoId, baseLegal, texto);
-    } catch (fallo) {
-      const esRechazo = fallo instanceof ErrorMutacionConsentimiento && fallo.tipo === 'rechazo';
-      if (!esRechazo) {
-        setIncierto(true);
-        try {
-          await onRegistrado();
+      try {
+        await crearConsentimiento(casoId, baseLegal, texto);
+      } catch (fallo) {
+        const esRechazo = fallo instanceof ErrorMutacionConsentimiento && fallo.tipo === 'rechazo';
+        if (!esRechazo) {
+          setIncierto(true);
+          try {
+            await onRegistrado();
+            setError(
+              'No se pudo confirmar si el consentimiento se registró. Se actualizó la lista; verifica el historial antes de volver a intentarlo.',
+            );
+          } catch {
+            setError(
+              'No se pudo confirmar el registro ni actualizar la lista. Cierra y verifica el estado antes de volver a intentarlo.',
+            );
+          }
+        } else {
           setError(
-            'No se pudo confirmar si el consentimiento se registró. Se actualizó la lista; verifica el historial antes de volver a intentarlo.',
-          );
-        } catch {
-          setError(
-            'No se pudo confirmar el registro ni actualizar la lista. Cierra y verifica el estado antes de volver a intentarlo.',
+            'No se pudo registrar el consentimiento. Revisa los datos e inténtalo de nuevo.',
           );
         }
-      } else {
-        setError('No se pudo registrar el consentimiento. Revisa los datos e inténtalo de nuevo.');
+        return;
       }
-      return;
-    }
 
-    setRegistrado(true);
-    try {
-      await onRegistrado();
-      onAbiertoChange(false);
-    } catch {
-      setError(
-        'El consentimiento se registró, pero no se pudo actualizar la lista. Cierra y verifica el estado antes de volver a registrarlo.',
-      );
+      setRegistrado(true);
+      try {
+        await onRegistrado();
+        onAbiertoChange(false);
+      } catch {
+        setError(
+          'El consentimiento se registró, pero no se pudo actualizar la lista. Cierra y verifica el estado antes de volver a registrarlo.',
+        );
+      }
     } finally {
       enviando.current = false;
       setGuardando(false);

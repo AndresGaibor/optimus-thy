@@ -11,7 +11,11 @@ import { ConsentimientosCaso } from '../pages/medico/ConsentimientosCaso';
 import { CronologiaCaso } from '../pages/medico/CronologiaCaso';
 import { GaleriaImagenes } from '../pages/medico/GaleriaImagenes';
 import { ResultadosDelCaso } from '../pages/medico/ResultadosDelCaso';
-import { crearConsentimiento, revocarConsentimiento } from '../api/consentimientos';
+import {
+  crearConsentimiento,
+  ErrorMutacionConsentimiento,
+  revocarConsentimiento,
+} from '../api/consentimientos';
 import { obtenerCronologia } from '../api/cronologia';
 import { descargarReporte } from '../api/resultados';
 
@@ -350,6 +354,50 @@ describe('P03 consentimientos', () => {
     ).toBeInTheDocument();
     expect(crear).toHaveBeenCalledTimes(1);
     expect(within(dialog).getAllByRole('button', { name: 'Cerrar' }).length).toBeGreaterThan(0);
+  });
+
+  it('libera Cerrar tras un registro incierto reconciliado', async () => {
+    const user = userEvent.setup();
+    crear.mockRejectedValue(
+      new ErrorMutacionConsentimiento('incierta', 'No se pudo confirmar el registro.'),
+    );
+    montarConsentimientos([]);
+    await user.click(screen.getByRole('button', { name: 'Registrar consentimiento' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/^Finalidad/), 'atencion_de_salud');
+    await user.type(within(dialog).getByLabelText(/^Versión del texto firmado/), '2026.2');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar consentimiento' }));
+
+    expect(
+      await within(dialog).findByText(/No se pudo confirmar si el consentimiento se registró/i),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog)
+        .getAllByRole('button', { name: 'Cerrar' })
+        .every((boton) => boton.hasAttribute('disabled') === false),
+    ).toBe(true);
+  });
+
+  it('libera actualizar y cerrar tras una revocación incierta', async () => {
+    const user = userEvent.setup();
+    revocar.mockRejectedValue(
+      new ErrorMutacionConsentimiento('incierta', 'No se pudo confirmar la revocación.'),
+    );
+    montarConsentimientos([consentimiento('cons-1')]);
+    await user.click(screen.getByRole('button', { name: 'Revocar' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar revocación' }));
+
+    expect(
+      await within(dialog).findByText(/No se pudo confirmar si la revocación se aplicó/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Actualizar estado' })).toBeEnabled();
+    expect(
+      within(dialog)
+        .getAllByRole('button', { name: 'Cerrar' })
+        .every((boton) => boton.hasAttribute('disabled') === false),
+    ).toBe(true);
   });
 
   it('explica el efecto real de revocar uno de varios consentimientos vigentes', async () => {

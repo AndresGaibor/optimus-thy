@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import type { CasoResumen, PacienteDetalle } from '../api/pacientes';
 import { CasoEncabezado } from '../pages/medico/CasoEncabezado';
 import { CasoResumen as CasoResumenPanel } from '../pages/medico/CasoResumen';
 import { PacientesPage } from '../pages/medico/PacientesPage';
+import { PacienteSinCasos } from '../pages/medico/inferencia/EstadosDelPaciente';
 
 const permisosSesion = vi.hoisted(() => ({
   permisos: ['paciente.leer', 'paciente.escribir'] as string[],
@@ -215,6 +216,38 @@ describe('P03-A paciente y caso', () => {
     expect(
       within(dialogo).queryByRole('button', { name: /Nuevo caso|Crear primer caso/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it('reutiliza la clave idempotente al reintentar la creación del primer caso', async () => {
+    const claves: string[] = [];
+    let intentos = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const solicitud = getRequest(input);
+      const cuerpo = (await solicitud.clone().json()) as { clave_idempotencia: string };
+      claves.push(cuerpo.clave_idempotencia);
+      intentos += 1;
+      if (intentos === 1) throw new TypeError('network error');
+      return json({ id: 'caso-nuevo', codigo: 'CASO-0003' }, 201);
+    }) as unknown as typeof fetch;
+    const onCasoCreado = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <PacienteSinCasos
+          paciente={detallePaciente({ total_casos: 0, casos: [] })}
+          onCasoCreado={onCasoCreado}
+        />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Crear caso' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Crear caso' }));
+
+    await waitFor(() => expect(onCasoCreado).toHaveBeenCalledTimes(1));
+    expect(claves).toHaveLength(2);
+    expect(claves[0]).toBeTruthy();
+    expect(claves[1]).toBe(claves[0]);
   });
 
   it('ofrece Crear primer caso sin historial', async () => {

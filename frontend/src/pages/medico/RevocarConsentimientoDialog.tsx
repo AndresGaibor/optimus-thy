@@ -69,35 +69,37 @@ export function RevocarConsentimientoDialog({
     setGuardando(true);
     setError(null);
     try {
-      await revocarConsentimiento(casoId, consentimiento.id);
-    } catch (fallo) {
-      const esRechazo = fallo instanceof ErrorMutacionConsentimiento && fallo.tipo === 'rechazo';
-      if (!esRechazo) {
-        setMutacion('incierta');
-        try {
-          await onRevocado();
-          setError(
-            'No se pudo confirmar si la revocación se aplicó. Se actualizó la lista; revisa la vigencia antes de volver a intentarlo.',
-          );
-        } catch {
-          setError(
-            'No se pudo confirmar la revocación ni actualizar la lista. No vuelvas a enviarla hasta verificar su estado.',
-          );
+      try {
+        await revocarConsentimiento(casoId, consentimiento.id);
+      } catch (fallo) {
+        const esRechazo = fallo instanceof ErrorMutacionConsentimiento && fallo.tipo === 'rechazo';
+        if (!esRechazo) {
+          setMutacion('incierta');
+          try {
+            await onRevocado();
+            setError(
+              'No se pudo confirmar si la revocación se aplicó. Se actualizó la lista; revisa la vigencia antes de volver a intentarlo.',
+            );
+          } catch {
+            setError(
+              'No se pudo confirmar la revocación ni actualizar la lista. No vuelvas a enviarla hasta verificar su estado.',
+            );
+          }
+        } else {
+          setError('No se pudo revocar el consentimiento. Revisa el estado e inténtalo de nuevo.');
         }
-      } else {
-        setError('No se pudo revocar el consentimiento. Revisa el estado e inténtalo de nuevo.');
+        return;
       }
-      return;
-    }
 
-    setMutacion('confirmada');
-    try {
-      await onRevocado();
-      onCerrar();
-    } catch {
-      setError(
-        'La revocación está confirmada, pero no se pudo actualizar la lista. Reintenta la consulta antes de volver a actuar.',
-      );
+      setMutacion('confirmada');
+      try {
+        await onRevocado();
+        onCerrar();
+      } catch {
+        setError(
+          'La revocación está confirmada, pero no se pudo actualizar la lista. Reintenta la consulta antes de volver a actuar.',
+        );
+      }
     } finally {
       enviando.current = false;
       setGuardando(false);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Callout, EmptyState, Spinner } from '../../../design-system';
 import type { PacienteDetalle } from '../../../api/pacientes';
@@ -50,13 +50,17 @@ export function PacienteSinCasos({
 }) {
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const claveRef = useRef<string | null>(null);
 
   const crear = async () => {
     if (creando) return;
+    const clave = claveRef.current ?? crypto.randomUUID();
+    claveRef.current = clave;
     setCreando(true);
     setError(null);
     try {
-      await crearCaso(paciente.id);
+      await crearCaso(paciente.id, clave);
+      claveRef.current = null;
       onCasoCreado();
     } catch {
       setError('No se pudo crear el caso. Reintenta la operación.');
