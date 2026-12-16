@@ -43,7 +43,7 @@ fi
 log "desplegando $target"
 git reset --hard --quiet "$target"
 
-if printf '%s\n' "$cambiados" | grep -qE '^(frontend/|bun\.lock|package\.json)'; then
+if grep -qE '^(frontend/|bun\.lock|package\.json)' <<<"$cambiados"; then
   log "reconstruyendo el frontend"
   [[ -x "$BUN" ]] || die "no encuentro bun en $BUN"
   (cd frontend && "$BUN" install --frozen-lockfile && "$BUN" run build)
@@ -52,7 +52,7 @@ if printf '%s\n' "$cambiados" | grep -qE '^(frontend/|bun\.lock|package\.json)';
   docker exec "$EDGE" nginx -s reload
 fi
 
-if printf '%s\n' "$cambiados" | grep -qE '^(backend/|docker-compose\.yml|ai/|ia/)'; then
+if grep -qE '^(backend/|docker-compose\.yml|ai/|ia/)' <<<"$cambiados"; then
   log "reconstruyendo el backend"
   COMPOSE_NETWORK="$COMPOSE_NETWORK" docker compose build backend
   log "aplicando migraciones"
