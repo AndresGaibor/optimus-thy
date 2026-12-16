@@ -1,4 +1,4 @@
-import { Dialog, DialogClose, Button } from '../../design-system';
+import { Callout, Dialog, DialogClose, Button } from '../../design-system';
 import type { VersionFicha } from '../../api/fichas';
 
 const ETIQUETAS: Record<string, string> = {
@@ -112,6 +112,8 @@ interface DetalleVersionFichaProps {
 
 /** Inspector de solo lectura de una versión y sus campos cambiados. */
 export function DetalleVersionFicha({ version, onCerrar }: DetalleVersionFichaProps) {
+  const incluyePuntajeTirads = version?.campos_cambiados.includes('tirads_puntaje') ?? false;
+
   return (
     <Dialog
       open={version !== null}
@@ -133,30 +135,38 @@ export function DetalleVersionFicha({ version, onCerrar }: DetalleVersionFichaPr
       }
     >
       {version ? (
-        <dl className="flex flex-col">
-          {version.campos_cambiados.map((campo) => (
-            <div
-              key={campo}
-              className="flex flex-col gap-2 border-b border-border-subtle py-4 last:border-b-0"
-            >
-              <dt className="text-sm font-medium text-foreground">{ETIQUETAS[campo] ?? campo}</dt>
-              <dd className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
-                <div className="flex flex-col gap-1">
-                  <span className="text-small text-muted-foreground">Valor anterior</span>
-                  <span className="break-words text-sm text-foreground">
-                    {valor(version.antes, campo)}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="text-small text-muted-foreground">Valor registrado</span>
-                  <span className="break-words text-sm text-foreground">
-                    {valor(version.despues, campo)}
-                  </span>
-                </div>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex flex-col gap-4">
+          {incluyePuntajeTirads ? (
+            <Callout tone="warning" role="note">
+              Puntaje calculado con la regla vigente pendiente de validación clínica (P03-B19); no
+              se recalcula al consultar versiones anteriores.
+            </Callout>
+          ) : null}
+          <dl className="flex flex-col">
+            {version.campos_cambiados.map((campo) => (
+              <div
+                key={campo}
+                className="flex flex-col gap-2 border-b border-border-subtle py-4 last:border-b-0"
+              >
+                <dt className="text-sm font-medium text-foreground">{ETIQUETAS[campo] ?? campo}</dt>
+                <dd className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-small text-muted-foreground">Valor anterior</span>
+                    <span className="break-words text-sm text-foreground">
+                      {valor(version.antes, campo)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-small text-muted-foreground">Valor registrado</span>
+                    <span className="break-words text-sm text-foreground">
+                      {valor(version.despues, campo)}
+                    </span>
+                  </div>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       ) : null}
     </Dialog>
   );

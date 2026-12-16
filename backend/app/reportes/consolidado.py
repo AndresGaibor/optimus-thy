@@ -14,6 +14,7 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
 from app.reportes.inferencia import (
     AVISO,
+    AVISO_TIRADS_PENDIENTE,
     LEYENDA_NORMAL,
     _estilos,
     _etiqueta,
@@ -32,6 +33,7 @@ def construir_consolidado(
     usuario: str,
     generado_en: datetime,
     identificador: str,
+    aviso_tirads: bool = False,
 ) -> bytes:
     """Construye un PDF consolidado sin acceder a imágenes o almacenamiento."""
     salida = BytesIO()
@@ -84,6 +86,8 @@ def construir_consolidado(
         Spacer(1, 4 * mm),
         Paragraph(LEYENDA_NORMAL, estilos["subtitulo"]),
     ]
+    if aviso_tirads:
+        story.append(Paragraph(AVISO_TIRADS_PENDIENTE, estilos["subtitulo"]))
     for indice, inferencia in enumerate(inferencias, start=1):
         story.extend(
             [

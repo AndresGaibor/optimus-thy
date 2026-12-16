@@ -15,7 +15,8 @@ export function GuardiaFicha() {
   const urlActual = `${location.pathname}${location.search}${location.hash}`;
   const urlActualRef = useRef(urlActual);
   const indiceRef = useRef<number | null>(null);
-  const ignorarPopRef = useRef(false);
+  const restaurandoPopRef = useRef(false);
+  const permitirPopRef = useRef(false);
 
   useEffect(() => {
     urlActualRef.current = urlActual;
@@ -35,6 +36,8 @@ export function GuardiaFicha() {
 
   useEffect(() => {
     if (!ficha.dirty) return;
+    permitirPopRef.current = false;
+    restaurandoPopRef.current = false;
 
     const interceptarEnlace = (evento: MouseEvent) => {
       if (
@@ -68,31 +71,35 @@ export function GuardiaFicha() {
     };
 
     const interceptarHistorial = (evento: PopStateEvent) => {
-      if (ignorarPopRef.current) {
-        ignorarPopRef.current = false;
+      if (permitirPopRef.current) {
+        // Es la navegación real ya confirmada: deja que el router la procese.
+        permitirPopRef.current = false;
+        return;
+      }
+      if (restaurandoPopRef.current) {
+        restaurandoPopRef.current = false;
         evento.stopImmediatePropagation();
         return;
       }
       const destino = new URL(window.location.href);
+      const destinoRuta = `${destino.pathname}${destino.search}${destino.hash}`;
       const destinoIdx = (evento.state as EstadoHistorial | null)?.idx;
       const actualIdx = indiceRef.current;
       evento.stopImmediatePropagation();
-      if (
-        typeof destinoIdx === 'number' &&
-        actualIdx !== null &&
-        destinoIdx !== actualIdx &&
-        typeof window.history.go === 'function'
-      ) {
+      if (typeof destinoIdx === 'number' && actualIdx !== null && destinoIdx !== actualIdx) {
         // Vuelve a la entrada actual sin truncar el historial hacia adelante.
         const delta = destinoIdx - actualIdx;
-        ignorarPopRef.current = true;
+        restaurandoPopRef.current = true;
         window.history.go(-delta);
+        ficha.solicitarNavegacion(() => {
+          // Tras guardar/descartar, recorre la entrada existente; no inserta una duplicada.
+          permitirPopRef.current = true;
+          window.history.go(delta);
+        });
       } else {
         window.history.pushState(window.history.state, '', urlActualRef.current);
+        ficha.solicitarNavegacion(() => navigate(destinoRuta));
       }
-      ficha.solicitarNavegacion(() => {
-        navigate(`${destino.pathname}${destino.search}${destino.hash}`);
-      });
     };
 
     document.addEventListener('click', interceptarEnlace, true);

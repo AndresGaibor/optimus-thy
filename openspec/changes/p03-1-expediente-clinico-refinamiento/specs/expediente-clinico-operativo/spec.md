@@ -38,18 +38,28 @@ indicador de cambios pendientes SHALL permanecer visibles.
 - **WHEN** aparece un error de validación local o del servidor para un campo de una sección
 - **THEN** la sección correspondiente se abre y el primer campo inválido recibe el foco
 
-### Requirement: Guardia y reconciliación de la ficha
+### Requirement: Guardia de navegación de la ficha
 
 La guardia SHALL interceptar atrás, adelante, enlaces, cambio de caso y pestañas con un diálogo
-único por destino, sin duplicar ni truncar el historial al cancelar repetidamente. La reconciliación
-de guardados SHALL comparar decimales por valor normalizado, nulos, booleanos y listas sin orden.
-Un conflicto concurrente o reconciliación no coincidente SHALL actualizar el estado observado sin
-sobrescribir ni perder el borrador. La recarga/cierre SHALL advertir con `beforeunload`.
+único por destino, sin duplicar ni truncar el historial al cancelar repetidamente. La recarga o
+cierre SHALL advertir con `beforeunload`.
 
 #### Scenario: Cancelación reiterada de atrás
 
 - **WHEN** el médico pulsa atrás dos veces con borrador y elige «Seguir editando» en ambas
 - **THEN** permanece en el caso actual, el borrador sigue intacto y no se acumulan entradas ni destinos
+
+#### Scenario: Confirmar atrás o adelante conserva el historial
+
+- **WHEN** el médico confirma «Guardar y continuar» o «Descartar cambios» tras interceptar atrás o adelante
+- **THEN** la navegación recorre la entrada existente del historial
+- **AND** no se insertan entradas duplicadas ni se truncan las entradas hacia adelante
+
+### Requirement: Reconciliación de guardados de la ficha
+
+La reconciliación SHALL comparar decimales por valor normalizado, nulos, booleanos y listas sin
+orden. Un conflicto concurrente o reconciliación no coincidente SHALL actualizar el estado observado
+sin sobrescribir ni perder el borrador.
 
 #### Scenario: Decimal normalizado por el servidor
 
@@ -98,8 +108,25 @@ exhaustivas de combinaciones y medidas de protección de históricos.
 - **WHEN** se guarda un cambio de TSH en una ficha existente con `tirads_puntaje` guardado
 - **THEN** el puntaje guardado permanece sin recalcular
 
-#### Scenario: Combinaciones de focalidad de la propuesta
+ #### Scenario: Combinaciones de focalidad de la propuesta
 
-- **WHEN** se evalúa la propuesta v2 con cualquier subconjunto válido de focos ecogénicos
-- **THEN** macrocalcificaciones aporta 1, periféricas 2 y puntiformes 3 sumando las aplicables
-- **AND** el cálculo vigente sigue respondiendo exactamente como antes
+ - **WHEN** se evalúa la propuesta v2 con cualquier subconjunto válido de focos ecogénicos
+ - **THEN** macrocalcificaciones aporta 1, periféricas 2 y puntiformes 3 sumando las aplicables
+ - **AND** el cálculo vigente sigue respondiendo exactamente como antes
+
+#### Scenario: Consumidores comunican el estado pendiente
+
+- **WHEN** se consulta una versión histórica con `tirads_puntaje` o un informe de un caso con puntaje TI-RADS guardado
+- **THEN** el detalle de la versión y el PDF comunican que la regla vigente está pendiente de validación clínica (P03-B19)
+- **AND** el informe no recalcula ni presenta el puntaje como validado clínicamente
+
+### Requirement: Estado único en tarjetas de ecografía
+
+Cada tarjeta de ecografía SHALL mostrar una sola insignia para el mismo estado. Cuando el resultado
+está disponible, la insignia de revisión SHALL aparecer una vez; si el nuevo análisis falla, SHALL
+conservarse la información del resultado anterior sin duplicar el estado.
+
+#### Scenario: Resultado con revisión disponible
+
+- **WHEN** una ecografía tiene resultado en estado «Resultado disponible»
+- **THEN** la tarjeta muestra ese estado una sola vez y conserva «Resultado del modelo»

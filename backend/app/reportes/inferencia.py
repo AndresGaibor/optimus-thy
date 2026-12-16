@@ -28,6 +28,10 @@ AVISO = (
     "Este reporte es apoyo al diagnóstico y no lo sustituye. "
     "La decisión clínica es del profesional tratante."
 )
+AVISO_TIRADS_PENDIENTE = (
+    "El puntaje TI-RADS de la ficha clínica se calcula con la regla vigente pendiente de "
+    "validación clínica (P03-B19); no se recalcula en este informe."
+)
 ACLARACION_SIN_NODULOS = (
     "La ausencia de nódulos detectados por el modelo no confirma ausencia de enfermedad."
 )
@@ -116,6 +120,7 @@ def construir_reporte(
     usuario: str,
     imagen: bytes | None,
     generado_en: datetime,
+    aviso_tirads: bool = False,
 ) -> bytes:
     """Arma el PDF de una inferencia; devuelve los bytes listos para descargar."""
     estilos = _estilos()
@@ -183,6 +188,9 @@ def construir_reporte(
             anchos=[45 * mm, 120 * mm],
         ),
     ]
+
+    if aviso_tirads:
+        partes.append(Paragraph(AVISO_TIRADS_PENDIENTE, estilos["subtitulo"]))
 
     if inferencia.nodulos:
 

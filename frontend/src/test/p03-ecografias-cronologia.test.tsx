@@ -180,6 +180,13 @@ describe('P03 ecografías y resultados', () => {
     expect(screen.queryByText('Sin analizar')).not.toBeInTheDocument();
   });
 
+  it('muestra una sola vez el estado de revisión en la tarjeta con resultado', () => {
+    montarGaleria({ resultados: [RESULTADO], revision: { [RESULTADO.id]: 'revisado' } });
+
+    expect(screen.getAllByText('Resultado disponible')).toHaveLength(1);
+    expect(screen.getByText('Resultado del modelo')).toBeInTheDocument();
+  });
+
   it('conserva el resultado anterior al informar el fallo del nuevo análisis', () => {
     montarGaleria({
       resultados: [RESULTADO],
@@ -188,7 +195,7 @@ describe('P03 ecografías y resultados', () => {
       trabajoImagenId: IMAGEN.id,
     });
 
-    expect(screen.getByText('Pendiente de revisión')).toBeInTheDocument();
+    expect(screen.getAllByText('Pendiente de revisión')).toHaveLength(1);
     expect(
       screen.getByText(/El nuevo análisis falló; se conserva el resultado anterior/i),
     ).toBeInTheDocument();

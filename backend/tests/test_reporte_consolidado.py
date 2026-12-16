@@ -1,22 +1,28 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import re
+import uuid
 import zlib
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.auditoria import Auditoria
+from app.models.fichas import FichaClinica
 from tests import test_reportes as base
 
 pytest_plugins = ("tests.test_reportes",)
 
 
 def _descomprimir_stream(stream: bytes) -> bytes | None:
+    datos = stream.strip(b"\r\n")
     try:
-        return zlib.decompress(stream)
-    except zlib.error:
+        if datos.endswith(b"~>"):
+            datos = base64.a85decode(datos, adobe=True)
+        return zlib.decompress(datos)
+    except (ValueError, zlib.error):
         return stream
 
 
@@ -62,6 +68,31 @@ def test_reporte_consolidado_y_verificacion(
         assert verificacion.json()["identificador"] == identificador
         assert verificacion.json()["huella_archivo"] == huella
         assert verificacion.json()["inferencias"] == 2
+
+
+def test_reportes_comunican_estado_tirads_pendiente(
+    client: TestClient, mundo: dict, db_session: Session
+) -> None:
+    base._entrar(client, mundo["medico"])
+    caso_id = base._caso(client)
+    inferencia = base._inferencia(db_session, caso_id)
+    db_session.add(FichaClinica(caso_id=uuid.UUID(caso_id), tirads_puntaje=7))
+    db_session.commit()
+
+    for url in (
+        f"/casos/{caso_id}/inferencias/{inferencia.id}/reporte.pdf",
+        f"/casos/{caso_id}/reporte.pdf",
+    ):
+        respuesta = client.get(url)
+        assert respuesta.status_code == 200
+        streams = re.findall(rb"stream\r?\n(.*?)endstream", respuesta.content, re.DOTALL)
+        texto_pdf = b"\n".join(
+            contenido
+            for stream in streams
+            if (contenido := _descomprimir_stream(stream)) is not None
+        )
+        assert b"TI-RADS" in texto_pdf
+        assert b"P03-B19" in texto_pdf
 
 
 def test_huella_inventada_no_es_valida(client: TestClient, mundo: dict) -> None:

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
@@ -52,6 +52,12 @@ function Editor() {
     ficha.inicializar(fichaBase);
   }, [ficha]);
 
+  const guardar = useCallback(async () => {
+    ficha.confirmarGuardado({ ...fichaBase, tsh: '3.5' });
+    return { ok: true, mensaje: 'Guardado' };
+  }, [ficha.confirmarGuardado]);
+  useEffect(() => ficha.registrarGuardar(guardar), [ficha.registrarGuardar, guardar]);
+
   return (
     <>
       <output data-testid="valor-tsh">{ficha.valores?.tsh ?? ''}</output>
@@ -59,6 +65,8 @@ function Editor() {
         Editar TSH
       </button>
       <Link to="/caso/b">Ir a caso B</Link>
+      <Link to="/caso/c">Ir a caso C</Link>
+      <Link to="/caso/d">Ir a caso D</Link>
       <Routes>
         <Route path="/caso/:id" element={<Ubicacion />} />
       </Routes>
@@ -117,6 +125,73 @@ describe('guardia de ficha P03.1', () => {
       expect(screen.getByTestId('valor-tsh')).toHaveTextContent('3.5');
     }
   });
+
+  it.each([
+    { direccion: 'atrás', resolucion: 'Descartar cambios' },
+    { direccion: 'atrás', resolucion: 'Guardar y continuar' },
+    { direccion: 'adelante', resolucion: 'Descartar cambios' },
+    { direccion: 'adelante', resolucion: 'Guardar y continuar' },
+  ])(
+    'conserva el historial completo al confirmar $direccion con «$resolucion»',
+    async ({ direccion, resolucion }) => {
+      window.history.replaceState({ idx: 0, key: 'inicial' }, '', '/caso/a');
+      const largoBase = window.history.length;
+      const user = userEvent.setup();
+      montar();
+      await waitFor(() => expect(screen.getByTestId('valor-tsh')).toHaveTextContent('2.300'));
+
+      await user.click(screen.getByRole('link', { name: 'Ir a caso B' }));
+      await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/caso/b'));
+      await user.click(screen.getByRole('link', { name: 'Ir a caso C' }));
+      await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/caso/c'));
+      if (direccion === 'adelante') {
+        await user.click(screen.getByRole('link', { name: 'Ir a caso D' }));
+        await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/caso/d'));
+        expect(window.history.length).toBe(largoBase + 3);
+        window.history.back();
+        await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/caso/c'));
+      } else {
+        expect(window.history.length).toBe(largoBase + 2);
+      }
+      if (direccion === 'adelante') {
+        window.history.back();
+        await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent('/caso/b'));
+      }
+      await waitFor(() => expect(screen.getByTestId('valor-tsh')).toHaveTextContent('2.300'));
+      await user.click(screen.getByRole('button', { name: 'Editar TSH' }));
+
+      if (direccion === 'atrás') window.history.back();
+      else window.history.forward();
+      await waitFor(() =>
+        expect(screen.getByRole('dialog', { name: 'Cambios sin guardar' })).toBeInTheDocument(),
+      );
+      await user.click(screen.getByRole('button', { name: resolucion }));
+      const esperado = direccion === 'atrás' ? '/caso/b' : '/caso/c';
+      const largoEsperado = largoBase + (direccion === 'adelante' ? 3 : 2);
+      await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(esperado));
+      expect(window.history.length).toBe(largoEsperado);
+
+      window.history.back();
+      await waitFor(() =>
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+          direccion === 'atrás' ? '/caso/a' : '/caso/b',
+        ),
+      );
+      expect(window.history.length).toBe(largoEsperado);
+      window.history.forward();
+      await waitFor(() =>
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+          direccion === 'atrás' ? '/caso/b' : '/caso/c',
+        ),
+      );
+      window.history.forward();
+      await waitFor(() =>
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent(
+          direccion === 'atrás' ? '/caso/c' : '/caso/d',
+        ),
+      );
+    },
+  );
 
   it('restaura atrás/adelante sin truncar el historial hacia adelante', async () => {
     window.history.replaceState(null, '', '/caso/a');

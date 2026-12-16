@@ -165,6 +165,29 @@ describe('panel de ficha del caso', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar ficha' })).not.toBeInTheDocument();
   });
 
+  it('advierte que el puntaje TI-RADS está pendiente de validación clínica', async () => {
+    obtenerHistorial.mockResolvedValueOnce([
+      {
+        version: 4,
+        creado_en: '2026-11-22T10:00:00Z',
+        autor_id: 'usuario-1',
+        autor_nombre: 'Equipo médico',
+        campos_cambiados: ['tirads_puntaje'],
+        antes: { tirads_puntaje: '5' },
+        despues: { tirads_puntaje: '7' },
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<FichaCasoPanel casoId="caso-1" codigoCaso="CASO-0001" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Ver cambios' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Versión 4' });
+    expect(within(dialogo).getByText('Puntaje calculado')).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText(/pendiente de validación clínica \(P03-B19\)/i),
+    ).toBeInTheDocument();
+  });
+
   it('distingue null, vacío y ausente en el inspector', async () => {
     obtenerHistorial.mockResolvedValueOnce([
       {

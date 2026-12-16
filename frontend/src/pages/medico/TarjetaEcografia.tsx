@@ -126,7 +126,9 @@ export function TarjetaEcografia({
               </span>
               <Badge tone={clasificacion.tono}>{clasificacion.texto}</Badge>
             </div>
-            <Badge tone={revisionVisible.tono}>{revisionVisible.texto}</Badge>
+            {fallido || errorResultados ? (
+              <Badge tone={revisionVisible.tono}>{revisionVisible.texto}</Badge>
+            ) : null}
             {fallido ? (
               <p className="text-small text-muted-foreground">
                 El nuevo análisis falló; se conserva el resultado anterior.

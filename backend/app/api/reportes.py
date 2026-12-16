@@ -92,6 +92,9 @@ def descargar_reporte(
         usuario=actual.usuario.email,
         imagen=imagen,
         generado_en=datetime.now(UTC),
+        aviso_tirads=bool(
+            caso.ficha_clinica is not None and caso.ficha_clinica.tirads_puntaje is not None
+        ),
     )
     registrar(
         db,
@@ -161,6 +164,9 @@ def descargar_reporte_consolidado(
         usuario=actual.usuario.email,
         generado_en=generado_en,
         identificador=identificador,
+        aviso_tirads=bool(
+            caso.ficha_clinica is not None and caso.ficha_clinica.tirads_puntaje is not None
+        ),
     )
     report_sha256 = hashlib.sha256(pdf).hexdigest()
     registrar(

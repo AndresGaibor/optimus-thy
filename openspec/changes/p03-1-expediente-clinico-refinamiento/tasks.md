@@ -26,4 +26,12 @@
 - [x] 4.1 Corregir nombres duplicados de capturas y ampliar E2E P03.1.
 - [x] 4.2 Ejecutar pruebas afectadas, regresiones, lint, typecheck, build y OpenSpec strict.
 - [x] 4.3 Revisión independiente y correcciones.
-- [x] 4.4 Generar capturas reales claro/oscuro 1366×768/1440×900/1920×1080, matriz, ZIP y transferir con SHA-256 verificado.
+ - [x] 4.4 Generar capturas reales claro/oscuro 1366×768/1440×900/1920×1080, matriz, ZIP y transferir con SHA-256 verificado.
+
+## Cierre técnico puntual
+
+- [x] 5.1 Corregir la confirmación de atrás/adelante en `GuardiaFicha` para recorrer la entrada existente sin duplicar ni truncar el historial; pruebas de las cuatro combinaciones atrás/adelante × guardar/descartar y con entrada posterior.
+- [x] 5.2 Eliminar el estado visual duplicado en `TarjetaEcografia` conservando la revisión del resultado anterior cuando el nuevo análisis falla; prueba de insignia única.
+- [x] 5.3 Comunicar TI-RADS pendiente de validación clínica en informes PDF (inferencia y consolidado) cuando el caso tiene `tirads_puntaje`, y en el detalle de versiones de la ficha.
+- [x] 5.4 Mantener la propuesta TI-RADS v2 inactiva y sin recalcular registros históricos (`P03-B19` sigue BLOCKED clínico).
+- [x] 5.5 Corregir la referencia de evidencia de la matriz de aceptación y registrar en OpenSpec los resultados de las pruebas afectadas.
