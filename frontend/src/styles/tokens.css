@@ -1411,3 +1411,265 @@ body {
 .resultado-lienzo-ampliado .resultado-lienzo-svg {
   max-height: none;
 }
+
+/* Revisión clínica compacta: barra, comparación, selector e identificación persistente. */
+.resultado-visor-barra {
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+}
+
+.resultado-controles-vista {
+  align-items: center;
+  gap: 8px;
+}
+
+.resultado-control-opacidad {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 8px;
+}
+
+.resultado-control-opacidad .resultado-medidor {
+  width: 5.5rem;
+}
+
+.resultado-visor-herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.resultado-ecografia-actual {
+  margin-right: 4px;
+  color: var(--foreground);
+  font-size: var(--text-small);
+  font-weight: var(--type-weight-semibold);
+  white-space: nowrap;
+}
+
+.resultado-visor-superficie .resultado-lienzo {
+  min-height: clamp(260px, 44dvh, 460px);
+  height: clamp(260px, 44dvh, 460px);
+}
+
+.resultado-comparacion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  padding: 0 12px 10px;
+  background: var(--surface);
+}
+
+.resultado-comparacion-panel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resultado-comparacion-titulo {
+  padding: 0 2px;
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-weight: var(--type-weight-semibold);
+}
+
+.resultado-comparacion .resultado-lienzo {
+  min-height: clamp(220px, 38dvh, 380px);
+  height: clamp(220px, 38dvh, 380px);
+  padding: 6px;
+  border: 0;
+  border-radius: var(--card-radius);
+}
+
+.resultado-selector-superficie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.resultado-selector-ecografias {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+.resultado-ecografias-lista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.resultado-ecografia-tarjeta {
+  height: auto;
+  min-height: 2rem;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  text-align: left;
+  white-space: normal;
+}
+
+.resultado-ecografia-miniatura {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 4px;
+  background: #090d12;
+  object-fit: contain;
+}
+
+.resultado-ecografia-miniatura-vacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  text-align: center;
+}
+
+.resultado-ecografia-texto {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.resultado-ecografia-nombre {
+  font-size: var(--text-small);
+  font-weight: var(--type-weight-semibold);
+}
+
+.resultado-ecografia-fecha {
+  color: var(--muted-foreground);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.resultado-historial {
+  display: flex;
+  min-width: 14rem;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resultado-informes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.resultado-informes p {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: right;
+}
+
+.resultado-ampliado-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 16px 16px;
+}
+
+.resultado-ampliado-dialog .resultado-lienzo-ampliado {
+  min-height: 0;
+  height: calc(100dvh - 10.5rem);
+  max-height: 100dvh;
+}
+
+.resultado-ampliado-dialog .text-foreground {
+  color: var(--visor-text);
+}
+
+.resultado-ampliado-dialog .text-muted-foreground {
+  color: var(--visor-muted);
+}
+
+.resultado-ampliado-dialog .border-border {
+  border-color: var(--visor-border);
+}
+
+.resultado-caja rect {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.resultado-caja g rect {
+  fill: var(--visor-panel);
+  fill-opacity: 0.86;
+  stroke: var(--visor-text);
+  stroke-opacity: 0.7;
+}
+
+.resultado-caja .resultado-caja-etiqueta {
+  fill: var(--visor-text);
+  font-size: 11px;
+}
+
+.resultado-caja-activa rect {
+  stroke: var(--primary);
+  stroke-width: 2.5;
+}
+
+.resultado-caja-activa g rect {
+  fill: var(--primary);
+  fill-opacity: 0.95;
+  stroke: var(--primary);
+}
+
+.resultado-caja-activa .resultado-caja-etiqueta {
+  fill: var(--primary-foreground);
+}
+
+.inferencia-thumb {
+  width: 112px;
+  height: auto;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--surface);
+}
+
+.inferencia-thumb-imagen {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  background: #090d12;
+  object-fit: contain;
+}
+
+.inferencia-thumb-etiqueta {
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.inferencia-thumb-texto {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: #090d12;
+}
+
+.caso-page :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  scroll-margin-block-start: 4.5rem;
+}

@@ -82,7 +82,7 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
 
   const datosCaso = caso.caso;
   return (
-    <section className="space-y-4">
+    <section className="caso-page flex flex-col gap-3">
       <GuardiaFicha />
       <CasoEncabezadoConResumen
         caso={datosCaso}
@@ -104,7 +104,7 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
       />
       <Tabs value={tab} onValueChange={cambiarTab} activationMode="manual">
         <CasoNavegacion />
-        <TabsContent value="ecografias" className="mt-4">
+        <TabsContent value="ecografias" className="mt-3">
           <CasoEcografias
             imagenes={caso.imagenes}
             error={caso.errorImagenes}
@@ -145,7 +145,7 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
           />
         </TabsContent>
 
-        <TabsContent value="resultados" className="mt-4">
+        <TabsContent value="resultados" className="mt-3">
           {caso.errorResultados ? (
             <Callout tone="danger" role="alert">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -187,7 +187,7 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
           )}
         </TabsContent>
 
-        <TabsContent value="consentimientos" className="mt-4">
+        <TabsContent value="consentimientos" className="mt-3">
           <ConsentimientosCaso
             casoId={casoId}
             consentimientos={caso.consentimientos}
@@ -200,11 +200,11 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
           />
         </TabsContent>
 
-        <TabsContent value="ficha" className="mt-4">
+        <TabsContent value="ficha" className="mt-3">
           <FichaCasoPanel casoId={casoId} codigoCaso={datosCaso.codigo} />
         </TabsContent>
 
-        <TabsContent value="cronologia" className="mt-4">
+        <TabsContent value="cronologia" className="mt-3">
           <CronologiaCaso casoId={casoId} />
         </TabsContent>
       </Tabs>

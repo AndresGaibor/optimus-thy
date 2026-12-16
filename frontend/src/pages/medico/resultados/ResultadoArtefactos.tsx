@@ -1,34 +1,33 @@
-import { Maximize2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { ImagenCaso } from '../../../api/imagenes';
-import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
-import { Button } from '../../../design-system';
-import { ResultadoControles } from './ResultadoControles';
+import { useEffect, useState } from 'react';
+import { useVistaEcografia } from '../visor/useVistaEcografia';
 import { ResultadoAmpliado } from './ResultadoAmpliado';
+import { ResultadoComparacion } from './ResultadoComparacion';
+import { ResultadoControles } from './ResultadoControles';
+import { ResultadoHerramientas } from './ResultadoHerramientas';
 import { ResultadoLienzoArtefacto } from './ResultadoLienzoArtefacto';
-import { cajaEnImagen, urlDe, type TipoArtefacto } from './resultadoArtefactosTipos';
-import { disponibilidadDeVistas, MOTIVO_TRANSICION, vistaPorDefecto } from './resultadoVistas';
-import { useCargaRecurso } from './useCargaRecurso';
-
-interface ResultadoArtefactosProps {
-  inferencia: Inferencia;
-  imagen?: ImagenCaso | undefined;
-  nodulo: NoduloInferencia | null;
-  /** Todos los nódulos, para dibujar las cajas reales del modelo. */
-  nodulos?: NoduloInferencia[];
-  indiceSeleccionado?: number | null;
-  onSeleccionarIndice?: (indice: number) => void;
-  onRefrescar: () => Promise<void>;
-  onRefrescarImagenes?: (() => Promise<void>) | undefined;
-}
+import { geometriaDeArtefactos } from './resultadoArtefactosGeometria';
+import {
+  urlDe,
+  type ResultadoArtefactosProps,
+  type TipoArtefacto,
+} from './resultadoArtefactosTipos';
+import {
+  disponibilidadDeVistas,
+  manejarNavegacionTeclado,
+  vistaPorDefecto,
+} from './resultadoVistas';
+import { useCargasArtefactos } from './useCargasArtefactos';
+import { useTransicionVistaArtefactos } from './useTransicionVistaArtefactos';
 
 /**
  * Visor de recursos de una inferencia.
  *
  * Cuándo usarlo: cuando existe un resultado verificado para la ecografía elegida.
  * Cuándo no usarlo: sin imagen o fuera del contexto del caso verificado.
- * Anatomía: barra con vista y Ampliar visor, lienzo proporcional y pie contextual.
- * Accesibilidad: conserva teclado, foco y anuncia solo transiciones relevantes.
+ * Anatomía: barra con vistas disponibles, zoom, comparación y ampliación; lienzo proporcional
+ * con anotaciones verificadas y pie contextual.
+ * Accesibilidad: controles nativos con nombre, foco visible, transiciones anunciadas y arrastre
+ * que ignora controles interactivos.
  * Responsive: barra y lienzo se ajustan al ancho disponible sin desbordar.
  */
 export function ResultadoArtefactos({
@@ -40,25 +39,12 @@ export function ResultadoArtefactos({
   onSeleccionarIndice,
   onRefrescar,
   onRefrescarImagenes,
+  identificacionEcografia,
+  onNavegarImagen,
 }: ResultadoArtefactosProps) {
   const identidadImagen = imagen?.id ?? null;
   const todos = nodulos ?? (nodulo ? [nodulo] : []);
-  const ancho = inferencia.ancho ?? 0;
-  const alto = inferencia.alto ?? 0;
-  const dimensionesConocidas =
-    Number.isFinite(ancho) &&
-    ancho > 0 &&
-    Number.isFinite(alto) &&
-    alto > 0 &&
-    typeof imagen?.ancho === 'number' &&
-    Number.isFinite(imagen.ancho) &&
-    imagen.ancho > 0 &&
-    typeof imagen?.alto === 'number' &&
-    Number.isFinite(imagen.alto) &&
-    imagen.alto > 0;
-  const geometriaCompatible =
-    dimensionesConocidas && ancho === imagen?.ancho && alto === imagen?.alto;
-  const hayCajas = geometriaCompatible && todos.some((item) => cajaEnImagen(item, ancho, alto));
+  const { ancho, alto, hayCajas } = geometriaDeArtefactos(inferencia, imagen, todos);
   const { disponibles, motivos } = disponibilidadDeVistas(imagen, nodulo, hayCajas);
   const disponible = (clave: TipoArtefacto) => motivos[clave] === undefined;
   const vistaInicial = vistaPorDefecto(disponibles);
@@ -67,51 +53,69 @@ export function ResultadoArtefactos({
   const [ampliado, setAmpliado] = useState(false);
   const [errorAmpliado, setErrorAmpliado] = useState(false);
   const [mensajeVista, setMensajeVista] = useState<string | null>(null);
+  const [opacidad, setOpacidad] = useState(1);
+  const [comparando, setComparando] = useState(false);
+  const vista = useVistaEcografia(`${inferencia.id}:${identidadImagen ?? ''}`);
 
   const url = urlDe(tipo, imagen, nodulo);
+  const urlOriginal = urlDe('original', imagen, null);
+  const urlSuperposicion = urlDe('superposicion', imagen, nodulo);
+  const puedeComparar = disponibles.includes('original') && disponibles.includes('superposicion');
   const esHallazgos = tipo === 'hallazgos';
-  const contextoAnterior = useRef({ inferenciaId: inferencia.id, imagenId: identidadImagen });
-
-  const carga = useCargaRecurso({
+  const { carga, cargaOriginal, cargaSuperposicion } = useCargasArtefactos({
+    inferenciaId: inferencia.id,
+    identidadImagen,
+    tipo,
     url,
-    contexto: `${inferencia.id}:${identidadImagen}:${tipo}:${url ?? ''}`,
-    refrescar: async () => {
-      const refrescar =
-        tipo === 'original' || tipo === 'hallazgos'
-          ? (onRefrescarImagenes ?? onRefrescar)
-          : onRefrescar;
-      await refrescar();
-    },
+    urlOriginal,
+    urlSuperposicion,
+    comparando,
+    onRefrescar,
+    onRefrescarImagenes,
   });
 
-  useEffect(() => {
-    const cambioDeImagenOInferencia =
-      contextoAnterior.current.inferenciaId !== inferencia.id ||
-      contextoAnterior.current.imagenId !== identidadImagen;
-    contextoAnterior.current = { inferenciaId: inferencia.id, imagenId: identidadImagen };
-    if (cambioDeImagenOInferencia) {
-      setTipo(vistaInicial);
-      setMensajeVista(null);
-      return;
-    }
-    if (tipo !== 'original' && !disponible(tipo)) {
-      if (disponibles.includes('original')) {
-        setTipo('original');
-        setMensajeVista(MOTIVO_TRANSICION);
-      } else {
-        setMensajeVista(null);
-      }
-    }
-    // `disponible` se deriva de motivos, url y hayCajas; las identidades cubren el contexto.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inferencia.id, identidadImagen, nodulo?.indice, hayCajas, tipo, url, vistaInicial]);
+  const limites = {
+    x: (ancho * (vista.zoom - 1)) / 2,
+    y: (alto * (vista.zoom - 1)) / 2,
+  };
+
+  useTransicionVistaArtefactos({
+    inferenciaId: inferencia.id,
+    identidadImagen,
+    noduloIndice: nodulo?.indice ?? null,
+    hayCajas,
+    tipo,
+    url,
+    vistaInicial,
+    disponibles,
+    motivos,
+    setTipo,
+    setMensajeVista,
+    setComparando,
+    setOpacidad,
+  });
 
   useEffect(() => {
     setErrorAmpliado(false);
   }, [url, inferencia.id, identidadImagen]);
 
+  useEffect(() => {
+    if (!puedeComparar) setComparando(false);
+  }, [puedeComparar]);
+
+  const ampliable = Boolean(url) && !carga.error && carga.estado === 'disponible' && !comparando;
+
   return (
-    <div className="resultado-visor-superficie">
+    <div
+      className="resultado-visor-superficie"
+      tabIndex={onNavegarImagen ? 0 : undefined}
+      aria-label={
+        onNavegarImagen
+          ? 'Visor de resultados; usa las flechas izquierda y derecha para cambiar de ecografía'
+          : undefined
+      }
+      onKeyDown={(evento) => manejarNavegacionTeclado(evento, onNavegarImagen)}
+    >
       <div className="resultado-visor-barra">
         <ResultadoControles
           tipo={tipo}
@@ -126,43 +130,65 @@ export function ResultadoArtefactos({
           imagen={imagen}
           nodulo={nodulo}
           mensajeVista={mensajeVista}
+          opacidadSuperposicion={opacidad}
+          onCambiarOpacidadSuperposicion={setOpacidad}
         />
-        <Button
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          disabled={!url || carga.error || carga.estado !== 'disponible'}
-          onClick={() => {
+        <ResultadoHerramientas
+          zoom={vista.zoom}
+          restablecido={vista.restablecido}
+          ampliable={ampliable}
+          comparando={comparando}
+          puedeComparar={puedeComparar}
+          identificacionEcografia={identificacionEcografia}
+          onAlejar={() => vista.alejar(limites)}
+          onAcercar={() => vista.acercar(limites)}
+          onRestablecer={() => vista.restablecer()}
+          onAmpliar={() => {
             setErrorAmpliado(false);
             setAmpliado(true);
           }}
-        >
-          <Maximize2 aria-hidden="true" />
-          Ampliar visor
-        </Button>
+          onAlternarComparar={() => setComparando((valor) => !valor)}
+        />
       </div>
-      <ResultadoLienzoArtefacto
-        tipo={tipo}
-        url={url}
-        error={carga.error}
-        intento={carga.intento}
-        estado={carga.estado}
-        actualizando={carga.actualizando}
-        motivoError={carga.motivoError}
-        ancho={ancho}
-        alto={alto}
-        nodulo={nodulo}
-        nodulos={todos}
-        indiceSeleccionado={indiceSeleccionado}
-        onSeleccionarIndice={onSeleccionarIndice}
-        mostrarAnotaciones={mostrarAnotaciones}
-        hayCajas={hayCajas}
-        onLoad={carga.manejarCarga}
-        onError={() => {
-          if (url) carga.manejarError(url);
-        }}
-        onReintentar={() => void carga.reintentar()}
-      />
+
+      {comparando ? (
+        <ResultadoComparacion
+          ancho={ancho}
+          alto={alto}
+          nodulo={nodulo}
+          vista={vista}
+          urlOriginal={urlOriginal}
+          urlSuperposicion={urlSuperposicion}
+          cargaOriginal={cargaOriginal}
+          cargaSuperposicion={cargaSuperposicion}
+        />
+      ) : (
+        <ResultadoLienzoArtefacto
+          tipo={tipo}
+          url={url}
+          error={carga.error}
+          intento={carga.intento}
+          estado={carga.estado}
+          actualizando={carga.actualizando}
+          motivoError={carga.motivoError}
+          ancho={ancho}
+          alto={alto}
+          nodulo={nodulo}
+          nodulos={todos}
+          indiceSeleccionado={indiceSeleccionado}
+          onSeleccionarIndice={onSeleccionarIndice}
+          mostrarAnotaciones={mostrarAnotaciones}
+          hayCajas={hayCajas}
+          vista={vista}
+          opacidad={tipo === 'superposicion' ? opacidad : 1}
+          urlOriginal={urlOriginal}
+          onLoad={carga.manejarCarga}
+          onError={() => {
+            if (url) carga.manejarError(url);
+          }}
+          onReintentar={() => void carga.reintentar()}
+        />
+      )}
       {url ? (
         <ResultadoAmpliado
           abierto={ampliado}
@@ -174,6 +200,7 @@ export function ResultadoArtefactos({
           url={url}
           error={errorAmpliado}
           motivoError={carga.motivoError}
+          vista={vista}
           anotaciones={
             esHallazgos && hayCajas
               ? { ancho, alto, nodulos: todos, indiceSeleccionado, mostrar: mostrarAnotaciones }

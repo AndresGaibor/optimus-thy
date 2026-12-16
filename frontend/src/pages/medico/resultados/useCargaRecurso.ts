@@ -7,8 +7,19 @@ interface EntradaCargaRecurso {
   refrescar: () => Promise<void>;
 }
 
+export interface CargaRecurso {
+  estado: 'cargando' | 'disponible' | 'no_disponible';
+  error: boolean;
+  motivoError: MotivoErrorImagen | null;
+  intento: number;
+  actualizando: boolean;
+  manejarCarga: () => void;
+  manejarError: (urlFallida: string) => void;
+  reintentar: () => Promise<void>;
+}
+
 /** Estado de carga, error y reintento de una representación del visor. */
-export function useCargaRecurso({ url, contexto, refrescar }: EntradaCargaRecurso) {
+export function useCargaRecurso({ url, contexto, refrescar }: EntradaCargaRecurso): CargaRecurso {
   const [estado, setEstado] = useState<'cargando' | 'disponible' | 'no_disponible'>(
     url ? 'cargando' : 'no_disponible',
   );

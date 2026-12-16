@@ -14,6 +14,8 @@ interface ResultadoInferenciaProps {
   pacienteCodigo?: string | undefined;
   casoCodigo?: string | undefined;
   imagen?: ImagenCaso | undefined;
+  identificacionEcografia?: { indice: number; total: number } | undefined;
+  onNavegarImagen?: ((direccion: -1 | 1) => void) | undefined;
   analisisReferencia?: string | undefined;
   onRefrescar: () => Promise<void>;
   onRefrescarImagenes?: (() => Promise<void>) | undefined;
@@ -30,6 +32,8 @@ export function ResultadoInferencia({
   pacienteCodigo,
   casoCodigo,
   imagen,
+  identificacionEcografia,
+  onNavegarImagen,
   analisisReferencia,
   onRefrescar,
   onRefrescarImagenes,
@@ -57,13 +61,7 @@ export function ResultadoInferencia({
   });
 
   return (
-    <div className="resultado-inferencia flex flex-col gap-4">
-      {imagen ? (
-        <p className="text-small text-muted-foreground">
-          Ecografía · {imagen.formato.toUpperCase()} · {inferencia.modelo.nombre}{' '}
-          {inferencia.modelo.version}
-        </p>
-      ) : null}
+    <div className="resultado-inferencia flex flex-col gap-3">
       <div className="resultado-revision">
         <div className="resultado-arte-col">
           <ResultadoArtefactos
@@ -76,6 +74,8 @@ export function ResultadoInferencia({
             onSeleccionarIndice={setIndice}
             onRefrescar={onRefrescar}
             onRefrescarImagenes={onRefrescarImagenes}
+            identificacionEcografia={identificacionEcografia}
+            onNavegarImagen={onNavegarImagen}
           />
         </div>
         <div className="resultado-col-der">

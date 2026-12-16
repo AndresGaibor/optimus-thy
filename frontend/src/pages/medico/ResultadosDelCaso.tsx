@@ -87,18 +87,34 @@ export function ResultadosDelCaso({
 
   const rutaEcografias = `/medico/casos/${encodeURIComponent(casoId)}?tab=ecografias`;
 
+  const indiceImagen = seleccionada
+    ? imagenes.findIndex((imagen) => imagen.id === seleccionada.imagen_id) + 1
+    : 0;
+  const cambiarImagenDireccion = (direccion: -1 | 1) => {
+    if (!seleccionada || imagenes.length < 2) return;
+    const indice = imagenes.findIndex((imagen) => imagen.id === seleccionada.imagen_id);
+    if (indice < 0) return;
+    for (let paso = 1; paso <= imagenes.length; paso += 1) {
+      const siguiente = imagenes[(indice + direccion * paso + imagenes.length) % imagenes.length];
+      if (!siguiente) continue;
+      const candidatos = resultados
+        .filter((item) => item.imagen_id === siguiente.id)
+        .sort((a, b) => Date.parse(b.creado_en) - Date.parse(a.creado_en));
+      if (candidatos[0]) {
+        onSeleccionarInferencia(candidatos[0].id);
+        return;
+      }
+    }
+  };
+
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="resultados-del-caso">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="resultados-del-caso" className="text-lg font-semibold">
-          Resultados del caso
-        </h2>
-        {!invalida && seleccionada ? (
-          <Button asChild variant="link" size="sm">
-            <a href="#conclusion-medica">Ir a conclusión médica</a>
-          </Button>
-        ) : null}
-      </div>
+    <section
+      className="resultado-caso-seccion flex flex-col gap-3"
+      aria-labelledby="resultados-del-caso"
+    >
+      <h2 id="resultados-del-caso" className="sr-only">
+        Resultados del caso
+      </h2>
 
       {!puedeDescargar ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -154,7 +170,7 @@ export function ResultadosDelCaso({
               Descarga iniciada: {estadoVisible.nombre} · {estadoVisible.etiqueta}
             </p>
           ) : null}
-          {invalida ? null : seleccionada ? (
+          {seleccionada ? (
             <ResultadoInferencia
               key={seleccionada.id}
               inferencia={seleccionada}
@@ -163,6 +179,10 @@ export function ResultadosDelCaso({
               pacienteCodigo={pacienteCodigo}
               casoCodigo={casoCodigo}
               imagen={imagenes.find((imagen) => imagen.id === seleccionada.imagen_id)}
+              identificacionEcografia={
+                indiceImagen > 0 ? { indice: indiceImagen, total: imagenes.length } : undefined
+              }
+              onNavegarImagen={cambiarImagenDireccion}
               analisisReferencia={
                 resultados.some((item) => item.id === seleccionada.id)
                   ? `Análisis ${resultados.findIndex((item) => item.id === seleccionada.id) + 1} de ${resultados.length}`

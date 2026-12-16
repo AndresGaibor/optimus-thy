@@ -12,6 +12,7 @@ interface AnotacionesProps {
   onError: () => void;
   onLoad?: () => void;
   viewBox?: string | undefined;
+  opacidad?: number | undefined;
 }
 
 /**
@@ -31,6 +32,7 @@ export function Anotaciones({
   onError,
   onLoad,
   viewBox,
+  opacidad = 1,
 }: AnotacionesProps) {
   const validos = nodulos.filter((item) => cajaEnImagen(item, ancho, alto));
   return (
@@ -48,10 +50,13 @@ export function Anotaciones({
       {mostrar
         ? validos.map((item) => {
             const activo = item.indice === indiceSeleccionado;
+            const xEtiqueta = Math.min(Math.max(0, ancho - 72), Math.max(0, item.caja.x ?? 0));
+            const yEtiqueta = Math.max(18, item.caja.y ?? 0);
             return (
               <g
                 key={item.indice}
                 className={activo ? 'resultado-caja resultado-caja-activa' : 'resultado-caja'}
+                opacity={opacidad}
                 role={onSeleccionarIndice ? 'button' : undefined}
                 tabIndex={onSeleccionarIndice ? 0 : undefined}
                 pointerEvents={onSeleccionarIndice ? 'all' : undefined}
@@ -72,14 +77,12 @@ export function Anotaciones({
                   height={item.caja.h ?? 0}
                   rx={4}
                   fill="none"
-                  strokeWidth={activo ? 3 : 2}
+                  strokeWidth={activo ? 2.5 : 1.5}
                   vectorEffect="non-scaling-stroke"
                 />
-                <g
-                  transform={`translate(${Math.max(0, Math.min(ancho - 72, item.caja.x ?? 0))} ${Math.max(18, item.caja.y ?? 0)})`}
-                >
+                <g transform={`translate(${xEtiqueta} ${yEtiqueta})`}>
                   <rect x={0} y={-18} width={72} height={18} rx={3} />
-                  <text x={36} y={-5} textAnchor="middle">
+                  <text x={36} y={-5} textAnchor="middle" className="resultado-caja-etiqueta">
                     Nódulo {item.indice}
                   </text>
                 </g>

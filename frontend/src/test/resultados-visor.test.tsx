@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImagenCaso } from '../api/imagenes';
 import type { Inferencia, NoduloInferencia } from '../api/resultados';
@@ -60,11 +60,11 @@ describe('visor de resultados', () => {
     expect(formatearPuntuacion(0)).toBe('0 %');
     expect(formatearPuntuacion(null)).toBe('No disponible');
     expect(formatearPuntuacion(0.9999)).toBe('99,99 %');
-    expect(formatearPuntuacion(0.99999)).toBe('<100 %');
+    expect(formatearPuntuacion(0.99999)).toBe('99,999 %');
     expect(formatearPuntuacion(1)).toBe('100 %');
   });
 
-  it('con solo Original disponible muestra texto y disponibilidad bajo demanda', () => {
+  it('con solo Original disponible muestra texto sin controles de disponibilidad', () => {
     render(
       <ResultadoControles
         tipo="original"
@@ -77,18 +77,14 @@ describe('visor de resultados', () => {
       />,
     );
 
-    expect(screen.queryByLabelText('Vista')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Vista de la ecografía')).not.toBeInTheDocument();
     expect(screen.getByText('Original')).toBeInTheDocument();
     expect(screen.queryByText(/No se puede verificar/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Otras vistas no disponibles' }));
-    expect(
-      screen.getByText('No se puede verificar la ubicación de las marcas del modelo.'),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('No hay un archivo disponible para este análisis.')).toHaveLength(1);
+    expect(screen.queryByText(/No hay un archivo disponible/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
   });
 
-  it('con varias vistas usa «Vista» y explica las ausencias en divulgación', () => {
+  it('con varias vistas usa botones segmentados y solo ofrece las disponibles', () => {
     const onCambiar = vi.fn();
     render(
       <ResultadoControles
@@ -102,18 +98,19 @@ describe('visor de resultados', () => {
       />,
     );
 
-    const selector = screen.getByLabelText('Vista');
-    expect(selector).toHaveValue('original');
-    expect(screen.getByRole('option', { name: 'Hallazgos de IA' })).toBeEnabled();
-    expect(screen.getByRole('option', { name: 'Superposición' })).toBeDisabled();
-    expect(screen.queryByRole('option', { name: 'Máscara' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Contorno' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Disponibilidad de vistas' }));
-    expect(screen.getByText('Superposición:')).toBeInTheDocument();
-    expect(screen.queryByText('Máscara:')).not.toBeInTheDocument();
-    expect(screen.getAllByText('No hay un archivo disponible para este análisis.')).toHaveLength(1);
+    const selector = screen.getByRole('group', { name: 'Vista de la ecografía' });
+    expect(within(selector).getByRole('button', { name: 'Original' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(selector).getByRole('button', { name: 'Hallazgos de IA' })).toBeInTheDocument();
+    expect(
+      within(selector).queryByRole('button', { name: 'Superposición' }),
+    ).not.toBeInTheDocument();
+    expect(within(selector).queryByRole('button', { name: 'Máscara' })).not.toBeInTheDocument();
+    expect(within(selector).queryByRole('button', { name: 'Contorno' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
-    fireEvent.change(selector, { target: { value: 'hallazgos' } });
+    fireEvent.click(within(selector).getByRole('button', { name: 'Hallazgos de IA' }));
     expect(onCambiar).toHaveBeenCalledWith('hallazgos');
   });
 
@@ -132,11 +129,9 @@ describe('visor de resultados', () => {
       />,
     );
 
-    expect(screen.getByText('Benigno')).toBeInTheDocument();
-    expect(screen.getByText('Maligno')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Puntuación global \(clase informada\): No disponible/),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Puntuación de clase benigna')).toBeInTheDocument();
+    expect(screen.getByText('Puntuación de clase maligna')).toBeInTheDocument();
+    expect(screen.getByText(/Puntuación global: No disponible/)).toBeInTheDocument();
     expect(screen.getAllByText('No disponible')).toHaveLength(2);
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
   });

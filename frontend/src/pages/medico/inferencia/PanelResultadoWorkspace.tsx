@@ -66,20 +66,15 @@ export function PanelResultadoWorkspace({
               <h2 id="panel-resultado-ia" className="text-title font-semibold text-foreground">
                 Resultado de IA
               </h2>
-              <Badge tone="neutral">{resultadoPrevio ? 'Análisis anterior' : 'Completado'}</Badge>
+              <Badge tone="neutral">
+                {resultadoPrevio ? 'Análisis anterior' : 'Análisis completado'}
+              </Badge>
             </div>
             <p className="text-small text-muted-foreground">
               {fechaResultado} · {resultado.modelo.nombre} {resultado.modelo.version}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {accionNuevoAnalisis}
-            <Button asChild variant="link" size="sm" className="h-8 px-0">
-              <a href="#conclusion-medica" className="underline underline-offset-2">
-                Ir a conclusión
-              </a>
-            </Button>
-          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">{accionNuevoAnalisis}</div>
         </div>
 
         {historial.length > 1 ? (

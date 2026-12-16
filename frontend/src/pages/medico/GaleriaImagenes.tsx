@@ -167,9 +167,8 @@ export function GaleriaImagenes({
           </div>
         </Callout>
       ) : null}
-      <p className="text-small text-muted-foreground">
-        Las etiquetas del modelo son resultados de apoyo sujetos a revisión médica; no son
-        diagnósticos confirmados.
+      <p className="text-caption text-muted-foreground">
+        La clasificación de IA no constituye un diagnóstico ni estima el riesgo clínico.
       </p>
       <ul className="visor-gallery-grid">
         {imagenes.map((imagen, indice) => {

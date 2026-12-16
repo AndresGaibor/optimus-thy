@@ -73,7 +73,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista'), 'original');
+    await user.click(screen.getByRole('button', { name: 'Original' }));
     fireEvent.error(screen.getByRole('img', { name: 'Ecografía original' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
@@ -103,7 +103,10 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    expect(screen.getByLabelText('Vista')).toHaveValue('superposicion');
+    expect(screen.getByRole('button', { name: 'Superposición' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     fireEvent.error(screen.getByRole('img', { name: 'Superposición generada por el modelo' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 

@@ -1,11 +1,16 @@
 import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
-import { useRef, type PointerEvent } from 'react';
 import type { NoduloInferencia } from '../../../api/resultados';
 import { Button, Dialog } from '../../../design-system';
-import { useVistaEcografia } from '../visor/useVistaEcografia';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  useVistaEcografia,
+  type VistaEcografia,
+} from '../visor/useVistaEcografia';
 import { Anotaciones } from './ResultadoAnotaciones';
 import { ETIQUETAS, type TipoArtefacto } from './resultadoArtefactosTipos';
-import type { MotivoErrorImagen } from './resultadoVistas';
+import { viewBoxDe, type MotivoErrorImagen } from './resultadoVistas';
+import { useArrastrePan } from './useArrastrePan';
 
 interface ResultadoAmpliadoProps {
   abierto: boolean;
@@ -27,6 +32,7 @@ interface ResultadoAmpliadoProps {
         mostrar: boolean;
       }
     | undefined;
+  vista?: VistaEcografia | undefined;
 }
 
 /**
@@ -56,20 +62,19 @@ export function ResultadoAmpliado({
   motivoError,
   onError,
   anotaciones,
+  vista: vistaCompartida,
 }: ResultadoAmpliadoProps) {
-  const vista = useVistaEcografia(`${tipo}:${url}`);
-  const arrastre = useRef<{ x: number; y: number; origen: { x: number; y: number } } | null>(null);
+  const vistaInterna = useVistaEcografia(`${tipo}:${url}`);
+  const vista = vistaCompartida ?? vistaInterna;
   const dimensionesValidas =
     Number.isFinite(ancho) && ancho > 0 && Number.isFinite(alto) && alto > 0;
-  const limites = {
-    x: (ancho * (vista.zoom - 1)) / 2,
-    y: (alto * (vista.zoom - 1)) / 2,
-  };
-  const anchoVisible = ancho / vista.zoom;
-  const altoVisible = alto / vista.zoom;
-  const viewBox = dimensionesValidas
-    ? `${(ancho - anchoVisible) / 2 - vista.pan.x / vista.zoom} ${(alto - altoVisible) / 2 - vista.pan.y / vista.zoom} ${anchoVisible} ${altoVisible}`
-    : undefined;
+  const { limites, iniciarArrastre, moverArrastre, terminarArrastre } = useArrastrePan({
+    vista,
+    ancho,
+    alto,
+    activo: dimensionesValidas,
+  });
+  const viewBox = dimensionesValidas ? viewBoxDe(ancho, alto, vista.zoom, vista.pan) : undefined;
   const conNodulo = tipo === 'mascara' || tipo === 'mgac';
   const etiqueta = `${ETIQUETAS[tipo]}${conNodulo && indiceNodulo != null ? ` del nódulo ${indiceNodulo}` : ''}`;
   const mensajeError =
@@ -79,33 +84,6 @@ export function ResultadoAmpliado({
         ? 'El recurso ya no está disponible para este análisis.'
         : 'No se pudo cargar el recurso ampliado.';
 
-  const iniciarArrastre = (evento: PointerEvent<HTMLDivElement>) => {
-    if (evento.button !== 0 || !dimensionesValidas) return;
-    if ((evento.target as HTMLElement).closest('button, [role="button"]')) return;
-    arrastre.current = { x: evento.clientX, y: evento.clientY, origen: vista.pan };
-    evento.currentTarget.setPointerCapture(evento.pointerId);
-  };
-
-  const moverArrastre = (evento: PointerEvent<HTMLDivElement>) => {
-    const inicio = arrastre.current;
-    if (!inicio) return;
-    const rectangulo = evento.currentTarget.getBoundingClientRect();
-    vista.moverPan(
-      {
-        x: inicio.origen.x + ((evento.clientX - inicio.x) * ancho) / rectangulo.width,
-        y: inicio.origen.y + ((evento.clientY - inicio.y) * alto) / rectangulo.height,
-      },
-      limites,
-    );
-  };
-
-  const terminarArrastre = (evento: PointerEvent<HTMLDivElement>) => {
-    arrastre.current = null;
-    if (evento.currentTarget.hasPointerCapture(evento.pointerId)) {
-      evento.currentTarget.releasePointerCapture(evento.pointerId);
-    }
-  };
-
   return (
     <Dialog
       open={abierto}
@@ -113,6 +91,8 @@ export function ResultadoAmpliado({
       title={etiqueta}
       description="Vista ampliada de la representación seleccionada."
       size="wide"
+      className="visor-shell visor-clinical resultado-ampliado-dialog"
+      bodyClassName="resultado-ampliado-body"
     >
       <div className="flex flex-col gap-3">
         <div className="visor-toolbar" role="toolbar" aria-label="Zoom del visor ampliado">
@@ -122,7 +102,7 @@ export function ResultadoAmpliado({
             className="visor-control"
             aria-label="Alejar imagen"
             onClick={() => vista.alejar(limites)}
-            disabled={!dimensionesValidas || vista.zoom <= 0.5}
+            disabled={!dimensionesValidas || vista.zoom <= MIN_ZOOM}
           >
             <ZoomOut aria-hidden="true" />
           </Button>
@@ -135,7 +115,7 @@ export function ResultadoAmpliado({
             className="visor-control"
             aria-label="Acercar imagen"
             onClick={() => vista.acercar(limites)}
-            disabled={!dimensionesValidas || vista.zoom >= 2}
+            disabled={!dimensionesValidas || vista.zoom >= MAX_ZOOM}
           >
             <ZoomIn aria-hidden="true" />
           </Button>

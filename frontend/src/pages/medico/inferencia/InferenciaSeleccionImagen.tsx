@@ -71,9 +71,9 @@ export function InferenciaSeleccionImagen({
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-labelledby="inferencia-ecografia">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 id="inferencia-ecografia" className="text-lg font-semibold text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <h2 id="inferencia-ecografia" className="text-base font-semibold text-foreground">
             Ecografías del caso
           </h2>
           {seleccionada ? (
@@ -153,17 +153,19 @@ export function InferenciaSeleccionImagen({
               )}
             </div>
           )}
-          <p className="text-small text-muted-foreground">
-            {seleccionBloqueada
-              ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
-              : seleccionada
-                ? `Registrada el ${formatearFecha(seleccionada.creado_en)}${
-                    seleccionada.ancho > 0 && seleccionada.alto > 0
-                      ? ` · ${seleccionada.ancho} × ${seleccionada.alto} px`
-                      : ''
-                  }`
-                : 'Elige una ecografía para analizarla.'}
-          </p>
+          {vistaResultado ? null : (
+            <p className="text-small text-muted-foreground">
+              {seleccionBloqueada
+                ? 'La ecografía asociada no cambia mientras el análisis está en curso.'
+                : seleccionada
+                  ? `Registrada el ${formatearFecha(seleccionada.creado_en)}${
+                      seleccionada.ancho > 0 && seleccionada.alto > 0
+                        ? ` · ${seleccionada.ancho} × ${seleccionada.alto} px`
+                        : ''
+                    }`
+                  : 'Elige una ecografía para analizarla.'}
+            </p>
+          )}
           {imagenes.length > 1 ? (
             <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
               {imagenes.map((imagen, indice) => (

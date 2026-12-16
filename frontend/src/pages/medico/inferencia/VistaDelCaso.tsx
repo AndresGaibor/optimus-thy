@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
 import { Callout } from '../../../design-system';
-import type { CasoResumen, PacienteDetalle } from '../../../api/pacientes';
 import { usePermisosSesion } from '../../../session/SessionContext';
 import { contextoConclusionDesdeResultado } from './contextoConclusion';
 import { useEstadoWorkspaceCaso } from './useEstadoWorkspaceCaso';
@@ -9,18 +7,13 @@ import { DialogoSubidaCaso } from './DialogoSubidaCaso';
 import { InferenciaContexto } from './InferenciaContexto';
 import { WorkspacePanelCaso } from './WorkspacePanelCaso';
 import { InferenciaSeleccionImagen } from './InferenciaSeleccionImagen';
-import { ResultadoArtefactos } from '../resultados/ResultadoArtefactos';
+import { useIniciarAnalisisCaso } from './useIniciarAnalisisCaso';
+import { useNavegacionImagenCaso } from './useNavegacionImagenCaso';
+import { useSincronizarImagenUrlCaso } from './useSincronizarImagenUrlCaso';
+import { VisorResultadoCaso } from './VisorResultadoCaso';
 import { seguimientoActivo } from '../seguimientoTipos';
 import { useCasoClinico } from '../useCasoClinico';
-
-interface VistaDelCasoProps {
-  paciente: PacienteDetalle;
-  casoSeleccionado: CasoResumen;
-  casos: CasoResumen[];
-  imagenUrl?: string | null;
-  onCambiarImagenUrl?: (id: string | null) => void;
-  onCambiarCaso: (id: string) => void;
-}
+import type { VistaDelCasoProps } from './VistaDelCasoProps';
 
 /**
  * Espacio clínico del caso: visor a la izquierda y estado, resultado y
@@ -89,26 +82,14 @@ export function VistaDelCaso({
     !clinico.cargandoImagenes &&
     clinico.errorImagenes === null &&
     !clinico.imagenes.some((imagen) => imagen.id === imagenUrl);
-  useEffect(() => {
-    if (imagenUrl === null || clinico.cargandoImagenes || clinico.errorImagenes !== null) return;
-    if (clinico.imagenes.some((imagen) => imagen.id === imagenUrl)) {
-      if (seleccionadaId !== imagenUrl) seleccionarImagen(imagenUrl);
-    } else if (seleccionadaId !== null) {
-      seleccionarImagen(null);
-    }
-  }, [
+  useSincronizarImagenUrlCaso({
     imagenUrl,
-    clinico.imagenes,
-    clinico.cargandoImagenes,
-    clinico.errorImagenes,
+    cargandoImagenes: clinico.cargandoImagenes,
+    errorImagenes: clinico.errorImagenes,
+    imagenes: clinico.imagenes,
     seleccionadaId,
     seleccionarImagen,
-  ]);
-
-  const cambiarImagen = (id: string | null) => {
-    seleccionarImagen(id);
-    onCambiarImagenUrl?.(id);
-  };
+  });
 
   const contextoConclusion = contextoConclusionDesdeResultado({
     pacienteCodigo: paciente.codigo,
@@ -122,18 +103,32 @@ export function VistaDelCaso({
     onCambiarCaso(id);
   };
 
-  const iniciar = () => {
-    if (!seleccionada || !clinico.puedeAnalizar || bloqueado || resultadosSinVerificar) return;
-    setHistorialId(null);
-    setUltimoIntento({
-      imagenId: seleccionada.id,
-      resultadosPrevios: historial.map((fila) => fila.id),
+  const { cambiarImagen, posicionSeleccionada, destinoCaso, cambiarImagenDireccion } =
+    useNavegacionImagenCaso({
+      casoId: casoSeleccionado.id,
+      imagenes: clinico.imagenes,
+      seleccionada,
+      seleccionadaId,
+      seleccionarImagen,
+      onCambiarImagenUrl,
+      mostrarResultado,
+      resultadoId: resultado?.id ?? null,
+      bloqueado,
     });
-    void clinico.analizar(seleccionada);
-  };
+
+  const iniciar = useIniciarAnalisisCaso({
+    seleccionada,
+    puedeAnalizar: clinico.puedeAnalizar,
+    bloqueado,
+    resultadosSinVerificar,
+    historial,
+    setHistorialId,
+    setUltimoIntento,
+    analizar: clinico.analizar,
+  });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <InferenciaContexto
         pacienteId={paciente.id}
         pacienteCodigo={paciente.codigo}
@@ -142,6 +137,7 @@ export function VistaDelCaso({
         onCambiarCaso={cambiarCaso}
         cambiarBloqueado={bloqueado}
         contextoDisponible={identidadVerificada}
+        destinoCaso={destinoCaso}
       />
       {seleccionadaId === null && ultimoResultado && imagenDelUltimo ? (
         <AvisoUltimoResultado
@@ -170,18 +166,21 @@ export function VistaDelCaso({
             onSeleccionar={cambiarImagen}
             vistaResultado={
               mostrarResultado && seleccionada && resultado ? (
-                <ResultadoArtefactos
-                  key={resultado.id}
-                  inferencia={resultado}
+                <VisorResultadoCaso
+                  resultado={resultado}
                   imagen={seleccionada}
                   nodulo={nodulo}
-                  nodulos={resultado.nodulos}
-                  indiceSeleccionado={nodulo?.indice ?? null}
                   onSeleccionarIndice={seleccionarNodulo}
                   onRefrescar={clinico.cargarResultados}
                   onRefrescarImagenes={async () => {
                     await clinico.cargarImagenes();
                   }}
+                  identificacionEcografia={
+                    posicionSeleccionada > 0
+                      ? { indice: posicionSeleccionada, total: clinico.imagenes.length }
+                      : undefined
+                  }
+                  onNavegarImagen={cambiarImagenDireccion}
                 />
               ) : undefined
             }

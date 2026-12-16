@@ -1,5 +1,5 @@
 import type { ImagenCaso } from '../../../api/imagenes';
-import type { NoduloInferencia } from '../../../api/resultados';
+import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
 
 export type TipoArtefacto = 'original' | 'hallazgos' | 'superposicion' | 'mascara' | 'mgac';
 
@@ -58,4 +58,18 @@ export function cajaEnImagen(nodulo: NoduloInferencia, ancho: number, alto: numb
     (x ?? 0) + (w ?? 0) <= ancho &&
     (y ?? 0) + (h ?? 0) <= alto
   );
+}
+
+export interface ResultadoArtefactosProps {
+  inferencia: Inferencia;
+  imagen?: ImagenCaso | undefined;
+  nodulo: NoduloInferencia | null;
+  /** Todos los nódulos, para dibujar las cajas reales del modelo. */
+  nodulos?: NoduloInferencia[];
+  indiceSeleccionado?: number | null;
+  onSeleccionarIndice?: (indice: number) => void;
+  onRefrescar: () => Promise<void>;
+  onRefrescarImagenes?: (() => Promise<void>) | undefined;
+  identificacionEcografia?: { indice: number; total: number } | undefined;
+  onNavegarImagen?: ((direccion: -1 | 1) => void) | undefined;
 }

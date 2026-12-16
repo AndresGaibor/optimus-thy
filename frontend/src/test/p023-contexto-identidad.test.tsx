@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,41 +81,34 @@ describe('identidad autorizada en el contexto clínico P02.3', () => {
     };
   }
 
-  it('ofrece «Ver identidad» solo al rol autorizado y la muestra tras verificar', async () => {
+  it('muestra y oculta la identidad en contexto sin diálogo ni confirmación', async () => {
     const usuario = userEvent.setup();
     const { rerenderContexto } = montar();
     expect(screen.getByText('Paciente PAC-0001 · Caso CASO-0001')).toBeInTheDocument();
-    await usuario.click(screen.getByRole('button', { name: 'Ver identidad' }));
-    const dialogo = within(await screen.findByRole('dialog', { name: 'Identidad del paciente' }));
-    expect(dialogo.getByText('PAC-0001')).toBeInTheDocument();
-    expect(dialogo.queryByText('AB-12345')).not.toBeInTheDocument();
-    await usuario.click(dialogo.getByRole('button', { name: 'Verificar identidad' }));
-    expect(await dialogo.findByText('AB-12345')).toBeInTheDocument();
-    expect(dialogo.getByText(/Andrés Prueba/)).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await usuario.click(dialogo.getAllByRole('button', { name: 'Cerrar' }).at(-1)!);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText(/Andrés Prueba/)).toBeInTheDocument();
+    expect(screen.queryByText(/Andrés Prueba/)).not.toBeInTheDocument();
 
-    await usuario.click(screen.getByRole('button', { name: 'Ver identidad' }));
-    await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Cancelar' });
-    expect(screen.queryByText('AB-12345')).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar identidad' }));
+    expect(await screen.findByText(/Andrés Prueba/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Ocultar identidad' })).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Ocultar identidad' }));
+    expect(screen.queryByText(/Andrés Prueba/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mostrar identidad' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
     estado.sesion = null;
     rerenderContexto({});
     await waitFor(() => expect(screen.queryByText(/Andrés Prueba/)).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Ver identidad' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mostrar identidad' })).not.toBeInTheDocument();
   });
 
   it('limpia la identidad al cambiar de paciente o de rol y no consulta si no hay permiso', async () => {
     const usuario = userEvent.setup();
     const { rerenderContexto } = montar();
-    await usuario.click(screen.getByRole('button', { name: 'Ver identidad' }));
-    const dialogo = within(await screen.findByRole('dialog', { name: 'Identidad del paciente' }));
-    await usuario.click(dialogo.getByRole('button', { name: 'Verificar identidad' }));
-    expect(await dialogo.findByText('AB-12345')).toBeInTheDocument();
-    await usuario.click(dialogo.getAllByRole('button', { name: 'Cerrar' }).at(-1)!);
-    expect(screen.getByText(/Andrés Prueba/)).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar identidad' }));
+    expect(await screen.findByText(/Andrés Prueba/)).toBeInTheDocument();
 
     rerenderContexto({
       pacienteId: 'pac-2',
@@ -136,7 +129,7 @@ describe('identidad autorizada en el contexto clínico P02.3', () => {
     };
     rerenderContexto({});
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Ver identidad' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: 'Mostrar identidad' })).not.toBeInTheDocument(),
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

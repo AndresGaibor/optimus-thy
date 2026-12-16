@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -114,18 +114,20 @@ describe('descargas de informes P04', () => {
     const user = userEvent.setup();
     montar();
 
+    const grupoInformes = screen.getByRole('group', { name: 'Informes' });
     expect(
-      screen.getByText('Incluye todos los análisis del caso, sin imágenes'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Incluye el análisis seleccionado, sin imágenes.')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: 'Descargar informe de este análisis (PDF)' }),
+      within(grupoInformes).getByRole('button', { name: 'Informe del análisis' }),
+    ).toHaveAttribute('title', 'Incluye el análisis seleccionado, sin imágenes.');
+    expect(within(grupoInformes).getByRole('button', { name: 'Informe del caso' })).toHaveAttribute(
+      'title',
+      'Incluye todos los análisis del caso, sin imágenes.',
     );
+    await user.click(within(grupoInformes).getByRole('button', { name: 'Informe del análisis' }));
     expect(await screen.findByText(/Descarga iniciada: reporte-CASO-0001/)).toBeInTheDocument();
     expect(screen.queryByText(/descargado/i)).not.toBeInTheDocument();
     expect(fetchMock.mock.calls[0]?.[0]).toContain('/casos/caso-1/inferencias/inf-1/reporte.pdf');
 
-    await user.click(screen.getByRole('button', { name: 'Descargar informe del caso (PDF)' }));
+    await user.click(screen.getByRole('button', { name: 'Informe del caso' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls[1]?.[0]).toContain('/casos/caso-1/reporte.pdf');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:informe');
@@ -138,11 +140,9 @@ describe('descargas de informes P04', () => {
     );
     montar(PRIMERA.id, [{ ...PRIMERA, revisada: false }, SEGUNDA]);
     expect(
-      screen.getByText('El informe incluirá el estado de revisión pendiente'),
+      screen.getByText('El informe incluirá el estado de revisión pendiente.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Descargar informe de este análisis (PDF)' }),
-    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Informe del análisis' })).toBeEnabled();
   });
 
   it('muestra error contextual sin reintento ante 403 y conserva selección', async () => {
@@ -152,9 +152,7 @@ describe('descargas de informes P04', () => {
     );
     const user = userEvent.setup();
     const { onSeleccionar } = montar();
-    await user.click(
-      screen.getByRole('button', { name: 'Descargar informe de este análisis (PDF)' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Informe del análisis' }));
     expect(
       await screen.findByText('No tienes permiso para descargar informes PDF'),
     ).toBeInTheDocument();
@@ -174,9 +172,7 @@ describe('descargas de informes P04', () => {
     const user = userEvent.setup();
     montar();
 
-    await user.click(
-      screen.getByRole('button', { name: 'Descargar informe de este análisis (PDF)' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Informe del análisis' }));
     expect(await screen.findByText('La descarga no devolvió un PDF válido')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -185,7 +181,7 @@ describe('descargas de informes P04', () => {
       'fetch',
       vi.fn(async () => new Response('{}', { status: 409 })),
     );
-    await user.click(screen.getByRole('button', { name: 'Descargar informe del caso (PDF)' }));
+    await user.click(screen.getByRole('button', { name: 'Informe del caso' }));
     expect(await screen.findByText('El caso no tiene análisis para incluir')).toBeInTheDocument();
   });
 
@@ -202,10 +198,8 @@ describe('descargas de informes P04', () => {
     );
     const user = userEvent.setup();
     const { onSeleccionar } = montar();
-    await user.click(
-      screen.getByRole('button', { name: 'Descargar informe de este análisis (PDF)' }),
-    );
-    await user.selectOptions(screen.getByLabelText('Análisis'), SEGUNDA.id);
+    await user.click(screen.getByRole('button', { name: 'Informe del análisis' }));
+    await user.click(screen.getByRole('button', { name: /Ecografía 2/ }));
     expect(onSeleccionar).toHaveBeenCalledWith(SEGUNDA.id);
     resolver(new Response('{}', { status: 403 }));
     await waitFor(() =>
@@ -230,10 +224,8 @@ describe('descargas de informes P04', () => {
         onDescargarConsolidado={vi.fn()}
       />,
     );
-    expect(
-      screen.getByRole('button', { name: 'Descargar informe de este análisis (PDF)' }),
-    ).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Descargar informe del caso (PDF)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Informe del análisis' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Informe del caso' })).toBeDisabled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

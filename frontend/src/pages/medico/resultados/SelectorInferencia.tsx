@@ -1,9 +1,14 @@
 import { Download } from 'lucide-react';
-import { Button, Label, Select } from '../../../design-system';
+import { useRef } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import type { Inferencia } from '../../../api/resultados';
-import { partesFechaHora } from '../resultadosFormato';
-import { etiquetasHistorial } from '../inferencia/historialEtiquetas';
+import { Button, Label, Select } from '../../../design-system';
+import {
+  agruparPorImagen,
+  etiquetasHistorial,
+  fechaCorta,
+  type GrupoImagen,
+} from './selectorInferenciaUtils';
 
 interface SelectorInferenciaProps {
   inferencias: Inferencia[];
@@ -18,7 +23,21 @@ interface SelectorInferenciaProps {
   onDescargarConsolidado?: () => void;
 }
 
-/** Selector de una inferencia por fecha, modelo y ecografía; descarga informes exactos. */
+/**
+ * ## Cuándo usarlo
+ * Para elegir la ecografía analizada, consultar análisis previos de esa ecografía y descargar
+ * informes sin convertirlos en acciones principales.
+ * ## Cuándo no usarlo
+ * No para elegir nódulos ni para iniciar nuevos análisis.
+ * ## Anatomía
+ * Tarjetas compactas con miniatura, número de ecografía y fecha del último análisis; historial
+ * solo cuando esa ecografía tiene varios análisis; grupo secundario de informes.
+ * ## Accesibilidad
+ * Cada tarjeta es un botón con `aria-pressed`, las flechas recorren ecografías y el grupo de
+ * informes conserva nombres explícitos y estado de descarga.
+ * ## Responsive
+ * Las tarjetas y el grupo de informes envuelven en una columna sin ocultar opciones.
+ */
 export function SelectorInferencia({
   inferencias,
   imagenes,
@@ -31,104 +50,134 @@ export function SelectorInferencia({
   onDescargar,
   onDescargarConsolidado,
 }: SelectorInferenciaProps) {
-  const historia = etiquetasHistorial(inferencias);
-  const etiquetasBase = inferencias.map((inferencia) => {
-    let etiqueta =
-      historia.etiquetas.get(inferencia.id) ??
-      `${partesFechaHora(inferencia.creado_en).completa} · ${inferencia.modelo.nombre} ${inferencia.modelo.version}`;
-    const separador = etiqueta.lastIndexOf(' · ');
-    const sufijo = etiqueta.slice(separador + 3);
-    if (separador >= 0 && sufijo !== '' && inferencia.id.startsWith(sufijo)) {
-      etiqueta = etiqueta.slice(0, separador);
-    }
-    const numeroImagen = imagenes.findIndex((imagen) => imagen.id === inferencia.imagen_id) + 1;
-    return `${etiqueta} · ${numeroImagen > 0 ? `Ecografía ${numeroImagen}` : 'Ecografía no disponible'}`;
-  });
-  const frecuencias = new Map<string, number>();
-  for (const etiqueta of etiquetasBase) {
-    frecuencias.set(etiqueta, (frecuencias.get(etiqueta) ?? 0) + 1);
-  }
-  const ocurrencias = new Map<string, number>();
-  const etiquetas = inferencias.map((_, indice) => {
-    const etiqueta = etiquetasBase[indice]!;
-    if ((frecuencias.get(etiqueta) ?? 0) < 2) return etiqueta;
-    const ocurrencia = (ocurrencias.get(etiqueta) ?? 0) + 1;
-    ocurrencias.set(etiqueta, ocurrencia);
-    return `${etiqueta} · Análisis ${ocurrencia}`;
-  });
-  const etiquetaSeleccionada =
-    etiquetas[inferencias.findIndex((inferencia) => inferencia.id === seleccionadaId)] ?? '';
+  const grupos = agruparPorImagen(inferencias, imagenes);
+  const grupoSeleccionado =
+    grupos.find((grupo) => grupo.analisis.some((item) => item.id === seleccionadaId)) ?? null;
+  const etiquetas: Map<string, string> = grupoSeleccionado
+    ? etiquetasHistorial(grupoSeleccionado.analisis)
+    : new Map();
+  const botones = useRef<Array<HTMLButtonElement | null>>([]);
   const ocupado = descargando || descargandoConsolidado;
 
+  const elegirGrupo = (grupo: GrupoImagen, indice: number, enfocar = false) => {
+    const seleccionActual =
+      seleccionadaId && grupo.analisis.some((item) => item.id === seleccionadaId)
+        ? seleccionadaId
+        : null;
+    const destino = seleccionActual ?? grupo.analisis[0]?.id;
+    if (!destino) return;
+    onSeleccionar(destino);
+    if (enfocar) botones.current[indice]?.focus();
+  };
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        {inferencias.length > 1 || seleccionadaId === null ? (
-          <div className="flex w-full flex-col gap-1 resultado-selector">
-            <Label htmlFor="selector-inferencia">Análisis</Label>
+    <div className="resultado-selector-superficie">
+      <div className="resultado-selector-ecografias">
+        <div role="group" aria-label="Ecografías del caso" className="resultado-ecografias-lista">
+          {grupos.map((grupo, indice) => {
+            const seleccionada = grupo === grupoSeleccionado;
+            const ultimo = grupo.analisis[0];
+            const nombre =
+              grupo.posicion > 0 ? `Ecografía ${grupo.posicion}` : 'Ecografía no disponible';
+            return (
+              <Button
+                key={grupo.imagen?.id ?? grupo.analisis[0]?.id ?? indice}
+                ref={(elemento) => {
+                  botones.current[indice] = elemento;
+                }}
+                type="button"
+                variant={seleccionada ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-pressed={seleccionada}
+                className="resultado-ecografia-tarjeta"
+                onClick={() => elegirGrupo(grupo, indice)}
+                onKeyDown={(evento) => {
+                  if (evento.key !== 'ArrowRight' && evento.key !== 'ArrowLeft') return;
+                  evento.preventDefault();
+                  const delta = evento.key === 'ArrowRight' ? 1 : -1;
+                  const siguiente = (indice + delta + grupos.length) % grupos.length;
+                  const destino = grupos[siguiente];
+                  if (destino) elegirGrupo(destino, siguiente, true);
+                }}
+              >
+                {grupo.imagen?.url ? (
+                  <img
+                    src={grupo.imagen.url}
+                    alt=""
+                    className="resultado-ecografia-miniatura"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="resultado-ecografia-miniatura resultado-ecografia-miniatura-vacia"
+                  >
+                    Ecografía
+                  </span>
+                )}
+                <span className="resultado-ecografia-texto">
+                  <span className="resultado-ecografia-nombre">{nombre}</span>
+                  {ultimo ? (
+                    <span className="resultado-ecografia-fecha">
+                      Análisis: {fechaCorta(ultimo)} · {ultimo.modelo.nombre}{' '}
+                      {ultimo.modelo.version}
+                    </span>
+                  ) : null}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+
+        {grupoSeleccionado && grupoSeleccionado.analisis.length > 1 ? (
+          <div className="resultado-historial">
+            <Label htmlFor="historial-analisis">Historial de análisis</Label>
             <Select
-              id="selector-inferencia"
+              id="historial-analisis"
               value={seleccionadaId ?? ''}
               onChange={(evento) => onSeleccionar(evento.currentTarget.value)}
             >
-              <option value="" disabled>
-                Elige un análisis
-              </option>
-              {inferencias.map((inferencia, indice) => (
-                <option key={inferencia.id} value={inferencia.id}>
-                  {etiquetas[indice]}
+              {grupoSeleccionado.analisis.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {etiquetas.get(item.id)}
                 </option>
               ))}
             </Select>
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{etiquetaSeleccionada}</p>
-        )}
-        <div className="flex flex-col gap-2 sm:items-end">
-          <Button
-            variant="default"
-            onClick={onDescargar}
-            loading={descargando}
-            disabled={seleccionadaId === null || !puedeDescargar || ocupado}
-            aria-describedby="ayuda-informe-individual"
-            className="w-full sm:w-auto"
-          >
-            <Download aria-hidden="true" />
-            Descargar informe de este análisis (PDF)
-          </Button>
-          {seleccionadaId !== null ? (
-            <p id="ayuda-informe-individual" className="text-small text-muted-foreground">
-              {revisionPendiente
-                ? 'El informe incluirá el estado de revisión pendiente'
-                : 'Incluye el análisis seleccionado, sin imágenes.'}
-            </p>
-          ) : null}
-        </div>
+        ) : null}
       </div>
 
-      {onDescargarConsolidado ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="resultado-informes" role="group" aria-label="Informes">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onDescargar}
+          loading={descargando}
+          disabled={seleccionadaId === null || !puedeDescargar || ocupado}
+          title="Incluye el análisis seleccionado, sin imágenes."
+        >
+          <Download aria-hidden="true" />
+          Informe del análisis
+        </Button>
+        {onDescargarConsolidado ? (
           <Button
             variant="outline"
+            size="sm"
             onClick={onDescargarConsolidado}
             loading={descargandoConsolidado}
             disabled={!puedeDescargar || ocupado || inferencias.length === 0}
-            aria-describedby="ayuda-informe-consolidado"
-            className="w-full sm:w-auto"
+            title="Incluye todos los análisis del caso, sin imágenes."
           >
             <Download aria-hidden="true" />
-            Descargar informe del caso (PDF)
+            Informe del caso
           </Button>
-          <p
-            id="ayuda-informe-consolidado"
-            className="text-small text-muted-foreground sm:max-w-md sm:text-right"
-          >
-            {inferencias.length > 1
-              ? 'Incluye todos los análisis del caso, sin imágenes'
-              : 'Incluye el análisis del caso, sin imágenes'}
+        ) : null}
+        {revisionPendiente && seleccionadaId !== null ? (
+          <p id="estado-informe" className="text-caption text-muted-foreground">
+            El informe incluirá el estado de revisión pendiente.
           </p>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -213,10 +213,11 @@ describe('espacio de inferencia del paciente', () => {
     const user = await seleccionarPrimera();
 
     expect(screen.getByRole('heading', { name: 'Resultado de IA' })).toBeInTheDocument();
-    expect(screen.getByText('Clasificación global de IA: benigno')).toBeInTheDocument();
-    expect(screen.getByText(/Puntuación global \(clase informada\)/)).toBeInTheDocument();
-    expect(screen.getByText('Benigno')).toBeInTheDocument();
-    expect(screen.getByText('Maligno')).toBeInTheDocument();
+    expect(screen.getByText('Resultado global')).toBeInTheDocument();
+    expect(screen.getByText(/Puntuación global:/)).toBeInTheDocument();
+    expect(screen.getAllByText('Benigno').length).toBeGreaterThan(0);
+    expect(screen.getByText('Puntuación de clase benigna')).toBeInTheDocument();
+    expect(screen.getByText('Puntuación de clase maligna')).toBeInTheDocument();
     expect(screen.getByText(/Paciente PAC-0001 · Caso CASO-0001/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver informe e historial' })).toHaveAttribute(
       'href',

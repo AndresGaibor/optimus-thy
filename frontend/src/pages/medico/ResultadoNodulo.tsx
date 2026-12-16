@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../api/resultados';
-import { Callout, Label, Select } from '../../design-system';
+import { Callout } from '../../design-system';
 import { DetalleTecnico } from './resultados/DetalleTecnico';
+import { NavegacionNodulo } from './resultados/NavegacionNodulo';
 import { clasificarResultado, esProbabilidadValida, partesFechaHora } from './resultadosFormato';
 import { ResultadoProbabilidades } from './resultados/ResultadoProbabilidades';
 import { formatearPuntuacion } from './resultados/resultadoPuntuaciones';
@@ -71,9 +72,11 @@ export function ResultadoNodulo({
   const fecha = partesFechaHora(inferencia.creado_en).completa;
   const nodulos = inferencia.nodulos;
   const duplicado = coincideConNodulo(inferencia, nodulos, nodulo);
-  const textoGlobal = resultadoGlobal.texto.replace(/^IA: /, '').replace(/^IA /i, '');
+  const capitalizar = (texto: string) =>
+    texto.length > 0 ? `${texto[0]!.toLocaleUpperCase('es')}${texto.slice(1)}` : texto;
+  const textoGlobal = capitalizar(resultadoGlobal.texto.replace(/^IA: /, '').replace(/^IA /i, ''));
   const claseNodulo = nodulo
-    ? clasificarResultado(nodulo.clase).texto.replace(/^IA: /, '').replace(/^IA /i, '')
+    ? capitalizar(clasificarResultado(nodulo.clase).texto.replace(/^IA: /, '').replace(/^IA /i, ''))
     : null;
   const contenedor = variante === 'panel' ? 'resultado-inspector' : 'flex min-w-0 flex-col gap-3';
   const TituloPuntuaciones = variante === 'plano' && !mostrarTitulo ? 'h3' : 'h4';
@@ -92,37 +95,34 @@ export function ResultadoNodulo({
       ) : null}
 
       {duplicado ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-semibold text-foreground">
-            Clasificación de IA: {textoGlobal}
-          </span>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-title font-semibold text-foreground">{textoGlobal}</span>
           <span className="text-small text-muted-foreground">1 nódulo detectado</span>
         </div>
       ) : nodulos.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-base font-semibold text-foreground">
-              Clasificación global de IA: {textoGlobal}
-            </span>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            {inferencia.resultado !== 'sin_nodulo' ? (
+              <span className="text-small text-muted-foreground">Resultado global</span>
+            ) : null}
+            <span className="text-title font-semibold text-foreground">{textoGlobal}</span>
             <span className="text-small text-muted-foreground">
               {nodulos.length} {nodulos.length === 1 ? 'nódulo detectado' : 'nódulos detectados'}
             </span>
           </div>
           {inferencia.resultado !== 'sin_nodulo' ? (
             <p className="text-small text-muted-foreground">
-              Puntuación global (clase informada): {formatearPuntuacion(inferencia.confianza)}
+              Puntuación global: {formatearPuntuacion(inferencia.confianza)}
             </p>
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-semibold text-foreground">
-            Clasificación de IA: {textoGlobal}
-          </span>
+        <div className="flex flex-col gap-1">
+          <span className="text-title font-semibold text-foreground">{textoGlobal}</span>
           {inferencia.resultado !== 'sin_nodulo' ? (
-            <span className="text-small text-muted-foreground">
-              Puntuación global (clase informada): {formatearPuntuacion(inferencia.confianza)}
-            </span>
+            <p className="text-small text-muted-foreground">
+              Puntuación global: {formatearPuntuacion(inferencia.confianza)}
+            </p>
           ) : null}
         </div>
       )}
@@ -143,30 +143,18 @@ export function ResultadoNodulo({
       ) : (
         <div className="flex flex-col gap-3">
           {nodulos.length > 1 ? (
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="selector-nodulo">Nódulo</Label>
-              <Select
-                id="selector-nodulo"
-                value={indiceSeleccionado === null ? '' : String(indiceSeleccionado)}
-                onChange={(evento) => onSeleccionarIndice(Number(evento.currentTarget.value))}
-              >
-                {nodulos.map((item) => (
-                  <option key={item.indice} value={item.indice}>
-                    Nódulo {item.indice} ·{' '}
-                    {clasificarResultado(item.clase)
-                      .texto.replace(/^IA: /, '')
-                      .replace(/^IA /i, '')}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <NavegacionNodulo
+              nodulos={nodulos}
+              indiceSeleccionado={indiceSeleccionado}
+              onSeleccionarIndice={onSeleccionarIndice}
+            />
           ) : null}
 
           {nodulo ? (
             <>
               {!duplicado ? (
                 <p className="text-small text-muted-foreground">
-                  Nódulo {nodulo.indice} · clase de IA:{' '}
+                  Nódulo {nodulo.indice} ·{' '}
                   <span className="font-medium text-foreground">{claseNodulo}</span>
                 </p>
               ) : null}
@@ -185,7 +173,7 @@ export function ResultadoNodulo({
       )}
 
       <p className="text-caption text-muted-foreground">
-        Estas puntuaciones no representan riesgo clínico ni constituyen un diagnóstico.
+        La clasificación de IA no constituye un diagnóstico ni estima el riesgo clínico.
       </p>
       {mostrarDetalleTecnico ? (
         <DetalleTecnico

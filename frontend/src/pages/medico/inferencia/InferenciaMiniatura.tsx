@@ -39,10 +39,11 @@ export function InferenciaMiniatura({
           alt=""
           aria-hidden="true"
           draggable={false}
-          className="size-full object-contain"
+          className="inferencia-thumb-imagen"
           onError={() => setFallo(true)}
         />
       )}
+      <span className="inferencia-thumb-etiqueta">Ecografía {posicion}</span>
     </Button>
   );
 }

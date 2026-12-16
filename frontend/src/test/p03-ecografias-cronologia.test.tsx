@@ -232,18 +232,15 @@ describe('P03 ecografías y resultados', () => {
       />,
     );
 
-    const selector = screen.getByRole('combobox', { name: 'Análisis' });
-    const etiquetas = [...selector.querySelectorAll('option')].map(
-      (opcion) => opcion.textContent ?? '',
+    const selector = screen.getByRole('group', { name: 'Ecografías del caso' });
+    const etiquetas = [...selector.querySelectorAll('button')].map(
+      (boton) => boton.textContent ?? '',
     );
     expect(etiquetas.some((etiqueta) => etiqueta.includes('Ecografía 1'))).toBe(true);
     expect(etiquetas.some((etiqueta) => etiqueta.includes('Ecografía 2'))).toBe(true);
     expect(etiquetas.some((etiqueta) => etiqueta.includes('2.4'))).toBe(true);
     expect(etiquetas.join(' ')).not.toMatch(/inferencia-demo|eco-1|eco-2|img-\d/i);
-    expect(screen.getByRole('link', { name: 'Ir a conclusión médica' })).toHaveAttribute(
-      'href',
-      '#conclusion-medica',
-    );
+    expect(screen.queryByRole('link', { name: 'Ir a conclusión médica' })).not.toBeInTheDocument();
   });
 
   it('descarga el informe PDF de la inferencia seleccionada con su nombre explícito', async () => {
@@ -274,9 +271,7 @@ describe('P03 ecografías y resultados', () => {
         onRefrescarImagenes={vi.fn().mockResolvedValue(undefined)}
       />,
     );
-    const boton = screen.getByRole('button', {
-      name: 'Descargar informe de este análisis (PDF)',
-    });
+    const boton = screen.getByRole('button', { name: 'Informe del análisis' });
 
     await user.click(boton);
 

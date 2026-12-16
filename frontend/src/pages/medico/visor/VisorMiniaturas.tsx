@@ -50,9 +50,7 @@ function Miniatura({
           onError={() => setFallo(true)}
         />
       )}
-      <span className="visor-thumb-label">
-        {posicion} · {imagen.formato.toUpperCase()}
-      </span>
+      <span className="visor-thumb-label">Ecografía {posicion}</span>
     </Button>
   );
 }

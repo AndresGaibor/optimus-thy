@@ -69,8 +69,7 @@ afterEach(() => {
 });
 
 describe('visor clínico P02.2', () => {
-  it('solo con Original disponible muestra texto y disponibilidad bajo demanda', async () => {
-    const user = userEvent.setup();
+  it('solo con Original disponible muestra texto sin disponibilidad permanente', () => {
     const noduloUnico = nodulo(1, { x: null, y: null, w: null, h: null });
     render(
       <ResultadoArtefactos
@@ -82,14 +81,10 @@ describe('visor clínico P02.2', () => {
       />,
     );
 
-    expect(screen.queryByLabelText('Vista')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Vista de la ecografía')).not.toBeInTheDocument();
     expect(screen.getByText('Original')).toBeInTheDocument();
     expect(screen.queryByText(/No se puede verificar/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Otras vistas no disponibles' }));
-    expect(
-      screen.getByText('No se puede verificar la ubicación de las marcas del modelo.'),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('No hay un archivo disponible para este análisis.')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Otras vistas no disponibles' })).toBeNull();
   });
 
   it('sin imagen original muestra error explícito y nunca sustituye otro recurso', () => {
@@ -126,7 +121,10 @@ describe('visor clínico P02.2', () => {
       />,
     );
 
-    expect(screen.getByLabelText('Vista')).toHaveValue('superposicion');
+    expect(screen.getByRole('button', { name: 'Superposición' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     rerender(
       <ResultadoArtefactos
@@ -139,7 +137,10 @@ describe('visor clínico P02.2', () => {
       />,
     );
 
-    expect(screen.getByLabelText('Vista')).toHaveValue('original');
+    expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     const aviso = screen.getByText(
       'La vista seleccionada ya no está disponible. Se muestra la imagen original.',
     );
@@ -159,10 +160,8 @@ describe('visor clínico P02.2', () => {
     );
 
     expect(screen.getByText('Original')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Otras vistas no disponibles' }));
-    expect(
-      screen.getByText('No se puede verificar la ubicación de las marcas del modelo.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hallazgos de IA' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No se puede verificar/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -202,32 +201,33 @@ describe('visor clínico P02.2', () => {
       />,
     );
 
-    const selector = screen.getByLabelText('Vista');
-    expect(selector).toHaveValue('superposicion');
-    expect(
-      within(selector)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Original', 'Hallazgos de IA', 'Superposición']);
-    expect(screen.queryByRole('option', { name: 'Máscara' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Contorno' })).not.toBeInTheDocument();
+    const selector = screen.getByRole('group', { name: 'Vista de la ecografía' });
+    expect(within(selector).getAllByRole('button')).toHaveLength(3);
+    expect(within(selector).getByRole('button', { name: 'Original' })).toBeInTheDocument();
+    expect(within(selector).getByRole('button', { name: 'Hallazgos de IA' })).toBeInTheDocument();
+    expect(within(selector).getByRole('button', { name: 'Superposición' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: 'Máscara' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Contorno' })).not.toBeInTheDocument();
     expect(
       screen.getByText('Las marcas forman parte de esta imagen generada por el modelo.'),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
 
-    await user.selectOptions(selector, 'original');
+    await user.click(within(selector).getByRole('button', { name: 'Original' }));
     expect(
       screen.getByText('Imagen original; sin marcas añadidas por este visor.'),
     ).toBeInTheDocument();
 
-    await user.selectOptions(selector, 'hallazgos');
+    await user.click(within(selector).getByRole('button', { name: 'Hallazgos de IA' }));
     expect(screen.getByLabelText('Mostrar cajas de detección')).toBeInTheDocument();
     expect(
       screen.getByText('Marcas del modelo; su ubicación no ha sido validada clínicamente.'),
     ).toBeInTheDocument();
 
-    await user.selectOptions(selector, 'superposicion');
+    await user.click(within(selector).getByRole('button', { name: 'Superposición' }));
     expect(
       screen.getAllByText('Las marcas forman parte de esta imagen generada por el modelo.'),
     ).toHaveLength(1);

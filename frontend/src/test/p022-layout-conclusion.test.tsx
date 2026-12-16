@@ -82,7 +82,7 @@ describe('contexto clínico P02.2', () => {
     );
     expect(screen.queryByLabelText('Caso clínico')).not.toBeInTheDocument();
     expect(screen.getByText('Paciente PAC-0001 · Caso CASO-0001')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Abrir ficha' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver al caso' })).toBeInTheDocument();
 
     rerender(
       <MemoryRouter>
@@ -102,7 +102,7 @@ describe('contexto clínico P02.2', () => {
     expect(within(selector).getByRole('option', { name: /CASO-0002 · / })).toBeInTheDocument();
   });
 
-  it('si falta código de caso muestra Código no disponible y bloquea Abrir ficha', () => {
+  it('si falta código de caso muestra Código no disponible y bloquea Volver al caso', () => {
     render(
       <MemoryRouter>
         <InferenciaContexto
@@ -115,7 +115,7 @@ describe('contexto clínico P02.2', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('Paciente PAC-0001 · Caso Código no disponible')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abrir ficha' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Volver al caso' })).toBeDisabled();
   });
 });
 
@@ -168,7 +168,7 @@ describe('workspace y panel de resultado P02.2', () => {
     expect(screen.queryByText('Análisis de esta ecografía')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Resultado de IA' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conclusión médica' })).toBeInTheDocument();
-    expect(screen.getByText('Completado')).toBeInTheDocument();
+    expect(screen.getByText('Análisis completado')).toBeInTheDocument();
     expect(screen.getByText('10 may 2026, 04:10 · Swin 1.0')).toBeInTheDocument();
     expect(screen.getAllByText(/10 may 2026/)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Nuevo análisis' })).toBeInTheDocument();

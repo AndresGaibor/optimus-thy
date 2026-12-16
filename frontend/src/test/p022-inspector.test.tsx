@@ -58,12 +58,12 @@ describe('inspector P02.2', () => {
       />,
     );
 
-    expect(screen.getByText('Clasificación de IA: benigno')).toBeInTheDocument();
-    expect(screen.queryByText(/Clasificación global de IA/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nódulo 1 · clase de IA/)).not.toBeInTheDocument();
+    expect(screen.getByText('Benigno')).toBeInTheDocument();
+    expect(screen.queryByText(/Resultado global/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nódulo 1 ·/)).not.toBeInTheDocument();
     expect(screen.getByText('Puntuaciones del nódulo 1')).toBeInTheDocument();
     expect(screen.getAllByText('90 %')).toHaveLength(1);
-    expect(screen.queryByText(/Puntuación global \(clase informada\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Puntuación global/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Detalles técnicos' }));
     expect(screen.getByText('Puntuación de la clase global')).toBeInTheDocument();
@@ -80,9 +80,10 @@ describe('inspector P02.2', () => {
       />,
     );
 
-    expect(screen.getByText('Clasificación global de IA: maligno')).toBeInTheDocument();
-    expect(screen.getByText(/Puntuación global \(clase informada\): 83 %/)).toBeInTheDocument();
-    expect(screen.getByText(/Nódulo 1 · clase de IA/)).toBeInTheDocument();
+    expect(screen.getByText('Resultado global')).toBeInTheDocument();
+    expect(screen.getByText('Maligno')).toBeInTheDocument();
+    expect(screen.getByText(/Puntuación global: 83 %/)).toBeInTheDocument();
+    expect(screen.getByText(/Nódulo 1 ·/)).toBeInTheDocument();
     expect(screen.getByText('Puntuaciones del nódulo 1')).toBeInTheDocument();
   });
 
@@ -104,9 +105,7 @@ describe('inspector P02.2', () => {
     expect(screen.getAllByText(/Sin clasificar/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Clasificación.*benigno/i)).not.toBeInTheDocument();
     expect(screen.getAllByText('No disponible')).toHaveLength(2);
-    expect(
-      screen.getByText(/Puntuación global \(clase informada\): No disponible/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Puntuación global: No disponible/)).toBeInTheDocument();
   });
 
   it('sin nódulos usa el texto obligatorio y no inventa 0 %', () => {
@@ -119,7 +118,7 @@ describe('inspector P02.2', () => {
       />,
     );
 
-    expect(screen.getByText('Sin nódulos detectados')).toBeInTheDocument();
+    expect(screen.getAllByText('Sin nódulos detectados').length).toBeGreaterThan(0);
     expect(
       screen.getByText(
         'La IA no detectó nódulos en esta imagen. Esto no confirma ausencia de enfermedad.',

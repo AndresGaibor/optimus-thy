@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import type { NoduloInferencia } from '../../../api/resultados';
 import { ETIQUETAS, urlDe, type TipoArtefacto } from './resultadoArtefactosTipos';
@@ -11,6 +12,18 @@ export function vistaPorDefecto(disponibles: TipoArtefacto[]): TipoArtefacto {
     : 'original';
 }
 
+/** Encuadre SVG común para conservar zoom y desplazamiento al alternar representaciones. */
+export function viewBoxDe(
+  ancho: number,
+  alto: number,
+  zoom: number,
+  pan: { x: number; y: number },
+): string {
+  const anchoVisible = ancho / zoom;
+  const altoVisible = alto / zoom;
+  return `${(ancho - anchoVisible) / 2 - pan.x / zoom} ${(alto - altoVisible) / 2 - pan.y / zoom} ${anchoVisible} ${altoVisible}`;
+}
+
 export const MOTIVO_SIN_GEOMETRIA = 'No se puede verificar la ubicación de las marcas del modelo.';
 export const MOTIVO_SIN_ARCHIVO = 'No hay un archivo disponible para este análisis.';
 export const MOTIVO_SIN_ORIGINAL = 'La imagen original no está disponible para este análisis.';
@@ -18,6 +31,19 @@ export const MOTIVO_TRANSICION =
   'La vista seleccionada ya no está disponible. Se muestra la imagen original.';
 
 export type MotivoErrorImagen = 'carga' | 'permiso' | 'ausente';
+
+export function mensajeErrorCarga(
+  tipo: TipoArtefacto,
+  motivo: MotivoErrorImagen | null | undefined,
+): string {
+  if (motivo === 'permiso') return 'No tienes permiso para ver esta imagen o el enlace expiró.';
+  if (motivo === 'ausente') {
+    return tipo === 'original'
+      ? 'La imagen original ya no está disponible para este análisis.'
+      : 'El recurso ya no está disponible para este análisis.';
+  }
+  return 'No se pudo cargar la imagen. Revisa la conexión e inténtalo de nuevo.';
+}
 
 /** Distingue permiso o enlace expirado, recurso ausente y fallo genérico de carga. */
 export async function clasificarErrorImagen(urlFallida: string): Promise<MotivoErrorImagen> {
@@ -91,4 +117,22 @@ export function textoPieVista(tipo: TipoArtefacto, nodulo: NoduloInferencia | nu
     return indice !== undefined ? `Máscara del nódulo ${indice}.` : 'Máscara del modelo.';
   }
   return indice !== undefined ? `Contorno del nódulo ${indice}.` : 'Contorno del modelo.';
+}
+
+export function manejarNavegacionTeclado(
+  evento: KeyboardEvent<HTMLElement>,
+  onNavegarImagen?: (direccion: -1 | 1) => void,
+) {
+  if (!onNavegarImagen) return;
+  if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
+  const destino = evento.target as HTMLElement;
+  if (
+    destino.closest(
+      'button, input, select, textarea, [role="combobox"], [role="toolbar"], [role="group"]',
+    )
+  ) {
+    return;
+  }
+  evento.preventDefault();
+  onNavegarImagen(evento.key === 'ArrowLeft' ? -1 : 1);
 }
