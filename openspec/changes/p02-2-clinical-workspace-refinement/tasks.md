@@ -22,13 +22,14 @@
 
 ## 3. Visor, disponibilidad y lienzo (02)
 
-- [x] 3.1 Etiquetas cortas «Original», «Hallazgos de IA», «Superposición», «Máscara», «Contorno».
+- [x] 3.1 Etiquetas clínicas cortas «Original», «Hallazgos de IA» y «Superposición», con
+  Superposición por defecto y Original como alternativa; sin Máscara ni Contorno en el selector.
 - [x] 3.2 Solo Original: texto + «Otras vistas no disponibles»; múltiples: selector «Vista» +
   «Disponibilidad de vistas»; motivos precisos en divulgación, sin párrafo concatenado.
 - [x] 3.3 Fallback a Original con anuncio único; error explícito si Original falta; nunca sustituir
   original por otro recurso.
-- [x] 3.4 Toggle de cajas solo en Hallazgos con geometría verificada; copy de superposición, máscara
-  y contorno según regla; footer correcto y sin geometría repetida.
+- [x] 3.4 Toggle de cajas solo en Hallazgos con geometría verificada; copy de superposición según
+  regla; footer correcto y sin geometría repetida.
 - [x] 3.5 Barra del visor con «Ampliar visor» único; lienzo proporcional que aprovecha el espacio sin
   recortar ni deformar (retrato, apaisado, cuadrado); reintento diferenciado original/derivado.
 - [x] 3.6 Verificación: `cd frontend && bunx vitest run --project=app src/test/resultado-artefactos.test.tsx src/test/resultados-visor.test.tsx` y capturas de los cinco estados.

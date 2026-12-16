@@ -870,7 +870,8 @@ async function escenarioE07(): Promise<void> {
   await seleccionarEcografia(page, 1);
   const selector = page.getByLabel('Vista');
   const opciones = await selector.locator('option').allInnerTexts();
-  await page.getByLabel('Nódulo').selectOption('2');
+  const vistaInicial = await selector.inputValue();
+  await page.getByLabel('Nódulo').selectOption('3');
   await esperarListo(page);
   const disponibilidad = page.getByRole('button', { name: 'Disponibilidad de vistas' });
   await disponibilidad.waitFor();
@@ -884,14 +885,14 @@ async function escenarioE07(): Promise<void> {
   verificar(
     'E07',
     'E07-varias-vistas',
-    JSON.stringify(opciones) ===
-      JSON.stringify(['Original', 'Hallazgos de IA', 'Superposición', 'Máscara', 'Contorno']) &&
+    JSON.stringify(opciones) === JSON.stringify(['Original', 'Hallazgos de IA', 'Superposición']) &&
+      vistaInicial === 'superposicion' &&
       estados
         .filter((o) => o.disabled)
         .map((o) => o.texto)
-        .join(',') === 'Máscara,Contorno' &&
+        .join(',') === 'Superposición' &&
       (await disponibilidad.getAttribute('aria-expanded')) === 'true',
-    `opciones=${opciones.join(', ')} estados=${JSON.stringify(estados)}`,
+    `opciones=${opciones.join(', ')} inicial=${vistaInicial} estados=${JSON.stringify(estados)}`,
   );
   await ctx.close();
 }

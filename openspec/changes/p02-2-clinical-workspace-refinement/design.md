@@ -27,15 +27,18 @@ UUID y muestra etiquetas de revisión ambiguas.
 
 ### Visor
 
-- Se conservan los cinco valores internos y las verificaciones de geometría (`cajaEnImagen`,
-  dimensiones coincidentes). Solo cambian etiquetas y presentación.
+- Se conservan los valores internos y las verificaciones de geometría (`cajaEnImagen`, dimensiones
+  coincidentes). El selector clínico solo ofrece Original, Hallazgos de IA y Superposición;
+  Máscara y Contorno permanecen en utilidades internas y detalle técnico, sin ofrecerse al médico.
 - La disponibilidad se calcula una vez en `ResultadoArtefactos`/`ResultadoControles`:
   - Original requiere `imagen.url`.
   - Hallazgos requiere `imagen.url` y geometría verificada (`hayCajas`).
-  - Superposición, Máscara y Contorno requieren la URL del artefacto del nódulo activo.
-- Con una sola vista disponible (Original), se muestra texto «Original» y un acceso
-  «Otras vistas no disponibles» que despliega la lista de motivos. Con más de una vista válida se
-  muestra el selector «Vista» con las cinco opciones y un acceso contiguo «Disponibilidad de vistas».
+  - Superposición requiere la URL del artefacto del nódulo activo.
+- Por defecto se muestra Superposición cuando Original y Superposición están disponibles; si falta
+  Superposición se muestra Original. Con una sola vista disponible (Original), se muestra texto
+  «Original» y un acceso «Otras vistas no disponibles» que despliega la lista de motivos. Con más de
+  una vista válida se muestra el selector «Vista» con las tres opciones clínicas y un acceso contiguo
+  «Disponibilidad de vistas».
 - Si el nódulo o la inferencia cambian y la vista activa deja de estar disponible, se vuelve a
   Original si está disponible y se anuncia una sola vez el mensaje normalizado. Si Original no está
   disponible, se muestra error explícito y no se sustituye por un derivado.

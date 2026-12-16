@@ -2,13 +2,14 @@ import type { ImagenCaso } from '../../../api/imagenes';
 import type { NoduloInferencia } from '../../../api/resultados';
 import { ETIQUETAS, urlDe, type TipoArtefacto } from './resultadoArtefactosTipos';
 
-export const ORDEN_VISTAS: TipoArtefacto[] = [
-  'original',
-  'hallazgos',
-  'superposicion',
-  'mascara',
-  'mgac',
-];
+export const ORDEN_VISTAS: TipoArtefacto[] = ['original', 'hallazgos', 'superposicion'];
+
+/** Superposición es la vista clínica por defecto; Original es la alternativa. */
+export function vistaPorDefecto(disponibles: TipoArtefacto[]): TipoArtefacto {
+  return disponibles.includes('original') && disponibles.includes('superposicion')
+    ? 'superposicion'
+    : 'original';
+}
 
 export const MOTIVO_SIN_GEOMETRIA = 'No se puede verificar la ubicación de las marcas del modelo.';
 export const MOTIVO_SIN_ARCHIVO = 'No hay un archivo disponible para este análisis.';

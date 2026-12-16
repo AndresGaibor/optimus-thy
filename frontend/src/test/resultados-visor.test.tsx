@@ -84,9 +84,7 @@ describe('visor de resultados', () => {
     expect(
       screen.getByText('No se puede verificar la ubicación de las marcas del modelo.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getAllByText('No hay un archivo disponible para este análisis.').length,
-    ).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('No hay un archivo disponible para este análisis.')).toHaveLength(1);
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
   });
 
@@ -107,13 +105,13 @@ describe('visor de resultados', () => {
     const selector = screen.getByLabelText('Vista');
     expect(selector).toHaveValue('original');
     expect(screen.getByRole('option', { name: 'Hallazgos de IA' })).toBeEnabled();
-    expect(screen.getByRole('option', { name: 'Máscara' })).toBeDisabled();
-    expect(screen.getByRole('option', { name: 'Contorno' })).toBeDisabled();
+    expect(screen.getByRole('option', { name: 'Superposición' })).toBeDisabled();
+    expect(screen.queryByRole('option', { name: 'Máscara' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Contorno' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Disponibilidad de vistas' }));
-    expect(screen.getByText('Máscara:')).toBeInTheDocument();
-    expect(
-      screen.getAllByText('No hay un archivo disponible para este análisis.').length,
-    ).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('Superposición:')).toBeInTheDocument();
+    expect(screen.queryByText('Máscara:')).not.toBeInTheDocument();
+    expect(screen.getAllByText('No hay un archivo disponible para este análisis.')).toHaveLength(1);
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
     fireEvent.change(selector, { target: { value: 'hallazgos' } });
     expect(onCambiar).toHaveBeenCalledWith('hallazgos');

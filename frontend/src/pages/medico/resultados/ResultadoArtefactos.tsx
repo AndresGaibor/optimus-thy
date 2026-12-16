@@ -7,7 +7,7 @@ import { ResultadoControles } from './ResultadoControles';
 import { ResultadoAmpliado } from './ResultadoAmpliado';
 import { ResultadoLienzoArtefacto } from './ResultadoLienzoArtefacto';
 import { cajaEnImagen, urlDe, type TipoArtefacto } from './resultadoArtefactosTipos';
-import { disponibilidadDeVistas, MOTIVO_TRANSICION } from './resultadoVistas';
+import { disponibilidadDeVistas, MOTIVO_TRANSICION, vistaPorDefecto } from './resultadoVistas';
 import { useCargaRecurso } from './useCargaRecurso';
 
 interface ResultadoArtefactosProps {
@@ -41,15 +41,7 @@ export function ResultadoArtefactos({
   onRefrescar,
   onRefrescarImagenes,
 }: ResultadoArtefactosProps) {
-  const [tipo, setTipo] = useState<TipoArtefacto>('original');
-  const [mostrarAnotaciones, setMostrarAnotaciones] = useState(true);
-  const [ampliado, setAmpliado] = useState(false);
-  const [errorAmpliado, setErrorAmpliado] = useState(false);
-  const [mensajeVista, setMensajeVista] = useState<string | null>(null);
-
   const identidadImagen = imagen?.id ?? null;
-  const url = urlDe(tipo, imagen, nodulo);
-  const esHallazgos = tipo === 'hallazgos';
   const todos = nodulos ?? (nodulo ? [nodulo] : []);
   const ancho = inferencia.ancho ?? 0;
   const alto = inferencia.alto ?? 0;
@@ -61,7 +53,7 @@ export function ResultadoArtefactos({
     typeof imagen?.ancho === 'number' &&
     Number.isFinite(imagen.ancho) &&
     imagen.ancho > 0 &&
-    typeof imagen.alto === 'number' &&
+    typeof imagen?.alto === 'number' &&
     Number.isFinite(imagen.alto) &&
     imagen.alto > 0;
   const geometriaCompatible =
@@ -69,7 +61,15 @@ export function ResultadoArtefactos({
   const hayCajas = geometriaCompatible && todos.some((item) => cajaEnImagen(item, ancho, alto));
   const { disponibles, motivos } = disponibilidadDeVistas(imagen, nodulo, hayCajas);
   const disponible = (clave: TipoArtefacto) => motivos[clave] === undefined;
-  const originalDisponible = disponibles.includes('original');
+  const vistaInicial = vistaPorDefecto(disponibles);
+  const [tipo, setTipo] = useState<TipoArtefacto>(vistaInicial);
+  const [mostrarAnotaciones, setMostrarAnotaciones] = useState(true);
+  const [ampliado, setAmpliado] = useState(false);
+  const [errorAmpliado, setErrorAmpliado] = useState(false);
+  const [mensajeVista, setMensajeVista] = useState<string | null>(null);
+
+  const url = urlDe(tipo, imagen, nodulo);
+  const esHallazgos = tipo === 'hallazgos';
   const contextoAnterior = useRef({ inferenciaId: inferencia.id, imagenId: identidadImagen });
 
   const carga = useCargaRecurso({
@@ -90,12 +90,12 @@ export function ResultadoArtefactos({
       contextoAnterior.current.imagenId !== identidadImagen;
     contextoAnterior.current = { inferenciaId: inferencia.id, imagenId: identidadImagen };
     if (cambioDeImagenOInferencia) {
-      setTipo('original');
+      setTipo(vistaInicial);
       setMensajeVista(null);
       return;
     }
     if (tipo !== 'original' && !disponible(tipo)) {
-      if (originalDisponible) {
+      if (disponibles.includes('original')) {
         setTipo('original');
         setMensajeVista(MOTIVO_TRANSICION);
       } else {
@@ -104,7 +104,7 @@ export function ResultadoArtefactos({
     }
     // `disponible` se deriva de motivos, url y hayCajas; las identidades cubren el contexto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inferencia.id, identidadImagen, nodulo?.indice, hayCajas, tipo, url, originalDisponible]);
+  }, [inferencia.id, identidadImagen, nodulo?.indice, hayCajas, tipo, url, vistaInicial]);
 
   useEffect(() => {
     setErrorAmpliado(false);

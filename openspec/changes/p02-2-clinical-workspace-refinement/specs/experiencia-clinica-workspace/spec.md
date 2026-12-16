@@ -150,16 +150,32 @@ Aceptar la salida de IA NO SHALL presentarse como diagnóstico.
 
 ### Requirement: Etiquetas y disponibilidad del visor
 
-El visor SHALL presentar las vistas con etiquetas «Original», «Hallazgos de IA», «Superposición»,
-«Máscara» y «Contorno», conservando valores internos y verificaciones de geometría. Si solo Original
-está disponible SHALL mostrar texto y «Otras vistas no disponibles»; con varias vistas SHALL mostrar
-el selector «Vista» y «Disponibilidad de vistas».
+El visor clínico SHALL presentar las vistas con etiquetas «Original», «Hallazgos de IA» y
+«Superposición», conservando valores internos y verificaciones de geometría, sin ofrecer «Máscara» ni
+«Contorno» al médico. Si solo Original está disponible SHALL mostrar texto y «Otras vistas no
+disponibles»; con varias vistas SHALL mostrar el selector «Vista» y «Disponibilidad de vistas».
 
 #### Scenario: Solo Original disponible
 
 - **WHEN** la imagen original existe pero no hay geometría ni artefactos derivados
 - **THEN** se muestra «Original» y «Otras vistas no disponibles»
 - **AND** no aparece un selector con una única opción útil
+
+#### Scenario: Varias vistas clínicas
+
+- **WHEN** el resultado tiene Original y Superposición disponibles
+- **THEN** el selector «Vista» ofrece «Original», «Hallazgos de IA» y «Superposición»
+- **AND** no ofrece «Máscara» ni «Contorno»
+
+### Requirement: Vista inicial del visor clínico
+
+El visor clínico SHALL mostrar «Superposición» por defecto cuando esté disponible junto con
+«Original»; si falta Superposición SHALL mostrar «Original».
+
+#### Scenario: Superposición ausente
+
+- **WHEN** el resultado no tiene superposición pero sí Original
+- **THEN** el visor muestra «Original» por defecto
 
 ### Requirement: Motivos y transición del visor
 
@@ -170,7 +186,7 @@ disponible. Se muestra la imagen original.». Si Original falta SHALL mostrar er
 
 #### Scenario: Cambio de nódulo sin artefacto
 
-- **WHEN** estaba activa Máscara y el nódulo seleccionado no tiene máscara
+- **WHEN** estaba activa Superposición y el nódulo seleccionado no tiene superposición
 - **THEN** el visor vuelve a Original
 - **AND** anuncia una sola vez «La vista seleccionada ya no está disponible. Se muestra la imagen original.»
 

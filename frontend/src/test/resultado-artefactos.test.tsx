@@ -89,7 +89,7 @@ describe('ResultadoArtefactos', () => {
     expect(onRefrescar).not.toHaveBeenCalled();
   });
 
-  it('reintenta la máscara solo con el refresco de resultados', async () => {
+  it('reintenta la superposición solo con el refresco de resultados', async () => {
     const user = userEvent.setup();
     const onRefrescar = vi.fn(async () => {});
     const onRefrescarImagenes = vi.fn(async () => {});
@@ -103,8 +103,8 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista'), 'mascara');
-    fireEvent.error(screen.getByRole('img', { name: 'Máscara del nódulo 1' }));
+    expect(screen.getByLabelText('Vista')).toHaveValue('superposicion');
+    fireEvent.error(screen.getByRole('img', { name: 'Superposición generada por el modelo' }));
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
 
     await waitFor(() => expect(onRefrescar).toHaveBeenCalledTimes(1));
@@ -130,7 +130,6 @@ describe('ResultadoArtefactos', () => {
   });
 
   it('descarta el error anterior al cambiar de nódulo', async () => {
-    const user = userEvent.setup();
     const onRefrescar = vi.fn(async () => {});
     const onRefrescarImagenes = vi.fn(async () => {});
     const { rerender } = render(
@@ -143,8 +142,7 @@ describe('ResultadoArtefactos', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista'), 'mascara');
-    fireEvent.error(screen.getByRole('img', { name: 'Máscara del nódulo 1' }));
+    fireEvent.error(screen.getByRole('img', { name: 'Superposición generada por el modelo' }));
     expect(screen.getByText(/No se pudo cargar la imagen/)).toBeInTheDocument();
 
     rerender(
@@ -160,9 +158,8 @@ describe('ResultadoArtefactos', () => {
     await waitFor(() =>
       expect(screen.queryByText(/No se pudo cargar la imagen/)).not.toBeInTheDocument(),
     );
-    expect(screen.getByRole('img', { name: 'Máscara del nódulo 2' })).toHaveAttribute(
-      'src',
-      NODULO_2.artefactos.mascara_url,
-    );
+    expect(
+      screen.getByRole('img', { name: 'Superposición generada por el modelo' }),
+    ).toHaveAttribute('src', NODULO_2.artefactos.superposicion_url);
   });
 });

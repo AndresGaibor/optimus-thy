@@ -512,12 +512,13 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
 
   const selector = page.getByLabel('Vista');
   const opciones = await selector.locator('option').allInnerTexts();
+  const vistaInicial = await selector.inputValue();
   verificar(
     'P022-13',
-    JSON.stringify(opciones) ===
-      JSON.stringify(['Original', 'Hallazgos de IA', 'Superposición', 'Máscara', 'Contorno']) &&
+    JSON.stringify(opciones) === JSON.stringify(['Original', 'Hallazgos de IA', 'Superposición']) &&
+      vistaInicial === 'superposicion' &&
       !opciones.some((o) => /SVG|PNG|artefacto|geometría/i.test(o)),
-    `opciones del selector: ${opciones.join(', ')}`,
+    `opciones del selector: ${opciones.join(', ')}; vista inicial: ${vistaInicial}`,
   );
 
   const historial = page.getByLabel('Historial de análisis');
@@ -546,7 +547,7 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
   await esperarListo(page);
 
   const noduloSelect = page.getByLabel('Nódulo');
-  await noduloSelect.selectOption('2');
+  await noduloSelect.selectOption('3');
   await esperarListo(page);
   const estadoOpciones = await page
     .getByLabel('Vista')
@@ -570,7 +571,7 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
       estadoOpciones
         .filter((o) => o.disabled)
         .map((o) => o.texto)
-        .join(',') === 'Máscara,Contorno' &&
+        .join(',') === 'Superposición' &&
       (await page
         .getByRole('button', { name: 'Disponibilidad de vistas' })
         .getAttribute('aria-expanded')) === 'true',
@@ -580,17 +581,16 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
     'P022-16',
     listaDispo.some(
       (t) =>
-        t.includes('Máscara:') && t.includes('No hay un archivo disponible para este análisis.'),
-    ) &&
-      listaDispo.some((t) => t.includes('Contorno:')) &&
-      !detalleDispo.includes('No hay un archivo disponible'),
+        t.includes('Superposición:') &&
+        t.includes('No hay un archivo disponible para este análisis.'),
+    ) && !detalleDispo.includes('No hay un archivo disponible'),
     `motivos en divulgación separada: ${listaDispo.join(' | ')}`,
   );
 
   await noduloSelect.selectOption('1');
-  await page.getByLabel('Vista').selectOption('mascara');
-  await page.getByRole('img', { name: 'Máscara del nódulo 1' }).waitFor();
-  await noduloSelect.selectOption('2');
+  await page.getByLabel('Vista').selectOption('superposicion');
+  await page.getByRole('img', { name: 'Superposición generada por el modelo' }).waitFor();
+  await noduloSelect.selectOption('3');
   await page.getByLabel('Vista').waitFor();
   const estadoTrasCambio = await page.getByLabel('Vista').inputValue();
   const mensajeTransicion = await page
@@ -602,7 +602,7 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
   verificar(
     'P022-22',
     estadoTrasCambio === 'original' && mensajeTransicion === 1 && mensajeTransicionRol === 'status',
-    `al cambiar a nódulo sin máscara vuelve a original y anuncia una vez (${mensajeTransicionRol})`,
+    `al cambiar a nódulo sin superposición vuelve a original y anuncia una vez (${mensajeTransicionRol})`,
   );
 
   await noduloSelect.selectOption('1');
@@ -636,17 +636,16 @@ async function correrAxe(page: Page): Promise<{ ok: boolean; detalle: string }> 
     'Mostrar cajas de detección aparece solo en Hallazgos',
   );
 
-  // Superposición and mask contextual footers.
+  // Superposición contextual footer and no technical views for clinicians.
   const pieSuperposicion = await page
     .getByText('Las marcas forman parte de esta imagen generada por el modelo.')
     .count();
-  await page.getByLabel('Vista').selectOption('mascara');
-  await page.getByRole('img', { name: 'Máscara del nódulo 1' }).waitFor();
-  const pieMascara = await page.getByText('Máscara del nódulo 1.').count();
+  const opcionesMascara = await selector.locator('option[value="mascara"]').count();
+  const opcionesMgac = await selector.locator('option[value="mgac"]').count();
   verificar(
     'P022-21',
-    pieSuperposicion === 1 && pieMascara === 1,
-    'pie contextual de superposición una vez y máscara con nódulo activo',
+    pieSuperposicion === 1 && opcionesMascara === 0 && opcionesMgac === 0,
+    'pie contextual de superposición una vez y sin vistas técnicas de máscara o contorno',
   );
 
   // Footer original and no geometry repetition.

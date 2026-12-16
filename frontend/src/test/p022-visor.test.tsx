@@ -89,9 +89,7 @@ describe('visor clínico P02.2', () => {
     expect(
       screen.getByText('No se puede verificar la ubicación de las marcas del modelo.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getAllByText('No hay un archivo disponible para este análisis.').length,
-    ).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('No hay un archivo disponible para este análisis.')).toHaveLength(1);
   });
 
   it('sin imagen original muestra error explícito y nunca sustituye otro recurso', () => {
@@ -114,7 +112,6 @@ describe('visor clínico P02.2', () => {
   });
 
   it('al cambiar de nódulo sin artefacto vuelve a Original y anuncia la transición una vez', async () => {
-    const user = userEvent.setup();
     const conArtefactos = nodulo(1, undefined, true);
     const sinArtefactos = nodulo(2);
     const inf = inferencia([conArtefactos, sinArtefactos]);
@@ -129,8 +126,7 @@ describe('visor clínico P02.2', () => {
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Vista'), 'mascara');
-    expect(screen.getByLabelText('Vista')).toHaveValue('mascara');
+    expect(screen.getByLabelText('Vista')).toHaveValue('superposicion');
 
     rerender(
       <ResultadoArtefactos
@@ -193,7 +189,7 @@ describe('visor clínico P02.2', () => {
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
   });
 
-  it('muestra las cinco etiquetas cortas, pie contextual y cajas solo en Hallazgos', async () => {
+  it('usa Superposición por defecto, ofrece Original y conserva las cajas solo en Hallazgos', async () => {
     const user = userEvent.setup();
     const unico = nodulo(1, undefined, true);
     render(
@@ -207,15 +203,23 @@ describe('visor clínico P02.2', () => {
     );
 
     const selector = screen.getByLabelText('Vista');
+    expect(selector).toHaveValue('superposicion');
     expect(
       within(selector)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Original', 'Hallazgos de IA', 'Superposición', 'Máscara', 'Contorno']);
+    ).toEqual(['Original', 'Hallazgos de IA', 'Superposición']);
+    expect(screen.queryByRole('option', { name: 'Máscara' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Contorno' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Las marcas forman parte de esta imagen generada por el modelo.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
+
+    await user.selectOptions(selector, 'original');
     expect(
       screen.getByText('Imagen original; sin marcas añadidas por este visor.'),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
 
     await user.selectOptions(selector, 'hallazgos');
     expect(screen.getByLabelText('Mostrar cajas de detección')).toBeInTheDocument();
@@ -228,10 +232,5 @@ describe('visor clínico P02.2', () => {
       screen.getAllByText('Las marcas forman parte de esta imagen generada por el modelo.'),
     ).toHaveLength(1);
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
-
-    await user.selectOptions(selector, 'mascara');
-    expect(screen.getByRole('img', { name: 'Máscara del nódulo 1' })).toBeInTheDocument();
-    expect(screen.getByText('Máscara del nódulo 1.')).toBeInTheDocument();
-    expect(screen.queryByText(/imagen original; sin marcas/i)).not.toBeInTheDocument();
   });
 });

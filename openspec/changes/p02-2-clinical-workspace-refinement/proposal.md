@@ -23,10 +23,12 @@ oscurece los estados reales de correlación y disponibilidad.
   duplicidad global/nódulo, copy clínico corto, puntuaciones sin reinterpretación, aviso de límites
   visible y detalles técnicos plegables con IDs completos, parámetros, disponibilidad de recursos y
   botones de copia accesibles.
-- Visor con etiquetas cortas (Original, Hallazgos de IA, Superposición, Máscara, Contorno), sin
-  selector inútil cuando solo hay Original, detalle de disponibilidad bajo demanda con motivos
-  precisos, una sola acción «Ampliar visor» en la barra, lienzo proporcional que aprovecha el área
-  útil sin recortar ni deformar evidencia, y transición anunciada al perder una representación.
+- Visor con etiquetas clínicas cortas (Original, Hallazgos de IA y Superposición), Superposición
+  preseleccionada cuando está disponible y Original como alternativa, sin vistas técnicas de
+  Máscara y Contorno en el selector médico, sin selector inútil cuando solo hay Original, detalle
+  de disponibilidad bajo demanda con motivos precisos, una sola acción «Ampliar visor» en la barra,
+  lienzo proporcional que aprovecha el área útil sin recortar ni deformar evidencia, y transición
+  anunciada al perder una representación.
 - Conclusión médica sin UUID permanentes: estado legible, decisión «Aceptado / Corregido /
   Descartado», fecha, observaciones solo si existen, y verificación de contexto en el diálogo
   mediante referencias legibles con IDs completos accesibles en un detalle técnico expandible.
