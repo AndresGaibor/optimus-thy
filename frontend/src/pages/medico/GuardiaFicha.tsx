@@ -3,6 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Callout, Dialog } from '../../design-system';
 import { useFichaContext } from './FichaContext';
 
+interface EstadoHistorial {
+  idx?: number;
+}
+
 /** Intercepta cambios de pestaña, enlaces, historial y salida del navegador si el borrador está sucio. */
 export function GuardiaFicha() {
   const ficha = useFichaContext();
@@ -10,15 +14,20 @@ export function GuardiaFicha() {
   const location = useLocation();
   const urlActual = `${location.pathname}${location.search}${location.hash}`;
   const urlActualRef = useRef(urlActual);
+  const indiceRef = useRef<number | null>(null);
+  const ignorarPopRef = useRef(false);
 
   useEffect(() => {
     urlActualRef.current = urlActual;
+    const indice = (window.history.state as EstadoHistorial | null)?.idx;
+    if (typeof indice === 'number') indiceRef.current = indice;
   }, [urlActual]);
 
   useEffect(() => {
     if (!ficha.dirty) return;
     const advertir = (evento: BeforeUnloadEvent) => {
       evento.preventDefault();
+      evento.returnValue = '';
     };
     window.addEventListener('beforeunload', advertir);
     return () => window.removeEventListener('beforeunload', advertir);
@@ -59,9 +68,28 @@ export function GuardiaFicha() {
     };
 
     const interceptarHistorial = (evento: PopStateEvent) => {
+      if (ignorarPopRef.current) {
+        ignorarPopRef.current = false;
+        evento.stopImmediatePropagation();
+        return;
+      }
       const destino = new URL(window.location.href);
-      window.history.pushState(window.history.state, '', urlActualRef.current);
+      const destinoIdx = (evento.state as EstadoHistorial | null)?.idx;
+      const actualIdx = indiceRef.current;
       evento.stopImmediatePropagation();
+      if (
+        typeof destinoIdx === 'number' &&
+        actualIdx !== null &&
+        destinoIdx !== actualIdx &&
+        typeof window.history.go === 'function'
+      ) {
+        // Vuelve a la entrada actual sin truncar el historial hacia adelante.
+        const delta = destinoIdx - actualIdx;
+        ignorarPopRef.current = true;
+        window.history.go(-delta);
+      } else {
+        window.history.pushState(window.history.state, '', urlActualRef.current);
+      }
       ficha.solicitarNavegacion(() => {
         navigate(`${destino.pathname}${destino.search}${destino.hash}`);
       });

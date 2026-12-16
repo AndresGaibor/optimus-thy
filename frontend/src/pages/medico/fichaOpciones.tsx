@@ -65,6 +65,7 @@ export const ESTADOS_MALIGNIDAD = [
 ] as const;
 
 interface OpcionSelectProps {
+  id?: string;
   etiqueta: string;
   valor: string;
   opciones: ReadonlyArray<{ valor: string; texto: string }>;
@@ -74,6 +75,7 @@ interface OpcionSelectProps {
 }
 
 export function OpcionSelect({
+  id,
   etiqueta,
   valor,
   opciones,
@@ -84,6 +86,7 @@ export function OpcionSelect({
   return (
     <Field label={etiqueta}>
       <Select
+        id={id}
         value={valor}
         onChange={(evento) => onCambiar(evento.target.value)}
         disabled={deshabilitado}

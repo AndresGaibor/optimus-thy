@@ -85,7 +85,8 @@ describe('exportación de datos del paciente', () => {
     const user = userEvent.setup();
     montarCaso();
 
-    await user.click(await screen.findByRole('button', { name: /Exportar datos del paciente/i }));
+    await user.click(await screen.findByRole('button', { name: 'Acciones del caso' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Exportar datos del paciente/i }));
     const dialogo = await screen.findByRole('dialog', { name: 'Exportar datos del paciente' });
     await user.selectOptions(within(dialogo).getByLabelText('Formato de exportación'), 'csv');
     expect(within(dialogo).getByText(/puede contener datos personales/i)).toBeInTheDocument();
@@ -131,7 +132,8 @@ describe('exportación de datos del paciente', () => {
     const user = userEvent.setup();
     montarCaso();
 
-    await user.click(await screen.findByRole('button', { name: /Exportar datos del paciente/i }));
+    await user.click(await screen.findByRole('button', { name: 'Acciones del caso' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Exportar datos del paciente/i }));
     await user.click(await screen.findByRole('button', { name: 'Confirmar y descargar' }));
 
     expect(
@@ -140,9 +142,14 @@ describe('exportación de datos del paciente', () => {
   });
   it('deshabilita la exportación cuando falta el permiso', async () => {
     permisosSesion.permisos = [];
+    const user = userEvent.setup();
     montarCaso();
 
-    const boton = await screen.findByRole('button', { name: /Exportar datos del paciente/i });
-    expect(boton).toBeDisabled();
+    await user.click(await screen.findByRole('button', { name: 'Acciones del caso' }));
+    const opcion = await screen.findByRole('menuitem', {
+      name: /Exportar datos del paciente/i,
+    });
+    expect(opcion).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

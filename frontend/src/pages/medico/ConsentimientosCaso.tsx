@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
   Badge,
@@ -15,7 +15,7 @@ import {
   TableRow,
 } from '../../design-system';
 import type { Consentimiento } from '../../api/consentimientos';
-import { ConsentimientoDialog } from './ConsentimientoDialog';
+import { ConsentimientoDialog, type IncertidumbreConsentimiento } from './ConsentimientoDialog';
 import { RevocarConsentimientoDialog } from './RevocarConsentimientoDialog';
 import { FINALIDADES } from './casoUtils';
 import { formatearFecha } from './formato';
@@ -40,7 +40,26 @@ export function ConsentimientosCaso({
 }: ConsentimientosCasoProps) {
   const [registrando, setRegistrando] = useState(false);
   const [revocando, setRevocando] = useState<Consentimiento | null>(null);
+  const [incertidumbre, setIncertidumbre] = useState<
+    (IncertidumbreConsentimiento & { idsPrevios: string[] }) | null
+  >(null);
+  const idsPreviosRef = useRef<string[]>([]);
   const verificado = !cargando && !error;
+  useEffect(() => {
+    if (!incertidumbre || cargando || error) return;
+    const confirmado = consentimientos.some(
+      (consentimiento) =>
+        !incertidumbre.idsPrevios.includes(consentimiento.id) &&
+        consentimiento.vigente &&
+        consentimiento.base_legal === incertidumbre.baseLegal &&
+        consentimiento.version_texto === incertidumbre.versionTexto,
+    );
+    if (confirmado) setIncertidumbre(null);
+  }, [consentimientos, cargando, error, incertidumbre]);
+  const abrirRegistro = () => {
+    idsPreviosRef.current = consentimientos.map((consentimiento) => consentimiento.id);
+    setRegistrando(true);
+  };
   const tieneAtencion =
     verificado &&
     consentimientos.some(
@@ -64,7 +83,7 @@ export function ConsentimientosCaso({
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-foreground">Consentimientos</h2>
-              <Button disabled={!verificado} onClick={() => setRegistrando(true)}>
+              <Button disabled={!verificado} onClick={abrirRegistro}>
                 <Plus aria-hidden="true" className="size-4" />
                 Registrar consentimiento
               </Button>
@@ -163,6 +182,17 @@ export function ConsentimientosCaso({
         casoId={casoId}
         onAbiertoChange={setRegistrando}
         onRegistrado={onCambio}
+        incertidumbre={
+          incertidumbre
+            ? {
+                baseLegal: incertidumbre.baseLegal,
+                versionTexto: incertidumbre.versionTexto,
+              }
+            : null
+        }
+        onIncertidumbre={(datos) =>
+          setIncertidumbre(datos ? { ...datos, idsPrevios: [...idsPreviosRef.current] } : null)
+        }
       />
       <RevocarConsentimientoDialog
         consentimiento={revocando}

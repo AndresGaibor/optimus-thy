@@ -30,6 +30,10 @@ import type { EscenarioApi } from './handlers';
 type Demorar = () => Promise<void>;
 type RespuestaError = (escenario: EscenarioApi, detalle: string) => Response | null;
 
+function fichaTransicion(estado: EstadoFicha, cambios: Partial<EstadoFicha>): EstadoFicha {
+  return { ...estado, ...cambios, version_actual: (estado.version_actual ?? 0) + 1 };
+}
+
 /**
  * Identificadores reservados a la demo del workspace clínico.
  *
@@ -481,13 +485,11 @@ export function crearHandlersClinicos(
       await demorar();
       const casoId = segmentoDeCaso(request.url);
       if (!CASOS_DEMO.has(casoId) && !casosCreados.has(casoId)) return undefined;
-      const estado = fichaInicial(casoId);
-      const siguiente: EstadoFicha = {
-        ...estado,
+      const siguiente = fichaTransicion(fichaInicial(casoId), {
         cerrada_en: '2026-12-15T17:00:00Z',
         cerrada_por_id: 'usr-flujo-demo',
         cerrada_por_nombre: 'Médica Demo',
-      };
+      });
       fichas.set(casoId, siguiente);
       return HttpResponse.json(siguiente);
     }),
@@ -497,13 +499,11 @@ export function crearHandlersClinicos(
       await demorar();
       const casoId = segmentoDeCaso(request.url);
       if (!CASOS_DEMO.has(casoId) && !casosCreados.has(casoId)) return undefined;
-      const estado = fichaInicial(casoId);
-      const siguiente: EstadoFicha = {
-        ...estado,
+      const siguiente = fichaTransicion(fichaInicial(casoId), {
         cerrada_en: null,
         cerrada_por_id: null,
         cerrada_por_nombre: null,
-      };
+      });
       fichas.set(casoId, siguiente);
       return HttpResponse.json(siguiente);
     }),

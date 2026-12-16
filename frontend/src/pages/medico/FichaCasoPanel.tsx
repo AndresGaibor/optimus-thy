@@ -1,27 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Callout, Dialog, DialogClose, Spinner } from '../../design-system';
+import { Button, Callout, Spinner } from '../../design-system';
 import type { VersionFicha } from '../../api/fichas';
 import { DetalleVersionFicha } from './DetalleVersionFicha';
+import { DialogoAccionFicha } from './DialogoAccionFicha';
 import { FichaContextProvider, useFichaContext, useFichaContextOpcional } from './FichaContext';
 import { FormularioFicha } from './FormularioFicha';
 import { HistorialFichaTabla } from './HistorialFichaTabla';
 import { finDeFicha } from './fichaEstado';
 import { construirCambios, validarFormularioFicha } from './fichaFormulario';
 import { useEstadoFicha, type AccionFicha } from './useEstadoFicha';
-
-const TITULO: Record<AccionFicha, string> = {
-  cerrar: 'Cerrar ficha clínica',
-  reabrir: 'Reabrir ficha clínica',
-};
-const CONFIRMAR: Record<AccionFicha, string> = {
-  cerrar: 'Confirmar cierre',
-  reabrir: 'Confirmar reapertura',
-};
-const CONSECUENCIA: Record<AccionFicha, string> = {
-  cerrar:
-    'Mientras la ficha esté cerrada no se podrán registrar cambios. Podrás reabrirla si hace falta corregir algo.',
-  reabrir: 'Al reabrirla vuelven a permitirse cambios y queda constancia de quién lo hizo.',
-};
 
 /** Panel de estado, borrador e historial de la ficha clínica del caso. */
 export function FichaCasoPanel({ casoId, codigoCaso }: { casoId: string; codigoCaso: string }) {
@@ -79,25 +66,36 @@ function PanelConContexto({ casoId, codigoCaso }: { casoId: string; codigoCaso: 
           ? 'Cerrada'
           : 'Abierta';
 
+  const resolverResultadoAccion = (
+    resultado: Awaited<ReturnType<typeof ficha.ejecutar>>,
+  ): boolean => {
+    if (resultado.ok) {
+      setAccion(null);
+      return true;
+    }
+    if (resultado.conflicto && resultado.estado) {
+      contexto.actualizarBaseline(resultado.estado.ficha);
+    }
+    return false;
+  };
+
   const confirmar = async () => {
     if (!accion || (accion === 'cerrar' && contexto.dirty)) return;
-    if (await ficha.ejecutar(accion)) setAccion(null);
+    resolverResultadoAccion(await ficha.ejecutar(accion));
   };
 
   const guardarYCerrar = async () => {
     const resultado = await guardarBorrador();
     if (!resultado.ok) return;
-    if (await ficha.ejecutar('cerrar')) setAccion(null);
+    resolverResultadoAccion(await ficha.ejecutar('cerrar'));
   };
 
   const descartarYCerrar = async () => {
-    if (await ficha.ejecutar('cerrar')) {
+    const resultado = await ficha.ejecutar('cerrar');
+    if (resolverResultadoAccion(resultado)) {
       contexto.descartar();
-      setAccion(null);
     }
   };
-
-  const accionCierreSucia = accion === 'cerrar' && contexto.dirty;
 
   return (
     <section className="flex flex-col gap-6">
@@ -181,75 +179,21 @@ function PanelConContexto({ casoId, codigoCaso }: { casoId: string; codigoCaso: 
         onVerVersion={setVersion}
       />
 
-      <Dialog
-        open={accion !== null}
+      <DialogoAccionFicha
+        accion={accion}
+        codigoCaso={codigoCaso}
+        estadoVisible={estadoVisible}
+        errorAccion={ficha.errorAccion}
+        errorGuardado={ficha.errorGuardado}
+        procesando={ficha.procesando}
+        dirty={contexto.dirty}
         onOpenChange={(abierto) => {
-          if (!abierto && !ficha.procesando) setAccion(null);
+          if (!abierto) setAccion(null);
         }}
-        title={accion ? TITULO[accion] : ''}
-        description={
-          accionCierreSucia
-            ? 'La ficha tiene cambios sin guardar. Guarda y cierra, descártalos y cierra, o continúa editando.'
-            : accion
-              ? CONSECUENCIA[accion]
-              : undefined
-        }
-        footer={
-          accionCierreSucia ? (
-            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <DialogClose asChild>
-                <Button variant="secondary" disabled={ficha.procesando}>
-                  Cancelar
-                </Button>
-              </DialogClose>
-              <Button
-                variant="secondary"
-                onClick={() => void descartarYCerrar()}
-                loading={ficha.procesando}
-              >
-                Descartar cambios y cerrar
-              </Button>
-              <Button onClick={() => void guardarYCerrar()} loading={ficha.procesando}>
-                Guardar y cerrar
-              </Button>
-            </div>
-          ) : (
-            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <DialogClose asChild>
-                <Button variant="secondary" disabled={ficha.procesando}>
-                  Cancelar
-                </Button>
-              </DialogClose>
-              <Button onClick={() => void confirmar()} loading={ficha.procesando}>
-                {accion ? CONFIRMAR[accion] : ''}
-              </Button>
-            </div>
-          )
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {ficha.errorAccion ? (
-            <Callout tone="danger" role="alert">
-              {ficha.errorAccion}
-            </Callout>
-          ) : null}
-          {ficha.errorGuardado && accionCierreSucia ? (
-            <Callout tone="danger" role="alert">
-              {ficha.errorGuardado}
-            </Callout>
-          ) : null}
-          <dl className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <dt className="text-small text-muted-foreground">Caso</dt>
-              <dd className="text-sm font-medium text-foreground">{codigoCaso}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-small text-muted-foreground">Estado actual</dt>
-              <dd className="text-sm text-foreground">{estadoVisible}</dd>
-            </div>
-          </dl>
-        </div>
-      </Dialog>
+        onConfirmar={() => void confirmar()}
+        onGuardarYCerrar={() => void guardarYCerrar()}
+        onDescartarYCerrar={() => void descartarYCerrar()}
+      />
       <DetalleVersionFicha version={version} onCerrar={() => setVersion(null)} />
     </section>
   );

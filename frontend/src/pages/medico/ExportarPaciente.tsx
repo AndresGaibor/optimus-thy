@@ -10,6 +10,8 @@ import { Button, Callout, Dialog, DialogClose, Select } from '../../design-syste
 interface Props {
   pacienteId: string;
   deshabilitado?: boolean;
+  /** Abierto controlado; si se omite, el componente gestiona su disparador y estado. */
+  abierto?: boolean;
   onError: (mensaje: string | null) => void;
   onDialogoAbiertoChange?: (abierto: boolean) => void;
 }
@@ -18,14 +20,17 @@ interface Props {
 export function ExportarPaciente({
   pacienteId,
   deshabilitado = false,
+  abierto: abiertoControlado,
   onError,
   onDialogoAbiertoChange,
 }: Props) {
   const [formato, setFormato] = useState<FormatoExportacionPaciente>('json');
-  const [abierto, setAbierto] = useState(false);
+  const [abiertoInterno, setAbiertoInterno] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
   const puedeExportar = usePermisosSesion().includes('paciente.leer');
+  const controlado = abiertoControlado !== undefined;
+  const abierto = controlado ? abiertoControlado : abiertoInterno;
 
   const exportar = async () => {
     if (exportando || sinPermiso || deshabilitado) return;
@@ -45,7 +50,7 @@ export function ExportarPaciente({
   };
 
   const cambiarAbierto = (siguiente: boolean) => {
-    setAbierto(siguiente);
+    if (!controlado) setAbiertoInterno(siguiente);
     onDialogoAbiertoChange?.(siguiente);
   };
 
@@ -53,26 +58,32 @@ export function ExportarPaciente({
 
   return (
     <>
-      <span
-        {...(sinPermiso ? { title: 'No tienes permiso para exportar datos del paciente.' } : {})}
-      >
-        <Button
-          variant="outline"
-          aria-label="Exportar datos del paciente"
-          disabled={sinPermiso || deshabilitado}
-          onClick={() => {
-            setError(null);
-            onError(null);
-            cambiarAbierto(true);
-          }}
-        >
-          <Download aria-hidden="true" className="size-4" />
-          Exportar datos del paciente
-        </Button>
-      </span>
-      {sinPermiso ? (
-        <span className="sr-only">No tienes permiso para exportar datos del paciente.</span>
-      ) : null}
+      {controlado ? null : (
+        <>
+          <span
+            {...(sinPermiso
+              ? { title: 'No tienes permiso para exportar datos del paciente.' }
+              : {})}
+          >
+            <Button
+              variant="outline"
+              aria-label="Exportar datos del paciente"
+              disabled={sinPermiso || deshabilitado}
+              onClick={() => {
+                setError(null);
+                onError(null);
+                cambiarAbierto(true);
+              }}
+            >
+              <Download aria-hidden="true" className="size-4" />
+              Exportar datos del paciente
+            </Button>
+          </span>
+          {sinPermiso ? (
+            <span className="sr-only">No tienes permiso para exportar datos del paciente.</span>
+          ) : null}
+        </>
+      )}
       <Dialog
         open={abierto}
         onOpenChange={cambiarAbierto}

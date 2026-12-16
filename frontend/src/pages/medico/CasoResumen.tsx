@@ -20,8 +20,8 @@ function cantidad(valor: number | undefined, cargando: boolean, error: string | 
 /**
  * Conteos reales del caso en una sola banda compacta.
  *
- * Sustituye a la banda de tarjetas: los tres conteos se leen de un vistazo y no
- * repiten la altura de un `MetricStrip` antes de la navegación local.
+ * Se integra en el encabezado del caso: los conteos se leen de un vistazo sin
+ * repetir la altura de una tarjeta independiente antes de la navegación local.
  */
 export function CasoResumen({
   caso,
@@ -52,26 +52,26 @@ export function CasoResumen({
   ];
 
   return (
-    <section aria-label="Resumen del caso" className="rounded-card border border-border bg-surface">
-      <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+    <section aria-label="Resumen del caso">
+      <dl className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {conteos.map((conteo) => {
           const Icono = conteo.icono;
           return (
-            <div key={conteo.clave} className="flex min-w-0 flex-col gap-1 px-4 py-3">
-              <dt className="flex items-center gap-1.5 text-small text-muted-foreground">
+            <div key={conteo.clave} className="flex min-w-0 items-center gap-2 text-small">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
                 <Icono aria-hidden="true" className="size-3.5" />
-                {conteo.titulo}
+                {conteo.titulo}:
               </dt>
-              <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <dd className="min-w-0">
                 {conteo.href ? (
                   <Link
-                    className="text-lg font-semibold tabular-nums text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-7 items-center font-semibold tabular-nums text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     to={conteo.href}
                   >
                     {conteo.etiqueta}
                   </Link>
                 ) : (
-                  <span className="text-lg font-semibold tabular-nums text-foreground">
+                  <span className="font-semibold tabular-nums text-foreground">
                     {conteo.etiqueta}
                   </span>
                 )}

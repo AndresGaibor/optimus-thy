@@ -3,10 +3,9 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Button, Callout, Spinner, Tabs, TabsContent } from '../../design-system';
 import { CasoAvisos } from './CasoAvisos';
 import { CasoEcografias } from './CasoEcografias';
-import { CasoEncabezado } from './CasoEncabezado';
+import { CasoEncabezadoConResumen } from './CasoEncabezadoConResumen';
 import { CasoNavegacion } from './CasoNavegacion';
 import { normalizarTab } from './casoUtils';
-import { CasoResumen } from './CasoResumen';
 import { ConsentimientosCaso } from './ConsentimientosCaso';
 import { CronologiaCaso } from './CronologiaCaso';
 import { FichaCasoPanel } from './FichaCasoPanel';
@@ -87,13 +86,10 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
   return (
     <section className="space-y-4">
       <GuardiaFicha />
-      <CasoEncabezado
+      <CasoEncabezadoConResumen
         caso={datosCaso}
         errorExportacion={errorExportacion}
         onErrorExportacion={setErrorExportacion}
-      />
-      <CasoResumen
-        caso={datosCaso}
         cargandoCaso={caso.cargandoCaso}
         errorCaso={caso.errorCaso}
         cantidadResultados={caso.resultados.length}

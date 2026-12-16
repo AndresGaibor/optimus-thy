@@ -73,9 +73,16 @@ export function ResultadosDelCaso({
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="resultados-del-caso">
-      <h2 id="resultados-del-caso" className="text-lg font-semibold">
-        Resultados del caso
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="resultados-del-caso" className="text-lg font-semibold">
+          Resultados del caso
+        </h2>
+        {!invalida && seleccionada ? (
+          <Button asChild variant="link" size="sm">
+            <a href="#conclusion-medica">Ir a conclusión médica</a>
+          </Button>
+        ) : null}
+      </div>
 
       {invalida ? (
         <Callout tone="warning" title="Análisis solicitado no disponible">

@@ -233,6 +233,10 @@ describe('P03 ecografías y resultados', () => {
     expect(etiquetas.some((etiqueta) => etiqueta.includes('Ecografía 2'))).toBe(true);
     expect(etiquetas.some((etiqueta) => etiqueta.includes('2.4'))).toBe(true);
     expect(etiquetas.join(' ')).not.toMatch(/inferencia-demo|eco-1|eco-2|img-\d/i);
+    expect(screen.getByRole('link', { name: 'Ir a conclusión médica' })).toHaveAttribute(
+      'href',
+      '#conclusion-medica',
+    );
   });
 
   it('descarga el informe PDF de la inferencia seleccionada con su nombre explícito', async () => {
@@ -377,6 +381,95 @@ describe('P03 consentimientos', () => {
         .getAllByRole('button', { name: 'Cerrar' })
         .every((boton) => boton.hasAttribute('disabled') === false),
     ).toBe(true);
+  });
+
+  it('conserva la incertidumbre al cerrar y reabrir y exige actualizar antes de reintentar', async () => {
+    const user = userEvent.setup();
+    crear.mockRejectedValueOnce(
+      new ErrorMutacionConsentimiento('incierta', 'No se pudo confirmar el registro.'),
+    );
+    const onCambio = vi.fn().mockResolvedValue(undefined);
+    montarConsentimientos([], { onCambio });
+
+    await user.click(screen.getByRole('button', { name: 'Registrar consentimiento' }));
+    let dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/^Finalidad/), 'atencion_de_salud');
+    await user.type(within(dialog).getByLabelText(/^Versión del texto firmado/), '2026.2');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar consentimiento' }));
+    expect(
+      await within(dialog).findByText(/No se pudo confirmar si el consentimiento se registró/i),
+    ).toBeInTheDocument();
+    expect(crear).toHaveBeenCalledTimes(1);
+
+    const cerrarInicial = within(dialog).getAllByRole('button', { name: 'Cerrar' });
+    await user.click(cerrarInicial[cerrarInicial.length - 1]!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Registrar consentimiento' }));
+    dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(/No se pudo confirmar si el consentimiento se registró/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/^Finalidad/)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/^Versión del texto firmado/)).toHaveValue('2026.2');
+    expect(
+      within(dialog).queryByRole('button', { name: 'Registrar consentimiento' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Reintentar registro' }),
+    ).not.toBeInTheDocument();
+
+    const llamadasPrevias = onCambio.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Actualizar estado' }));
+    await waitFor(() => expect(onCambio.mock.calls.length).toBe(llamadasPrevias + 1));
+    const reintentar = await within(dialog).findByRole('button', {
+      name: 'Reintentar registro',
+    });
+    expect(reintentar).toBeEnabled();
+    await user.click(reintentar);
+    expect(within(dialog).getByLabelText(/^Finalidad/)).toBeEnabled();
+    expect(crear).toHaveBeenCalledTimes(1);
+  });
+
+  it('trata como registrado el consentimiento incierto cuando aparece en la lista actualizada', async () => {
+    const user = userEvent.setup();
+    crear.mockRejectedValueOnce(
+      new ErrorMutacionConsentimiento('incierta', 'No se pudo confirmar el registro.'),
+    );
+    const { rerender } = render(
+      <ConsentimientosCaso
+        casoId="caso-demo"
+        consentimientos={[]}
+        cargando={false}
+        error={null}
+        onReintentar={vi.fn()}
+        onCambio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Registrar consentimiento' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/^Finalidad/), 'atencion_de_salud');
+    await user.type(within(dialog).getByLabelText(/^Versión del texto firmado/), '2026.2');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar consentimiento' }));
+    await within(dialog).findByText(/No se pudo confirmar si el consentimiento se registró/i);
+
+    rerender(
+      <ConsentimientosCaso
+        casoId="caso-demo"
+        consentimientos={[consentimiento('cons-nuevo', { version_texto: '2026.2' })]}
+        cargando={false}
+        error={null}
+        onReintentar={vi.fn()}
+        onCambio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(
+      await within(dialog).findByText(/ya aparece registrado en la lista/i),
+    ).toBeInTheDocument();
+    expect(crear).toHaveBeenCalledTimes(1);
   });
 
   it('libera actualizar y cerrar tras una revocación incierta', async () => {

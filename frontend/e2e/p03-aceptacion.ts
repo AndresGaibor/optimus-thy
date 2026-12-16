@@ -42,6 +42,14 @@ const errores: { escenario: string; texto: string }[] = [];
 const solicitudes: { escenario: string; metodo: string; ruta: string; estado: number }[] = [];
 const axeResultados: Array<{ escenario: string; violaciones: number; detalle: string[] }> = [];
 const lineasLog: string[] = [];
+
+async function abrirExportacionPaciente(page: Page) {
+  await page.getByRole('button', { name: 'Acciones del caso' }).click();
+  await page.getByRole('menuitem', { name: /Exportar datos del paciente/i }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Exportar datos del paciente' });
+  await dialogo.waitFor();
+  return dialogo;
+}
 const notaZoom =
   'viewport CSS 720x450 con deviceScaleFactor 2 equivale a reflow/zoom 200%; no es zoom nativo del navegador';
 
@@ -391,6 +399,26 @@ async function irCaso(page: Page, ruta: string, _tema: Tema): Promise<void> {
   });
   const texto = await page.locator('body').innerText();
   verificar(
+    'P031-A01',
+    texto.includes('Caso clínico') &&
+      texto.includes('PAC-0001') &&
+      texto.includes('CASO-0001') &&
+      (await page.getByRole('button', { name: 'Ver identidad' }).isVisible()) &&
+      (await page.getByRole('button', { name: 'Acciones del caso' }).isVisible()),
+    'Encabezado compacto con identidad autorizada visible y acciones secundarias agrupadas',
+  );
+  await page.getByRole('button', { name: 'Ver identidad' }).click();
+  const dialogoIdentidad = page.getByRole('dialog', { name: 'Identidad del paciente' });
+  await dialogoIdentidad.waitFor();
+  verificar(
+    'P031-A02',
+    (await dialogoIdentidad.getByText('PAC-0001').isVisible()) &&
+      (await dialogoIdentidad.getByRole('button', { name: 'Cancelar' }).isVisible()),
+    'Acceso autorizado a identidad abre el diálogo de contexto existente y puede cerrarse',
+  );
+  await dialogoIdentidad.getByRole('button', { name: 'Cancelar' }).click();
+  await dialogoIdentidad.waitFor({ state: 'detached' });
+  verificar(
     'P03-A09',
     !/Caso CASO-/i.test(texto) &&
       texto.includes('PAC-0001') &&
@@ -421,10 +449,14 @@ async function irCaso(page: Page, ruta: string, _tema: Tema): Promise<void> {
     'Sin desborde horizontal del documento en 1440x900',
   );
 
-  // A12: exportación separada con alcance y confirmación
-  await page.getByRole('button', { name: 'Exportar datos del paciente' }).click();
-  const dialogoExport = page.getByRole('dialog', { name: 'Exportar datos del paciente' });
-  await dialogoExport.waitFor();
+  // A12/A7: exportación separada en acciones secundarias con alcance y confirmación
+  verificar(
+    'P031-A07',
+    (await page.getByRole('button', { name: 'Exportar datos del paciente' }).count()) === 0 &&
+      (await page.getByRole('button', { name: 'Acciones del caso' }).isVisible()),
+    'Exportación trasladada a Acciones del caso y fuera de la barra principal',
+  );
+  const dialogoExport = await abrirExportacionPaciente(page);
   const textoExport = await dialogoExport.innerText();
   await capturar(page, 'exportar-paciente--1440x900--claro', 'claro', { html: true });
   verificar(
@@ -476,6 +508,14 @@ async function irCaso(page: Page, ruta: string, _tema: Tema): Promise<void> {
   await esperarCaso(page, 'resultados');
   await capturar(page, 'resultados--1440x900--claro', 'claro', { html: true });
   const textoResultados = await page.locator('body').innerText();
+  const enlaceConclusion = page.getByRole('link', { name: 'Ir a conclusión médica' });
+  verificar(
+    'P031-A08',
+    (await enlaceConclusion.isVisible()) &&
+      (await enlaceConclusion.getAttribute('href')) === '#conclusion-medica' &&
+      (await page.locator('#conclusion-medica').count()) === 1,
+    'Acceso directo a la conclusión médica desde Resultados del caso sin duplicar el flujo P02.3',
+  );
   verificar(
     'P03-C09',
     !UUID.test(textoResultados) &&
@@ -565,6 +605,27 @@ async function irCaso(page: Page, ruta: string, _tema: Tema): Promise<void> {
   const guardar = page.getByRole('button', { name: 'Guardar cambios' });
   const edadInputs = await page.locator('input[value="46"], input[aria-label*="Edad"]').count();
   const fechasMax = (medidasFicha.fechaMaxima as string[]) ?? [];
+  const disciplinas = page.locator('details[id^="ficha-"]');
+  const totalSecciones = await disciplinas.count();
+  const laboratorio = page.locator('#ficha-laboratorio');
+  const abiertoAntes = (await laboratorio.getAttribute('open')) !== null;
+  await laboratorio.locator('summary').click();
+  const cerrado = (await laboratorio.getAttribute('open')) === null;
+  await laboratorio.locator('summary').click();
+  const reabierto = (await laboratorio.getAttribute('open')) !== null;
+  verificar(
+    'P031-A03',
+    totalSecciones === 4 && abiertoAntes && cerrado && reabierto,
+    'Cuatro secciones plegables independientes con Disclosure nativo y estado preservado',
+  );
+  const pieGuardar = page.locator('form > div.sticky');
+  verificar(
+    'P031-A04',
+    (await pieGuardar.getByText('Sin cambios pendientes.').isVisible()) &&
+      (await pieGuardar.getByRole('button', { name: 'Guardar cambios' }).isVisible()) &&
+      (await pieGuardar.evaluate((el) => getComputedStyle(el).position)) === 'sticky',
+    'Acción de guardar e indicador de cambios permanecen visibles en pie adhesivo',
+  );
   verificar(
     'P03-B01',
     textoFicha.includes('Estado: Abierta') &&
@@ -622,6 +683,12 @@ async function irCaso(page: Page, ruta: string, _tema: Tema): Promise<void> {
   await page.getByText('Hay campos por corregir').waitFor();
   const guardarInvalido = await guardar.isDisabled();
   await capturar(page, 'ficha-validacion--1440x900--claro', 'claro', { html: true });
+  verificar(
+    'P031-A05',
+    (await page.evaluate(() => document.activeElement?.id)) === 'ficha-cie10' &&
+      (await page.locator('#ficha-diagnostico').getAttribute('open')) !== null,
+    'Error de validación abre la sección correspondiente y enfoca el primer campo inválido',
+  );
   verificar(
     'P03-B02',
     guardarInvalido &&
@@ -832,9 +899,14 @@ for (const tema of ['claro', 'oscuro'] as const) {
     vigilar(page, `matriz-${ancho}x${alto}-${tema}`);
     await irCaso(page, '/medico/casos/demo', tema);
     await esperarCaso(page, 'ecografias');
-    const medidas = await capturar(page, `caso-ecografias--${ancho}x${alto}--${tema}`, tema, {
-      fullPage: true,
-    });
+    const medidas = await capturar(
+      page,
+      `matriz-caso-ecografias--${ancho}x${alto}--${tema}`,
+      tema,
+      {
+        fullPage: true,
+      },
+    );
     const documento = medidas.documento as { overflowX: boolean; h: number };
     const encabezado = medidas.encabezado as { visible: boolean; bottom: number } | null;
     const tabs = medidas.tabs as Array<{ texto: string; selected: boolean }>;
@@ -848,7 +920,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
     );
     await page.getByRole('tab', { name: 'Ficha clínica' }).click();
     await esperarCaso(page, 'ficha');
-    const medidasFicha = await capturar(page, `ficha--${ancho}x${alto}--${tema}`, tema, {
+    const medidasFicha = await capturar(page, `matriz-ficha--${ancho}x${alto}--${tema}`, tema, {
       fullPage: true,
     });
     const docFicha = medidasFicha.documento as { overflowX: boolean };
@@ -856,6 +928,20 @@ for (const tema of ['claro', 'oscuro'] as const) {
       `P03-E01-ficha-${ancho}x${alto}-${tema}`,
       !docFicha.overflowX,
       `Ficha a ${ancho}x${alto} ${tema}: sin desborde horizontal`,
+    );
+    await page.getByRole('tab', { name: 'Resultados' }).click();
+    await esperarCaso(page, 'resultados');
+    const medidasResultados = await capturar(
+      page,
+      `matriz-resultados--${ancho}x${alto}--${tema}`,
+      tema,
+      { fullPage: true },
+    );
+    const docResultados = medidasResultados.documento as { overflowX: boolean };
+    verificar(
+      `P031-D19-resultados-${ancho}x${alto}-${tema}`,
+      !docResultados.overflowX,
+      `Resultados a ${ancho}x${alto} ${tema}: captura única sin desborde horizontal`,
     );
     await ctx.close();
   }
@@ -873,20 +959,18 @@ for (const tema of ['claro', 'oscuro'] as const) {
   });
   const doc = medidas.documento as { overflowX: boolean };
   verificar('P03-E03-zoom', !doc.overflowX, `${notaZoom}; sin desborde horizontal del documento`);
-  await page.getByRole('button', { name: 'Exportar datos del paciente' }).click();
-  const dialogo = page.getByRole('dialog', { name: 'Exportar datos del paciente' });
-  await dialogo.waitFor();
+  const dialogo = await abrirExportacionPaciente(page);
   const focoDentro = (await medir(page)).focoEnDialogo === true;
   await page.keyboard.press('Escape');
   await dialogo.waitFor({ state: 'detached' });
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(150);
   const focoDevuelto = await page.evaluate(() => {
     const activo = document.activeElement as HTMLElement | null;
     return activo?.getAttribute('aria-label') ?? activo?.textContent?.trim().slice(0, 80) ?? '';
   });
   verificar(
     'P03-E03-foco',
-    focoDentro && focoDevuelto.includes('Exportar datos del paciente'),
+    focoDentro && focoDevuelto.includes('Acciones del caso'),
     `Foco dentro del diálogo y devuelto al disparador tras Escape (${focoDevuelto})`,
   );
   log(`Foco tras cerrar diálogo: ${focoDevuelto}`);

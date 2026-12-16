@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
@@ -248,6 +248,7 @@ describe('integridad de ficha clínica', () => {
     renderFicha();
 
     expect(await screen.findByText(/La categoría registrada .* no coincide/)).toBeInTheDocument();
+    expect(screen.getByText(/pendiente de validación clínica/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Categoría TI-RADS registrada')).toHaveValue('TR4');
     expect(screen.getByLabelText('Puntaje calculado')).toHaveValue('7');
   });
@@ -420,6 +421,151 @@ describe('integridad de ficha clínica', () => {
     const resumen = screen.getByRole('alert', { name: 'Hay campos por corregir' });
     expect(resumen).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+  });
+
+  it('mantiene secciones plegables independientes sin perder borrador ni solicitar red', async () => {
+    const user = userEvent.setup();
+    renderFicha();
+    const tsh = await screen.findByLabelText('Valor de TSH');
+    await user.clear(tsh);
+    await user.type(tsh, '3.5');
+
+    const llamadasGet = get.mock.calls.length;
+    const llamadasPatch = patch.mock.calls.length;
+    const laboratorio = document.getElementById('ficha-laboratorio')!;
+    const diagnostico = document.getElementById('ficha-diagnostico')!;
+    expect(laboratorio).toHaveAttribute('open');
+    expect(diagnostico).toHaveAttribute('open');
+
+    await user.click(within(laboratorio).getByText('Laboratorio'));
+    expect(laboratorio).not.toHaveAttribute('open');
+    expect(diagnostico).toHaveAttribute('open');
+    expect(screen.getByText('Hay cambios sin guardar.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled();
+    expect(screen.getByLabelText('Valor de TSH')).toHaveValue(3.5);
+
+    await user.click(screen.getByRole('button', { name: 'Citología y diagnóstico' }));
+    expect(diagnostico).toHaveAttribute('open');
+    await user.click(within(diagnostico).getByText('Citología y diagnóstico'));
+    expect(diagnostico).not.toHaveAttribute('open');
+    await user.click(screen.getByRole('button', { name: 'Citología y diagnóstico' }));
+    expect(diagnostico).toHaveAttribute('open');
+
+    expect(get).toHaveBeenCalledTimes(llamadasGet);
+    expect(patch).toHaveBeenCalledTimes(llamadasPatch);
+    expect(screen.getByLabelText('Valor de TSH')).toHaveValue(3.5);
+  });
+
+  it('abre la sección con error local y enfoca el primer campo inválido', async () => {
+    const user = userEvent.setup();
+    renderFicha();
+    const tsh = await screen.findByLabelText('Valor de TSH');
+    const laboratorio = document.getElementById('ficha-laboratorio')!;
+    await user.click(within(laboratorio).getByText('Laboratorio'));
+    expect(laboratorio).not.toHaveAttribute('open');
+
+    fireEvent.change(tsh, { target: { value: '-1' } });
+
+    await waitFor(() => expect(laboratorio).toHaveAttribute('open'));
+    await waitFor(() => expect(document.activeElement).toBe(tsh));
+    expect(screen.getAllByText(/ingresa un valor numérico/i).length).toBeGreaterThan(0);
+  });
+
+  it('abre la sección y enfoca el campo ante un error de validación del servidor', async () => {
+    respuestasPatch.push(
+      errorRespuesta(
+        422,
+        'validation_error',
+        'estado de malignidad: se requiere Bethesda V o VI o histopatología maligna para maligno.',
+      ),
+    );
+    const user = userEvent.setup();
+    renderFicha();
+    const select = await screen.findByLabelText('Estado de malignidad del nódulo');
+    await user.selectOptions(select, 'maligno');
+    const diagnostico = document.getElementById('ficha-diagnostico')!;
+    await user.click(within(diagnostico).getByText('Citología y diagnóstico'));
+    expect(diagnostico).not.toHaveAttribute('open');
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => expect(diagnostico).toHaveAttribute('open'));
+    await waitFor(() => expect(document.activeElement).toBe(select));
+    expect(screen.getByText(/se requiere Bethesda V o VI/)).toBeInTheDocument();
+  });
+
+  it('reconcilia PATCH incierto con decimales normalizados y listas sin orden', async () => {
+    respuestasPatch.push(errorRespuesta(500, 'internal_error', 'Respuesta incierta'));
+    const user = userEvent.setup();
+    renderFicha();
+    respuestasEstado.push({
+      ...estadoBase,
+      version_actual: 3,
+      ficha: {
+        ...fichaBase,
+        tsh: '3.500',
+        focos_ecogenicos: ['puntiformes', 'macrocalcificaciones'],
+      },
+    });
+    const tsh = await screen.findByLabelText('Valor de TSH');
+    await user.clear(tsh);
+    await user.type(tsh, '3.5');
+    await user.click(screen.getByLabelText('Focos puntiformes'));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByText(/Ficha guardada/)).toBeInTheDocument();
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Valor de TSH')).toHaveValue(3.5);
+  });
+
+  it('reconcilia PATCH incierto no aplicado actualizando baseline sin perder el borrador', async () => {
+    respuestasPatch.push(errorRespuesta(500, 'internal_error', 'Respuesta incierta'));
+    const user = userEvent.setup();
+    renderFicha();
+    respuestasEstado.push({
+      ...estadoBase,
+      version_actual: 3,
+      ficha: { ...fichaBase, tsh: '2.500' },
+    });
+    const tsh = await screen.findByLabelText('Valor de TSH');
+    await user.clear(tsh);
+    await user.type(tsh, '3.5');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(
+      await screen.findByText(/No pudimos confirmar que los cambios se aplicaron/i),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Valor de TSH')).toHaveValue(3.5);
+    expect(patch).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    expect(cuerposPatch[1]).toEqual({ tsh: '3.5', version_esperada: 3 });
+  });
+
+  it('no descarta el borrador ni cierra si el cierre devuelve conflicto de versión', async () => {
+    post.mockResolvedValueOnce(
+      errorRespuesta(409, 'version_conflict', 'La ficha cambió en otra sesión.'),
+    );
+    const user = userEvent.setup();
+    renderFicha();
+    const tsh = await screen.findByLabelText('Valor de TSH');
+    respuestasEstado.push({
+      ...estadoBase,
+      version_actual: 3,
+      ficha: { ...fichaBase, tsh: '4.100' },
+    });
+    await user.clear(tsh);
+    await user.type(tsh, '3.5');
+    await user.click(screen.getByRole('button', { name: 'Cerrar ficha' }));
+    await user.click(screen.getByRole('button', { name: 'Descartar cambios y cerrar' }));
+
+    expect(await screen.findByText(/La ficha cambió en otra sesión/i)).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/casos/{caso_id}/ficha/cerrar', {
+      params: { path: { caso_id: 'caso-1' }, query: { version_esperada: 2 } },
+    });
+    expect(screen.getByRole('dialog', { name: 'Cerrar ficha clínica' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Valor de TSH')).toHaveValue(3.5);
   });
 
   it('envía version_esperada y conserva status y mensaje de error de la API', async () => {

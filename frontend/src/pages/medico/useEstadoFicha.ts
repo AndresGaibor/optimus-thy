@@ -6,37 +6,18 @@ import {
   reabrirFicha,
   type CambiosFicha,
   type EstadoFicha,
-  type Ficha,
 } from '../../api/fichas';
+import {
+  cambiosConfirmados,
+  esConflictoVersion,
+  mensajeConflictoVersion,
+  type ResultadoAccionFicha,
+  type ResultadoOperacionFicha,
+} from './fichaReconciliacion';
 import { useCargaFicha } from './useCargaFicha';
 
 export type AccionFicha = 'cerrar' | 'reabrir';
-
-export interface ResultadoOperacionFicha {
-  ok: boolean;
-  mensaje: string;
-  estado?: EstadoFicha;
-  conflicto?: boolean;
-}
-
-function cambiosConfirmados(ficha: Ficha | null, cambios: CambiosFicha): boolean {
-  if (ficha === null) return false;
-  for (const [campo, esperado] of Object.entries(cambios)) {
-    const actual: unknown = Reflect.get(ficha, campo);
-    if (Array.isArray(esperado)) {
-      if (
-        !Array.isArray(actual) ||
-        actual.length !== esperado.length ||
-        !esperado.every((valor) => actual.includes(valor))
-      ) {
-        return false;
-      }
-    } else if ((actual ?? null) !== esperado) {
-      return false;
-    }
-  }
-  return true;
-}
+export type { ResultadoAccionFicha, ResultadoOperacionFicha };
 
 /** Estado, historial y acciones de la ficha, con mutaciones y lecturas independientes. */
 export function useEstadoFicha(casoId: string) {
@@ -46,39 +27,56 @@ export function useEstadoFicha(casoId: string) {
   const [exitoGuardado, setExitoGuardado] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
   const operando = useRef(false);
-  const { setEstado, estado, cargarHistorial } = carga;
-
+  const { setEstado, estado, cargarHistorial, cargarEstado } = carga;
   useEffect(() => {
     setErrorAccion(null);
     setErrorGuardado(null);
     setExitoGuardado(null);
   }, [casoId]);
-
   const ejecutar = useCallback(
-    async (accion: AccionFicha): Promise<boolean> => {
-      if (operando.current || !estado) return false;
+    async (accion: AccionFicha): Promise<ResultadoAccionFicha> => {
+      if (operando.current || !estado) return { ok: false };
       operando.current = true;
       setProcesando(true);
       setErrorAccion(null);
       try {
         const siguiente =
-          accion === 'cerrar' ? await cerrarFicha(casoId) : await reabrirFicha(casoId);
+          accion === 'cerrar'
+            ? await cerrarFicha(casoId, estado.version_actual)
+            : await reabrirFicha(casoId, estado.version_actual);
         setEstado(siguiente);
         await cargarHistorial();
-        return true;
-      } catch {
+        return { ok: true, estado: siguiente };
+      } catch (fallo) {
+        if (esConflictoVersion(fallo)) {
+          let actualizado: EstadoFicha | undefined;
+          try {
+            actualizado = await obtenerEstadoFicha(casoId);
+            setEstado(actualizado);
+          } catch {
+            await cargarEstado();
+          }
+          setErrorAccion(
+            'La ficha cambió en otra sesión. Se actualizó el estado; revisa antes de volver a intentarlo.',
+          );
+          return {
+            ok: false,
+            conflicto: true,
+            ...(actualizado ? { estado: actualizado } : {}),
+          };
+        }
         setErrorAccion(
           accion === 'cerrar'
             ? 'No se pudo cerrar la ficha clínica.'
             : 'No se pudo reabrir la ficha clínica.',
         );
-        return false;
+        return { ok: false };
       } finally {
         operando.current = false;
         setProcesando(false);
       }
     },
-    [cargarHistorial, casoId, estado, setEstado],
+    [cargarEstado, cargarHistorial, casoId, estado, setEstado],
   );
 
   const guardar = useCallback(
@@ -89,7 +87,6 @@ export function useEstadoFicha(casoId: string) {
       if (Object.keys(cambios).length === 0) {
         return { ok: false, mensaje: 'No hay cambios que guardar.' };
       }
-
       operando.current = true;
       setProcesando(true);
       setErrorGuardado(null);
@@ -104,11 +101,9 @@ export function useEstadoFicha(casoId: string) {
             estadoConfirmado = await obtenerEstadoFicha(casoId);
             setEstado(estadoConfirmado);
           } catch {
-            await carga.cargarEstado();
+            await cargarEstado();
           }
-          const mensaje = estadoConfirmado
-            ? 'Conflicto de versión: se recargó el estado actual. Revisa tus cambios antes de volver a guardar.'
-            : 'Conflicto de versión: no pudimos actualizar el estado actual. Tus cambios se conservan.';
+          const mensaje = mensajeConflictoVersion(estadoConfirmado);
           setErrorGuardado(mensaje);
           return {
             ok: false,
@@ -117,17 +112,21 @@ export function useEstadoFicha(casoId: string) {
             ...(estadoConfirmado ? { estado: estadoConfirmado } : {}),
           };
         } else if (resultado.status === 0 || resultado.status >= 500) {
+          let reconciliado: EstadoFicha | null = null;
           try {
-            const reconciliado = await obtenerEstadoFicha(casoId);
-            if (cambiosConfirmados(reconciliado.ficha, cambios)) {
-              estadoConfirmado = reconciliado;
-            } else {
-              setEstado(reconciliado);
-            }
+            reconciliado = await obtenerEstadoFicha(casoId);
           } catch {
             // La mutación no se puede afirmar sin lectura de reconciliación.
           }
-          if (!estadoConfirmado) {
+          if (reconciliado && cambiosConfirmados(reconciliado.ficha, cambios)) {
+            estadoConfirmado = reconciliado;
+          } else if (reconciliado) {
+            setEstado(reconciliado);
+            const mensaje =
+              'No pudimos confirmar que los cambios se aplicaron; se recargó el estado actual. Revisa tu borrador antes de reintentar.';
+            setErrorGuardado(mensaje);
+            return { ok: false, mensaje, conflicto: true, estado: reconciliado };
+          } else {
             const mensaje =
               'No pudimos confirmar si se guardaron los cambios. El borrador se conserva; revisa el estado antes de reintentar.';
             setErrorGuardado(mensaje);
@@ -157,7 +156,7 @@ export function useEstadoFicha(casoId: string) {
         setProcesando(false);
       }
     },
-    [carga.cargarEstado, cargarHistorial, casoId, estado, setEstado],
+    [cargarEstado, cargarHistorial, casoId, estado, setEstado],
   );
 
   const reintentarHistorial = useCallback(async () => {

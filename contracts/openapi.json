@@ -245,6 +245,22 @@
               "format": "uuid",
               "title": "Caso Id"
             }
+          },
+          {
+            "name": "version_esperada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version Esperada"
+            }
           }
         ],
         "responses": {
@@ -292,6 +308,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Caso Id"
+            }
+          },
+          {
+            "name": "version_esperada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version Esperada"
             }
           }
         ],

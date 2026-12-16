@@ -24,6 +24,18 @@ export type ResultadoGuardadoFicha =
   | { ok: true; estado: EstadoFicha }
   | { ok: false; status: number; mensaje: string; codigo?: string };
 
+/** Error tipado de cierre/reapertura para distinguir conflictos de versión. */
+export class ErrorOperacionFicha extends Error {
+  constructor(
+    readonly status: number,
+    readonly codigo: string | undefined,
+    mensaje: string,
+  ) {
+    super(mensaje);
+    this.name = 'ErrorOperacionFicha';
+  }
+}
+
 function mensajeDelServidor(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
   const detalle = (error as Record<string, unknown>).error;
@@ -89,18 +101,36 @@ export async function actualizarFicha(
   }
 }
 
-export async function cerrarFicha(casoId: string): Promise<EstadoFicha> {
-  const { data, error } = await client.POST('/casos/{caso_id}/ficha/cerrar', {
-    params: { path: { caso_id: casoId } },
+export async function cerrarFicha(casoId: string, versionEsperada?: number): Promise<EstadoFicha> {
+  const { data, error, response } = await client.POST('/casos/{caso_id}/ficha/cerrar', {
+    params: {
+      path: { caso_id: casoId },
+      ...(versionEsperada === undefined ? {} : { query: { version_esperada: versionEsperada } }),
+    },
   });
-  if (error || !data) throw new Error('No se pudo cerrar la ficha.');
+  if (error || !data) {
+    throw new ErrorOperacionFicha(
+      response?.status ?? 0,
+      codigoDelServidor(error),
+      mensajeDelServidor(error) ?? 'No se pudo cerrar la ficha.',
+    );
+  }
   return data as EstadoFicha;
 }
 
-export async function reabrirFicha(casoId: string): Promise<EstadoFicha> {
-  const { data, error } = await client.POST('/casos/{caso_id}/ficha/reabrir', {
-    params: { path: { caso_id: casoId } },
+export async function reabrirFicha(casoId: string, versionEsperada?: number): Promise<EstadoFicha> {
+  const { data, error, response } = await client.POST('/casos/{caso_id}/ficha/reabrir', {
+    params: {
+      path: { caso_id: casoId },
+      ...(versionEsperada === undefined ? {} : { query: { version_esperada: versionEsperada } }),
+    },
   });
-  if (error || !data) throw new Error('No se pudo reabrir la ficha.');
+  if (error || !data) {
+    throw new ErrorOperacionFicha(
+      response?.status ?? 0,
+      codigoDelServidor(error),
+      mensajeDelServidor(error) ?? 'No se pudo reabrir la ficha.',
+    );
+  }
   return data as EstadoFicha;
 }

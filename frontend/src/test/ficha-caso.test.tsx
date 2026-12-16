@@ -128,7 +128,7 @@ describe('panel de ficha del caso', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirmar cierre' }));
 
-    await waitFor(() => expect(cerrar).toHaveBeenCalledWith('caso-1'));
+    await waitFor(() => expect(cerrar).toHaveBeenCalledWith('caso-1', 2));
     expect(await screen.findByText('Cerrada')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Reabrir ficha' })).toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe('panel de ficha del caso', () => {
     expect(screen.getByRole('dialog', { name: 'Reabrir ficha clínica' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirmar reapertura' }));
 
-    await waitFor(() => expect(reabrir).toHaveBeenCalledWith('caso-1'));
+    await waitFor(() => expect(reabrir).toHaveBeenCalledWith('caso-1', 2));
     expect(await screen.findByRole('button', { name: 'Cerrar ficha' })).toBeInTheDocument();
   });
 

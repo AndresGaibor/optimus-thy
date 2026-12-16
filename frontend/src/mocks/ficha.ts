@@ -89,6 +89,7 @@ export function crearHandlersFicha(escenario: EscenarioApi = 'ok') {
     http.post(RUTAS.cerrar, () => {
       estado = {
         ...estado,
+        version_actual: estado.version_actual + 1,
         cerrada_en: '2026-12-09T10:00:00Z',
         cerrada_por_id: 'u-demo',
         cerrada_por_nombre: 'Equipo médico',
@@ -98,6 +99,7 @@ export function crearHandlersFicha(escenario: EscenarioApi = 'ok') {
     http.post(RUTAS.reabrir, () => {
       estado = {
         ...estado,
+        version_actual: estado.version_actual + 1,
         cerrada_en: null,
         cerrada_por_id: null,
         cerrada_por_nombre: null,

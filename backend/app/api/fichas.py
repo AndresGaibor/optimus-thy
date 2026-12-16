@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func
@@ -53,6 +53,15 @@ FOCOS_ADMITIDOS: tuple[str, ...] = (
     "puntiformes",
     "macrocalcificaciones",
     "calcificaciones_perifericas",
+)
+
+#: Características de las que depende el puntaje TI-RADS derivado.
+CAMPOS_TIRADS: tuple[str, ...] = (
+    "composicion_nodulo",
+    "ecogenicidad",
+    "forma_nodulo",
+    "margenes_nodulo",
+    "focos_ecogenicos",
 )
 
 #: Resultado diagnóstico de referencia y estado de malignidad del nódulo.
@@ -388,9 +397,32 @@ def _ficha_out(ficha: FichaClinica, caso: Caso) -> FichaOut:
 
 
 def _version_actual(db: Session, caso_id: uuid.UUID) -> int:
-    return (
+    version_clinica = (
         db.query(func.max(FichaVersion.version)).filter(FichaVersion.caso_id == caso_id).scalar()
         or 0
+    )
+    transiciones = (
+        db.query(FichaClinica.transiciones_version).filter(FichaClinica.caso_id == caso_id).scalar()
+        or 0
+    )
+    return version_clinica + transiciones
+
+
+def _conflicto_version(
+    request: Request,
+    db: Session,
+    caso_id: uuid.UUID,
+    version_esperada: int | None,
+) -> JSONResponse | None:
+    if version_esperada is None:
+        return None
+    if version_esperada == _version_actual(db, caso_id):
+        return None
+    return _error(
+        request,
+        status.HTTP_409_CONFLICT,
+        "version_conflict",
+        "La ficha cambió en otra sesión. Recarga antes de continuar.",
     )
 
 
@@ -582,8 +614,11 @@ def actualizar_ficha(
     for campo, valor in aplicables.items():
         setattr(ficha, campo, valor)
     # La edad y el puntaje ACR son derivados: los calcula el servidor.
+    # En fichas existentes solo se recalcula si cambió una característica TI-RADS;
+    # editar otros campos no altera el puntaje guardado de registros históricos.
     ficha.edad_anios = _edad_al_incluir(caso)
-    ficha.tirads_puntaje = _puntaje_tirads(ficha)
+    if nueva or any(campo in aplicables for campo in CAMPOS_TIRADS):
+        ficha.tirads_puntaje = _puntaje_tirads(ficha)
     error_malignidad = _validar_malignidad(ficha)
     if error_malignidad is not None:
         return _error(
@@ -638,6 +673,7 @@ def cerrar_ficha(
     request: Request,
     actual: Annotated[SesionActual, Depends(requiere_permiso("ficha.escribir"))],
     db: Annotated[Session, Depends(session_dep)],
+    version_esperada: Annotated[int | None, Query()] = None,
 ) -> FichaEstadoOut | JSONResponse:
     caso = _buscar_caso(db, caso_id, actual.usuario.institucion_id, bloquear=True)
     if caso is None:
@@ -650,9 +686,13 @@ def cerrar_ficha(
             "ficha_no_encontrada",
             "La ficha clínica todavía no está registrada.",
         )
+    conflicto = _conflicto_version(request, db, caso_id, version_esperada)
+    if conflicto is not None:
+        return conflicto
     if ficha.cerrada_en is None:
         ficha.cerrada_en = datetime.now(UTC)
         ficha.cerrada_por_id = actual.usuario.id
+        ficha.transiciones_version += 1
         db.flush()
         estado = _estado(db, caso, ficha)
         registrar(
@@ -679,6 +719,7 @@ def reabrir_ficha(
     request: Request,
     actual: Annotated[SesionActual, Depends(requiere_permiso("ficha.escribir"))],
     db: Annotated[Session, Depends(session_dep)],
+    version_esperada: Annotated[int | None, Query()] = None,
 ) -> FichaEstadoOut | JSONResponse:
     caso = _buscar_caso(db, caso_id, actual.usuario.institucion_id, bloquear=True)
     if caso is None:
@@ -691,9 +732,13 @@ def reabrir_ficha(
             "ficha_no_encontrada",
             "La ficha clínica todavía no está registrada.",
         )
+    conflicto = _conflicto_version(request, db, caso_id, version_esperada)
+    if conflicto is not None:
+        return conflicto
     if ficha.cerrada_en is not None:
         ficha.cerrada_en = None
         ficha.cerrada_por_id = None
+        ficha.transiciones_version += 1
         db.flush()
         estado = _estado(db, caso, ficha)
         registrar(

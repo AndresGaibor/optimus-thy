@@ -147,6 +147,9 @@ class FichaClinica(Base):
     cerrada_por_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), sa.ForeignKey("usuarios.id", ondelete="SET NULL")
     )
+    transiciones_version: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, server_default=sa.text("0"), default=0
+    )
     caso: Mapped[Caso] = relationship(back_populates="ficha_clinica")
 
 

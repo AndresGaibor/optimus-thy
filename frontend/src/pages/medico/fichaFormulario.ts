@@ -120,13 +120,28 @@ export function formularioDesdeFicha(ficha: Ficha | null): FormularioFicha {
   };
 }
 
+const CAMPOS_DECIMALES = new Set<keyof FormularioFicha>(['tsh', 't3', 't4', 'tamano_nodulo_mm']);
+
+function textoEquivalente(campo: keyof FormularioFicha, antes: string, despues: string) {
+  if (antes === despues) return true;
+  if (antes === '' || despues === '') return false;
+  if (!CAMPOS_DECIMALES.has(campo)) return false;
+  const valorAntes = Number(antes);
+  const valorDespues = Number(despues);
+  return (
+    Number.isFinite(valorAntes) && Number.isFinite(valorDespues) && valorAntes === valorDespues
+  );
+}
+
 /** Diferencia entre el formulario y lo guardado: solo se envía lo que cambió. */
 export function construirCambios(inicial: FormularioFicha, actual: FormularioFicha): CambiosFicha {
   const cambios: CambiosFicha = {};
   for (const campo of CAMPOS_DE_TEXTO) {
     const antes = inicial[campo].trim();
     const despues = actual[campo].trim();
-    if (antes !== despues) cambios[campo] = despues === '' ? null : despues;
+    if (!textoEquivalente(campo, antes, despues)) {
+      cambios[campo] = despues === '' ? null : despues;
+    }
   }
   if (inicial.antecedente_familiar !== actual.antecedente_familiar) {
     cambios.antecedente_familiar_cancer_tiroideo =
@@ -144,47 +159,7 @@ export function construirCambios(inicial: FormularioFicha, actual: FormularioFic
 
 export type ErroresFicha = Partial<Record<keyof FormularioFicha, string>>;
 
-/** Fecha local de hoy para el límite calendario de las tomas. */
-export function fechaLocalHoy(fecha = new Date()): string {
-  const ano = fecha.getFullYear();
-  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-  const dia = String(fecha.getDate()).padStart(2, '0');
-  return `${ano}-${mes}-${dia}`;
-}
-
-/** Valida formatos operativos sin normalizar ni convertir los valores clínicos. */
-export function validarFormularioFicha(valores: FormularioFicha): ErroresFicha {
-  const errores: ErroresFicha = {};
-  const numericos: Array<[keyof FormularioFicha, string]> = [
-    ['tsh', 'TSH'],
-    ['t3', 'T3'],
-    ['t4', 'T4'],
-    ['tamano_nodulo_mm', 'Tamaño del nódulo'],
-  ];
-  for (const [campo, etiqueta] of numericos) {
-    const valor = (valores[campo] as string).trim();
-    if (valor !== '' && (!Number.isFinite(Number(valor)) || Number(valor) < 0)) {
-      errores[campo] = `${etiqueta}: ingresa un valor numérico igual o mayor que cero.`;
-    }
-  }
-
-  const hoy = fechaLocalHoy();
-  for (const campo of ['tsh_fecha', 't3_fecha', 't4_fecha'] as const) {
-    const valor = valores[campo].trim();
-    if (valor !== '' && (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || valor > hoy)) {
-      errores[campo] = 'La fecha de toma no puede ser posterior a hoy.';
-    }
-  }
-
-  const cie10 = valores.cie10.trim();
-  if (cie10 !== '' && !/^[A-Z][0-9]{2}(?:\.[A-Z0-9]{1,4})?$/i.test(cie10)) {
-    errores.cie10 = 'Ingresa un formato CIE-10 válido, como A00 o A00.0.';
-  }
-  if (valores.focos_ecogenicos.includes('ninguno') && valores.focos_ecogenicos.length > 1) {
-    errores.focos_ecogenicos = '«Ninguno» no puede combinarse con otros focos ecogénicos.';
-  }
-  return errores;
-}
+export { fechaLocalHoy, validarFormularioFicha } from './fichaValidacion';
 
 /** Campos de texto del formulario; las listas y el antecedente se tratan aparte. */
 export type CampoTexto = Exclude<

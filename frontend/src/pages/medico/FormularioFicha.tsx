@@ -1,9 +1,23 @@
-import { useId, useRef, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from 'react';
 import { Button, Callout } from '../../design-system';
 import type { Ficha } from '../../api/fichas';
 import type { CampoTexto, ErroresFicha, FormularioFicha as ValoresFicha } from './fichaFormulario';
-import { SeccionDemografiaLaboratorio } from './SeccionDemografiaLaboratorio';
-import { SeccionNoduloDiagnostico } from './SeccionNoduloDiagnostico';
+import {
+  campoDeErrorServidor,
+  enfocarCampo,
+  seccionDeCampo,
+  type SeccionFicha,
+} from './fichaSecciones';
+import { SeccionesFicha } from './SeccionesFicha';
 
 export interface FormularioFichaProps {
   ficha: Ficha | null;
@@ -35,17 +49,23 @@ export function FormularioFicha({
 }: FormularioFichaProps) {
   const prefijo = useId();
   const resumenRef = useRef<HTMLDivElement>(null);
+  const [abiertas, setAbiertas] = useState<Record<SeccionFicha, boolean>>({
+    antecedentes: true,
+    laboratorio: true,
+    caracteristicas: true,
+    diagnostico: true,
+  });
   const camposConError = Object.entries(errores);
   const invalido = camposConError.length > 0;
+  const primerCampoError = camposConError[0]?.[0] as keyof ValoresFicha | undefined;
+  const primerErrorPrevio = useRef<string | null>(null);
 
   const cambiarTexto = (campo: CampoTexto, valor: string) => {
     setValores((anteriores) => ({ ...anteriores, [campo]: valor }));
   };
-
   const cambiarAntecedente = (valor: '' | 'si' | 'no') => {
     setValores((anteriores) => ({ ...anteriores, antecedente_familiar: valor }));
   };
-
   const alternarFoco = (foco: string) => {
     setValores((anteriores) => {
       if (foco === 'ninguno') {
@@ -64,13 +84,62 @@ export function FormularioFicha({
     });
   };
 
+  const abrirSeccion = useCallback((seccion: SeccionFicha) => {
+    setAbiertas((anteriores) =>
+      anteriores[seccion] ? anteriores : { ...anteriores, [seccion]: true },
+    );
+  }, []);
+
+  const navegarSeccion = (seccion: SeccionFicha, id: string) => {
+    abrirSeccion(seccion);
+    window.setTimeout(() => {
+      const detalle = document.getElementById(id);
+      if (!detalle) return;
+      if (typeof detalle.scrollIntoView === 'function') {
+        detalle.scrollIntoView({ block: 'start' });
+      }
+      detalle.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+    }, 0);
+  };
+
+  useEffect(() => {
+    if (!primerCampoError) {
+      primerErrorPrevio.current = null;
+      return;
+    }
+    abrirSeccion(seccionDeCampo(primerCampoError));
+    if (primerErrorPrevio.current !== primerCampoError) {
+      primerErrorPrevio.current = primerCampoError;
+      window.setTimeout(() => enfocarCampo(primerCampoError), 0);
+    }
+  }, [abrirSeccion, primerCampoError]);
+
+  useEffect(() => {
+    if (!error) return;
+    const campo = campoDeErrorServidor(error);
+    if (!campo) return;
+    abrirSeccion(seccionDeCampo(campo));
+    window.setTimeout(() => enfocarCampo(campo), 0);
+  }, [abrirSeccion, error, guardando]);
+
   const enviar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     if (invalido) {
-      resumenRef.current?.focus();
+      if (primerCampoError) {
+        abrirSeccion(seccionDeCampo(primerCampoError));
+        window.setTimeout(() => enfocarCampo(primerCampoError), 0);
+      } else {
+        resumenRef.current?.focus();
+      }
       return;
     }
     if (dirty) void onGuardar();
+  };
+
+  const cambiarAbierta = (seccion: SeccionFicha, abierto: boolean) => {
+    setAbiertas((anteriores) =>
+      anteriores[seccion] === abierto ? anteriores : { ...anteriores, [seccion]: abierto },
+    );
   };
 
   return (
@@ -81,21 +150,6 @@ export function FormularioFicha({
           Registra y revisa los datos clínicos asociados a este caso.
         </p>
       </div>
-
-      <nav aria-label="Secciones de la ficha" className="flex flex-wrap gap-2">
-        <Button asChild variant="ghost" size="sm">
-          <a href="#ficha-antecedentes">Antecedentes</a>
-        </Button>
-        <Button asChild variant="ghost" size="sm">
-          <a href="#ficha-laboratorio">Laboratorio</a>
-        </Button>
-        <Button asChild variant="ghost" size="sm">
-          <a href="#ficha-caracteristicas">Características ecográficas</a>
-        </Button>
-        <Button asChild variant="ghost" size="sm">
-          <a href="#ficha-diagnostico">Citología y diagnóstico</a>
-        </Button>
-      </nav>
 
       {cerrada ? (
         <Callout tone="info" role="status">
@@ -131,26 +185,22 @@ export function FormularioFicha({
         </div>
       ) : null}
 
-      <SeccionDemografiaLaboratorio
+      <SeccionesFicha
+        onNavegar={navegarSeccion}
+        ficha={ficha}
+        baseline={baseline}
         valores={valores}
         errores={errores}
+        abiertas={abiertas}
         deshabilitado={cerrada || guardando}
+        prefijo={prefijo}
         cambiarTexto={cambiarTexto}
         cambiarAntecedente={cambiarAntecedente}
-        ficha={ficha}
-      />
-      <SeccionNoduloDiagnostico
-        valores={valores}
-        baseline={baseline}
-        errores={errores}
-        deshabilitado={cerrada || guardando}
-        cambiarTexto={cambiarTexto}
         alternarFoco={alternarFoco}
-        prefijo={prefijo}
-        ficha={ficha}
+        onCambiarAbierta={cambiarAbierta}
       />
 
-      <div className="sticky bottom-0 flex items-center justify-between gap-4 border-t border-border bg-surface py-3">
+      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-4 border-t border-border bg-surface py-3">
         <p className="text-small text-muted-foreground" role="status">
           {dirty ? 'Hay cambios sin guardar.' : 'Sin cambios pendientes.'}
         </p>

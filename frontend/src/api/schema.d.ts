@@ -3036,7 +3036,9 @@ export interface operations {
     };
     cerrar_ficha_casos__caso_id__ficha_cerrar_post: {
         parameters: {
-            query?: never;
+            query?: {
+                version_esperada?: number | null;
+            };
             header?: never;
             path: {
                 caso_id: string;
@@ -3067,7 +3069,9 @@ export interface operations {
     };
     reabrir_ficha_casos__caso_id__ficha_reabrir_post: {
         parameters: {
-            query?: never;
+            query?: {
+                version_esperada?: number | null;
+            };
             header?: never;
             path: {
                 caso_id: string;
