@@ -86,6 +86,8 @@ type Story = StoryObj<typeof meta>;
 const INFERENCIA_NORMAL = { ...INFERENCIA, resultado: 'sin_nodulo', nodulos: [] };
 const DECISION = {
   decision: 'acepta',
+  resultado: 'sin_nodulo',
+  resultado_corregido: null,
   observaciones: 'Revisión sintética de la historia del caso.',
   creado_en: '2026-05-10T09:15:00Z',
   autor: { id: 'usuario-demo', rol: 'medico' },

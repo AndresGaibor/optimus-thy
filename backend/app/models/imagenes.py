@@ -203,6 +203,8 @@ class DecisionMedica(Base):
         index=True,
     )
     decision: Mapped[str] = mapped_column(sa.String(32), nullable=False)
+    # Rol activo en el momento del registro; nulo en filas históricas.
+    rol_efectivo: Mapped[str | None] = mapped_column(sa.String(64))
     # Resultado clínico que el médico considera correcto cuando corrige la
     # predicción; separa falsos positivos de falsos negativos (RF-INV-07).
     resultado_corregido: Mapped[str | None] = mapped_column(sa.String(16))

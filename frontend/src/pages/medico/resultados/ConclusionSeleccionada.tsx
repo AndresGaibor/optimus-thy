@@ -14,6 +14,8 @@ export interface ResultadoConclusionProps {
   bloqueado?: boolean;
   contextoVerificado?: boolean;
   contextoClinico?: ContextoClinicoConclusion | undefined;
+  /** Permite lectura autorizada independiente del permiso de escritura. */
+  puedeEscribir?: boolean;
   /** Refresca el listado del caso tras confirmar la persistencia. */
   onRegistrada?: (() => void | Promise<void>) | undefined;
 }
@@ -33,6 +35,7 @@ export function ConclusionSeleccionada({
   bloqueado = false,
   contextoVerificado = true,
   contextoClinico,
+  puedeEscribir = true,
   onRegistrada,
   inciertoInicial,
   marcarIncierto,
@@ -46,14 +49,15 @@ export function ConclusionSeleccionada({
   const [abierta, setAbierta] = useState(false);
   const [inicial, setInicial] = useState<DecisionRegistrada | null>(null);
   const [aviso, setAviso] = useState(false);
-  const puedeAbrir = !bloqueado && contextoVerificado && !cargando && !error;
+  const puedeLeer = !bloqueado && contextoVerificado && !cargando && !error;
+  const puedeRegistrar = puedeLeer && puedeEscribir;
   const abrir = useCallback(
     (valorInicial: DecisionRegistrada | null) => {
-      if (bloqueado || !contextoVerificado || cargando || error) return;
+      if (!puedeLeer || (valorInicial === null && !puedeRegistrar)) return;
       setInicial(valorInicial);
       setAbierta(true);
     },
-    [bloqueado, contextoVerificado, cargando, error],
+    [puedeLeer, puedeRegistrar],
   );
 
   const alCerrar = useCallback(
@@ -87,12 +91,7 @@ export function ConclusionSeleccionada({
           <Badge tone={revision.tono}>{revision.texto}</Badge>
         </div>
         {decision ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!puedeAbrir}
-            onClick={() => abrir(decision)}
-          >
+          <Button variant="outline" size="sm" disabled={!puedeLeer} onClick={() => abrir(decision)}>
             Ver conclusión
           </Button>
         ) : null}
@@ -148,17 +147,21 @@ export function ConclusionSeleccionada({
             <p className="whitespace-pre-wrap text-sm text-foreground">{observaciones}</p>
           ) : null}
         </div>
-      ) : (
+      ) : puedeEscribir ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
             Registra tu criterio clínico de forma independiente de la IA.
           </p>
           <div>
-            <Button disabled={!puedeAbrir} onClick={() => abrir(null)}>
+            <Button disabled={!puedeRegistrar} onClick={() => abrir(null)}>
               Registrar conclusión
             </Button>
           </div>
         </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No tienes permiso para registrar conclusiones; la lectura autorizada sigue disponible.
+        </p>
       )}
 
       <ConclusionMedica
@@ -166,6 +169,7 @@ export function ConclusionSeleccionada({
         bloqueado={bloqueado}
         contextoVerificado={contextoVerificado}
         contextoClinico={contextoClinico}
+        puedeEscribir={puedeEscribir}
         onAbiertaChange={alCerrar}
         inferencia={{ ...inferencia, caso_id: casoId }}
         decisionInicial={inicial}

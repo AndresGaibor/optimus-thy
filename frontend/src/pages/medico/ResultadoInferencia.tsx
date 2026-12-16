@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ImagenCaso } from '../../api/imagenes';
 import type { Inferencia } from '../../api/resultados';
+import { useSesionOpcional } from '../../session/SessionContext';
 import { ResultadoArtefactos } from './resultados/ResultadoArtefactos';
 import { ResultadoConclusion } from './resultados/ResultadoConclusion';
 import { ResultadoNodulo } from './ResultadoNodulo';
@@ -9,6 +10,9 @@ import { contextoConclusionDesdeResultado } from './inferencia/contextoConclusio
 interface ResultadoInferenciaProps {
   inferencia: Inferencia;
   casoId: string;
+  imagenes?: ImagenCaso[] | undefined;
+  pacienteCodigo?: string | undefined;
+  casoCodigo?: string | undefined;
   imagen?: ImagenCaso | undefined;
   onRefrescar: () => Promise<void>;
   onRefrescarImagenes?: (() => Promise<void>) | undefined;
@@ -21,11 +25,16 @@ interface ResultadoInferenciaProps {
 export function ResultadoInferencia({
   inferencia,
   casoId,
+  imagenes,
+  pacienteCodigo,
+  casoCodigo,
   imagen,
   onRefrescar,
   onRefrescarImagenes,
 }: ResultadoInferenciaProps) {
   const [indice, setIndice] = useState<number | null>(inferencia.nodulos[0]?.indice ?? null);
+  const sesion = useSesionOpcional();
+  const puedeEscribir = sesion === null ? true : sesion.permisos.includes('inferencia.ejecutar');
 
   useEffect(() => {
     setIndice((actual) =>
@@ -36,13 +45,10 @@ export function ResultadoInferencia({
   }, [inferencia.id, inferencia.nodulos]);
 
   const nodulo = inferencia.nodulos.find((item) => item.indice === indice) ?? null;
-  const conCodigos = inferencia as Inferencia & {
-    paciente_codigo?: string;
-    caso_codigo?: string;
-  };
   const contextoClinico = contextoConclusionDesdeResultado({
-    pacienteCodigo: conCodigos.paciente_codigo,
-    casoCodigo: conCodigos.caso_codigo,
+    pacienteCodigo,
+    casoCodigo,
+    imagenes,
     imagen: imagen ?? null,
     resultado: inferencia,
   });
@@ -82,6 +88,7 @@ export function ResultadoInferencia({
             inferencia={inferencia}
             casoId={casoId}
             contextoClinico={contextoClinico}
+            puedeEscribir={puedeEscribir}
             onRegistrada={onRefrescar}
           />
         </div>

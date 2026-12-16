@@ -52,6 +52,18 @@ def _fecha_nacimiento_valida(valor: date) -> date:
     return valor
 
 
+def _neutralizar_csv(valor: Any) -> str:
+    """Evita fórmulas en celdas textuales sin alterar números negativos válidos."""
+    texto = "" if valor is None else str(valor)
+    if not texto:
+        return texto
+    if re.fullmatch(r"-[0-9]+(?:[.,][0-9]+)?", texto):
+        return texto
+    if texto[0] in "=+-@\t\r\n" or ord(texto[0]) < 32:
+        return "'" + texto
+    return texto
+
+
 def _quitar_default_confirmacion(schema: dict[str, Any]) -> None:
     schema.pop("default", None)
 
@@ -880,11 +892,13 @@ def exportar_paciente(
         filas_inferencia: list[dict[str, Any]] = []
         for inferencia in inferencias:
             modelo = db.get(ModeloIA, inferencia.modelo_ia_id)
-            decision = (
-                db.query(DecisionMedica.decision)
+            fila_decision = (
+                db.query(DecisionMedica)
                 .filter(DecisionMedica.inferencia_id == inferencia.id)
-                .scalar()
+                .first()
             )
+            decision = fila_decision.decision if fila_decision else None
+            resultado_corregido = fila_decision.resultado_corregido if fila_decision else None
             dato = {
                 "fecha": inferencia.creado_en.isoformat(),
                 "resultado": inferencia.resultado,
@@ -892,31 +906,37 @@ def exportar_paciente(
                 "modelo": modelo.nombre if modelo else None,
                 "version_contrato": inferencia.version_contrato,
                 "decision": decision,
+                "resultado_corregido": resultado_corregido,
+                "revisada": fila_decision is not None,
             }
             filas_inferencia.append(dato)
             filas.append(
                 [
-                    paciente.seudonimo,
-                    identidad_exportada["documento"] or "",
-                    caso.codigo_caso,
-                    dato["fecha"],
-                    dato["resultado"],
-                    "" if dato["confianza"] is None else str(dato["confianza"]),
-                    dato["modelo"] or "",
-                    dato["decision"] or "",
+                    _neutralizar_csv(paciente.seudonimo),
+                    _neutralizar_csv(identidad_exportada["documento"] or ""),
+                    _neutralizar_csv(caso.codigo_caso),
+                    _neutralizar_csv(dato["fecha"]),
+                    _neutralizar_csv(dato["resultado"]),
+                    _neutralizar_csv("" if dato["confianza"] is None else str(dato["confianza"])),
+                    _neutralizar_csv(dato["modelo"] or ""),
+                    _neutralizar_csv(dato["decision"] or ""),
+                    _neutralizar_csv(dato["resultado_corregido"] or ""),
+                    "true" if dato["revisada"] else "false",
                 ]
             )
         if not inferencias:
             filas.append(
                 [
-                    paciente.seudonimo,
-                    identidad_exportada["documento"] or "",
-                    caso.codigo_caso,
+                    _neutralizar_csv(paciente.seudonimo),
+                    _neutralizar_csv(identidad_exportada["documento"] or ""),
+                    _neutralizar_csv(caso.codigo_caso),
                     "",
                     "",
                     "",
                     "",
                     "",
+                    "",
+                    "false",
                 ]
             )
         casos_exportados.append(
@@ -940,7 +960,9 @@ def exportar_paciente(
         detalles={"format": formato, "resource_count": resource_count},
     )
     headers = {
-        "Content-Disposition": f'attachment; filename="datos-{paciente.seudonimo}.{formato}"'
+        "Content-Disposition": f'attachment; filename="datos-{paciente.seudonimo}.{formato}"',
+        "Cache-Control": "no-store",
+        "Pragma": "no-cache",
     }
     if formato == "json":
         return JSONResponse(
@@ -961,6 +983,8 @@ def exportar_paciente(
             "confianza",
             "modelo",
             "decision",
+            "resultado_corregido",
+            "revisada",
         ]
     )
     escritor.writerows(filas)

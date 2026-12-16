@@ -9,6 +9,7 @@ import { Button, Callout, Dialog, DialogClose, Select } from '../../design-syste
 
 interface Props {
   pacienteId: string;
+  pacienteCodigo?: string | undefined;
   deshabilitado?: boolean;
   /** Abierto controlado; si se omite, el componente gestiona su disparador y estado. */
   abierto?: boolean;
@@ -19,6 +20,7 @@ interface Props {
 /** Exportación auditada del paciente, con confirmación explícita de alcance y formato. */
 export function ExportarPaciente({
   pacienteId,
+  pacienteCodigo,
   deshabilitado = false,
   abierto: abiertoControlado,
   onError,
@@ -109,8 +111,17 @@ export function ExportarPaciente({
       >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-foreground">
-            La exportación incluye los datos del paciente y sus casos asociados. Puede contener
-            datos personales; guarda y comparte el archivo de forma segura.
+            Incluye datos de identificación y un resumen de casos y análisis. No incluye ecografías
+            ni documentos adjuntos.
+          </p>
+          {pacienteCodigo ? (
+            <p className="text-sm text-foreground">
+              Paciente: <strong>{pacienteCodigo}</strong>
+            </p>
+          ) : null}
+          <p className="text-sm text-foreground">
+            JSON: estructurado; CSV: tabla para hojas de cálculo. El archivo puede contener datos
+            personales y datos sensibles; debe manejarse según la política institucional.
           </p>
           <Select
             aria-label="Formato de exportación"
@@ -118,8 +129,8 @@ export function ExportarPaciente({
             value={formato}
             onChange={(evento) => setFormato(evento.target.value as FormatoExportacionPaciente)}
           >
-            <option value="json">JSON</option>
-            <option value="csv">CSV</option>
+            <option value="json">JSON — estructurado</option>
+            <option value="csv">CSV — tabla para hojas de cálculo</option>
           </Select>
           {error ? (
             <Callout tone="danger" role="alert">

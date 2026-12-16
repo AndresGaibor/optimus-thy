@@ -4,23 +4,33 @@ import type { ClasificacionResultado } from '../resultadosFormato';
 import { DecisionRegistradaVista } from './DecisionRegistradaVista';
 import { FormularioConclusion } from './FormularioConclusion';
 import { ResumenConfirmacion } from './ResumenConfirmacion';
-import type { CategoriaConclusion, Errores, InferenciaResumen, Paso } from './compartidos';
+import type {
+  CategoriaConclusion,
+  Errores,
+  InferenciaResumen,
+  Paso,
+  ResultadoCorreccion,
+} from './compartidos';
 
 interface ContenidoConclusionProps {
   paso: Paso;
   puedeRegistrar: boolean;
   decision: DecisionRegistrada | null;
+  conflictoConcurrente: boolean;
   errorConsulta: boolean;
   errorEnvio: boolean;
+  errorCodigo: string | null;
   errorAcceso: 401 | 403 | 404 | null;
   incierto: boolean;
   inferencia: InferenciaResumen;
   resultado: ClasificacionResultado;
   etiquetaCategoria: string;
   categoria: CategoriaConclusion | '';
+  resultadoCorregido: ResultadoCorreccion | '';
   nota: string;
   errores: Errores;
   onCategoriaChange: (categoria: CategoriaConclusion | '') => void;
+  onResultadoCorregidoChange: (resultado: ResultadoCorreccion | '') => void;
   onNotaChange: (nota: string) => void;
   onConsultar: () => void;
 }
@@ -30,17 +40,21 @@ export function ContenidoConclusion({
   paso,
   puedeRegistrar,
   decision,
+  conflictoConcurrente,
   errorConsulta,
   errorEnvio,
+  errorCodigo,
   errorAcceso,
   incierto,
   inferencia,
   resultado,
   etiquetaCategoria,
   categoria,
+  resultadoCorregido,
   nota,
   errores,
   onCategoriaChange,
+  onResultadoCorregidoChange,
   onNotaChange,
   onConsultar,
 }: ContenidoConclusionProps) {
@@ -65,23 +79,32 @@ export function ContenidoConclusion({
     );
   }
   if (paso === 'lectura') {
-    return decision ? <DecisionRegistradaVista decision={decision} resultado={resultado} /> : null;
+    return decision ? (
+      <DecisionRegistradaVista
+        decision={decision}
+        resultado={resultado}
+        conflictoConcurrente={conflictoConcurrente}
+      />
+    ) : null;
   }
   if (paso === 'formulario') {
     return (
       <>
         {!puedeRegistrar ? (
-          <Callout tone="warning" title="No se pudo verificar el contexto clínico." role="alert">
-            No se puede continuar hasta confirmar el caso y la inferencia.
+          <Callout tone="warning" title="No puedes registrar conclusiones" role="alert">
+            No tienes permiso de escritura para registrar una conclusión o el contexto no está
+            verificado. Puedes consultar las conclusiones existentes si tienes permiso de lectura.
           </Callout>
         ) : null}
         <FormularioConclusion
           inferencia={inferencia}
           resultado={resultado}
           categoria={categoria}
+          resultadoCorregido={resultadoCorregido}
           nota={nota}
           errores={errores}
           onCategoriaChange={onCategoriaChange}
+          onResultadoCorregidoChange={onResultadoCorregidoChange}
           onNotaChange={onNotaChange}
         />
       </>
@@ -109,6 +132,11 @@ export function ContenidoConclusion({
         </>
       ) : errorAcceso === 404 ? (
         <Callout tone="danger" title="No se pudo encontrar el caso o la inferencia." role="alert" />
+      ) : errorCodigo === 'sin_consentimiento' ? (
+        <Callout tone="danger" title="No hay consentimiento vigente" role="alert">
+          El caso no tiene consentimiento vigente para registrar nuevas conclusiones. No se guardó
+          el borrador.
+        </Callout>
       ) : incierto ? (
         <Callout tone="danger" title="No se pudo confirmar el guardado." role="alert">
           No se pudo confirmar el guardado. Comprueba la conclusión antes de reintentar.
@@ -121,6 +149,7 @@ export function ContenidoConclusion({
       <ResumenConfirmacion
         resultado={resultado}
         etiquetaCategoria={etiquetaCategoria}
+        resultadoCorregido={resultadoCorregido}
         nota={nota}
       />
     </>

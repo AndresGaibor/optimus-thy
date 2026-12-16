@@ -10,6 +10,7 @@ import type {
   Errores,
   InferenciaResumen,
   Paso,
+  ResultadoCorreccion,
 } from './compartidos';
 
 interface ConclusionVistaProps {
@@ -17,23 +18,30 @@ interface ConclusionVistaProps {
   onOpenChange: (abierta: boolean) => void;
   paso: Paso;
   decision: DecisionRegistrada | null;
+  conflictoConcurrente: boolean;
   errorConsulta: boolean;
   errorEnvio: boolean;
+  errorCodigo: string | null;
   errorAcceso: 401 | 403 | 404 | null;
   incierto: boolean;
   inferencia: InferenciaResumen;
   resultado: ClasificacionResultado;
   etiquetaCategoria: string;
   categoria: CategoriaConclusion | '';
+  resultadoCorregido: ResultadoCorreccion | '';
   nota: string;
   errores: Errores;
   contextoClinico?: ContextoClinicoConclusion | undefined;
+  avisoCierre: boolean;
   onCategoriaChange: (categoria: CategoriaConclusion | '') => void;
+  onResultadoCorregidoChange: (resultado: ResultadoCorreccion | '') => void;
   onNotaChange: (nota: string) => void;
   onConsultar: () => void;
   onVolver: () => void;
   onRevisar: () => void;
   onEnviar: () => void;
+  onSeguirEditando: () => void;
+  onCerrarSinGuardar: () => void;
   enviando: boolean;
   reintentoDisponible: boolean;
   puedeRegistrar: boolean;
@@ -45,23 +53,30 @@ export function ConclusionVista({
   onOpenChange,
   paso,
   decision,
+  conflictoConcurrente,
   errorConsulta,
   errorEnvio,
+  errorCodigo,
   errorAcceso,
   incierto,
   inferencia,
   resultado,
   etiquetaCategoria,
   categoria,
+  resultadoCorregido,
   nota,
   errores,
   contextoClinico,
+  avisoCierre,
   onCategoriaChange,
+  onResultadoCorregidoChange,
   onNotaChange,
   onConsultar,
   onVolver,
   onRevisar,
   onEnviar,
+  onSeguirEditando,
+  onCerrarSinGuardar,
   enviando,
   reintentoDisponible,
   puedeRegistrar,
@@ -83,7 +98,7 @@ export function ConclusionVista({
 
   return (
     <Dialog
-      open={abierta && puedeRegistrar}
+      open={abierta && (puedeRegistrar || decision !== null)}
       onOpenChange={onOpenChange}
       title={titulo}
       description={descripcion}
@@ -94,16 +109,26 @@ export function ConclusionVista({
           paso={paso}
           enviando={enviando}
           errorEnvio={errorEnvio}
+          errorCodigo={errorCodigo}
           errorAcceso={errorAcceso}
           incierto={incierto}
           reintentoDisponible={reintentoDisponible}
           puedeRegistrar={puedeRegistrar}
+          avisoCierre={avisoCierre}
           onVolver={onVolver}
           onRevisar={onRevisar}
           onEnviar={onEnviar}
+          onSeguirEditando={onSeguirEditando}
+          onCerrarSinGuardar={onCerrarSinGuardar}
         />
       }
     >
+      {avisoCierre ? (
+        <Callout tone="warning" title="Cambios sin guardar" role="alert">
+          Si cierras ahora se descartará el borrador de esta conclusión. Puedes seguir editando o
+          cerrar sin guardar.
+        </Callout>
+      ) : null}
       <IdentificacionConclusion
         casoId={inferencia.caso_id}
         inferenciaId={inferencia.id}
@@ -111,26 +136,31 @@ export function ConclusionVista({
         contextoClinico={contextoClinico}
         autorId={decision?.autor.id}
       />
-      {!puedeRegistrar ? (
-        <Callout tone="warning" title="No se pudo verificar el contexto clínico." role="alert">
-          No se puede registrar una conclusión hasta confirmar el caso y la inferencia.
+      {!puedeRegistrar && paso === 'formulario' ? (
+        <Callout tone="warning" title="No puedes registrar conclusiones" role="alert">
+          No tienes permiso de escritura para registrar una conclusión o el contexto no está
+          verificado.
         </Callout>
       ) : null}
       <ContenidoConclusion
         paso={paso}
         puedeRegistrar={puedeRegistrar}
         decision={decision}
+        conflictoConcurrente={conflictoConcurrente}
         errorConsulta={errorConsulta}
         errorEnvio={errorEnvio}
+        errorCodigo={errorCodigo}
         errorAcceso={errorAcceso}
         incierto={incierto}
         inferencia={inferencia}
         resultado={resultado}
         etiquetaCategoria={etiquetaCategoria}
         categoria={categoria}
+        resultadoCorregido={resultadoCorregido}
         nota={nota}
         errores={errores}
         onCategoriaChange={onCategoriaChange}
+        onResultadoCorregidoChange={onResultadoCorregidoChange}
         onNotaChange={onNotaChange}
         onConsultar={onConsultar}
       />

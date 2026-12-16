@@ -937,7 +937,7 @@ export interface paths {
         };
         /**
          * Descargar Reporte
-         * @description PDF de una inferencia del caso, con aviso de apoyo y datos mínimos.
+         * @description PDF individual de una inferencia del caso, con contexto y conclusión autorizada.
          */
         get: operations["descargar_reporte_casos__caso_id__inferencias__inferencia_id__reporte_pdf_get"];
         put?: never;
@@ -955,7 +955,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Descargar Reporte Consolidado */
+        /**
+         * Descargar Reporte Consolidado
+         * @description PDF consolidado sin imágenes con cada análisis y su conclusión autorizada.
+         */
         get: operations["descargar_reporte_consolidado_casos__caso_id__reporte_pdf_get"];
         put?: never;
         post?: never;
@@ -1504,6 +1507,16 @@ export interface components {
             /** Superposicion Url */
             superposicion_url: string | null;
         };
+        /**
+         * AutorOut
+         * @description Quién registró la decisión: solo identificador y rol.
+         */
+        AutorOut: {
+            /** Id */
+            id: string;
+            /** Rol */
+            rol: string | null;
+        };
         /** Body_cargar_imagen_casos__caso_id__imagenes_post */
         Body_cargar_imagen_casos__caso_id__imagenes_post: {
             /**
@@ -1950,6 +1963,23 @@ export interface components {
             resultado_corregido?: ("benigno" | "maligno" | "sin_nodulo") | null;
             /** Observaciones */
             observaciones?: string | null;
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            /** Decision */
+            decision: string;
+            /** Resultado */
+            resultado: string;
+            /** Resultado Corregido */
+            resultado_corregido: string | null;
+            /** Observaciones */
+            observaciones: string | null;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            autor: components["schemas"]["AutorOut"];
         };
         /** DesactivarSegundoFactorRequest */
         DesactivarSegundoFactorRequest: {
@@ -4498,7 +4528,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DecisionOut"];
                 };
             };
             /** @description Validation Error */
@@ -4534,7 +4564,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DecisionOut"];
                 };
             };
             /** @description Validation Error */

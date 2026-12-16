@@ -22,6 +22,8 @@ export function crearHandlersDecisionesClinicas(
     string,
     {
       decision: string;
+      resultado: string;
+      resultado_corregido: string | null;
       observaciones: string | null;
       creado_en: string;
       autor: { id: string; rol: string };
@@ -57,6 +59,7 @@ export function crearHandlersDecisionesClinicas(
       const inferenciaId = partes[partes.indexOf('inferencias') + 1] ?? '';
       const cuerpo = (await request.json().catch(() => null)) as {
         decision?: string;
+        resultado_corregido?: string | null;
         observaciones?: string;
       } | null;
       if (!cuerpo?.decision) return undefined;
@@ -68,6 +71,9 @@ export function crearHandlersDecisionesClinicas(
       }
       const creada = {
         decision: cuerpo.decision,
+        resultado: 'benigno',
+        resultado_corregido:
+          cuerpo.decision === 'corrige' ? (cuerpo.resultado_corregido ?? null) : null,
         observaciones: cuerpo.observaciones ?? null,
         creado_en: '2026-12-15T15:00:00Z',
         autor: { id: 'usr-flujo-demo', rol: 'doctor' },

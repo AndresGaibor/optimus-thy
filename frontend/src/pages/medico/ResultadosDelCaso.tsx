@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Callout, Button, EmptyState } from '../../design-system';
+import { Button, Callout, EmptyState } from '../../design-system';
 import type { ImagenCaso } from '../../api/imagenes';
-import { descargarReporte, type Inferencia } from '../../api/resultados';
+import type { Inferencia } from '../../api/resultados';
+import { useSesionOpcional } from '../../session/SessionContext';
 import { ResultadoInferencia } from './ResultadoInferencia';
 import { SelectorInferencia } from './resultados/SelectorInferencia';
+import { mensajeErrorDescarga, useDescargaInforme } from './useDescargaInforme';
+import { partesFechaHora } from './resultadosFormato';
 
 interface ResultadosDelCasoProps {
   resultados: Inferencia[];
   casoId: string;
   imagenes: ImagenCaso[];
   inferenciaId: string;
+  pacienteCodigo?: string | undefined;
+  casoCodigo?: string | undefined;
   onSeleccionarInferencia: (id: string) => void;
   onRefrescar: () => Promise<void>;
   onRefrescarImagenes: () => Promise<void>;
@@ -22,13 +27,15 @@ export function ResultadosDelCaso({
   casoId,
   imagenes,
   inferenciaId,
+  pacienteCodigo,
+  casoCodigo,
   onSeleccionarInferencia,
   onRefrescar,
   onRefrescarImagenes,
 }: ResultadosDelCasoProps) {
-  const [descargando, setDescargando] = useState(false);
-  const [errorDescarga, setErrorDescarga] = useState(false);
-  const [nombreInforme, setNombreInforme] = useState<string | null>(null);
+  const sesion = useSesionOpcional();
+  const puedeDescargar = sesion === null ? true : sesion.permisos.includes('reporte.generar');
+  const { estado, cargando, descargar, reintentar } = useDescargaInforme();
 
   const solicitada = inferenciaId
     ? (resultados.find((inferencia) => inferencia.id === inferenciaId) ?? null)
@@ -43,30 +50,39 @@ export function ResultadosDelCaso({
     }
   }, [inferenciaId, resultados, onSeleccionarInferencia]);
 
-  useEffect(() => {
-    setErrorDescarga(false);
-    setNombreInforme(null);
-  }, [seleccionada?.id]);
+  const descargandoIndividual =
+    cargando?.tipo === 'individual' && cargando.inferenciaId === (seleccionada?.id ?? null);
+  const descargandoConsolidado = cargando?.tipo === 'consolidado';
+  const estadoVisible =
+    estado && (estado.tipo === 'consolidado' || estado.inferenciaId === (seleccionada?.id ?? null))
+      ? estado
+      : null;
+  const errorVisible =
+    estadoVisible?.motivoError != null
+      ? { mensaje: mensajeErrorDescarga(estadoVisible.motivoError), estado: estadoVisible }
+      : null;
 
-  async function descargar() {
-    if (!seleccionada || descargando) return;
-    setErrorDescarga(false);
-    setNombreInforme(null);
-    setDescargando(true);
-    try {
-      const { contenido, nombre } = await descargarReporte(casoId, seleccionada.id);
-      const url = URL.createObjectURL(contenido);
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = nombre;
-      enlace.click();
-      URL.revokeObjectURL(url);
-      setNombreInforme(nombre);
-    } catch {
-      setErrorDescarga(true);
-    } finally {
-      setDescargando(false);
-    }
+  function etiquetaSeleccionada(inferencia: Inferencia): string {
+    return `${partesFechaHora(inferencia.creado_en).completa} · ${inferencia.modelo.nombre} ${inferencia.modelo.version}`;
+  }
+
+  function descargarIndividual() {
+    if (!seleccionada || !puedeDescargar) return;
+    void descargar({
+      tipo: 'individual',
+      casoId,
+      inferenciaId: seleccionada.id,
+      etiqueta: etiquetaSeleccionada(seleccionada),
+    });
+  }
+
+  function descargarConsolidado() {
+    if (!puedeDescargar || resultados.length === 0) return;
+    void descargar({
+      tipo: 'consolidado',
+      casoId,
+      etiqueta: `Caso ${casoCodigo ?? casoId}`,
+    });
   }
 
   const rutaEcografias = `/medico/casos/${encodeURIComponent(casoId)}?tab=ecografias`;
@@ -83,6 +99,12 @@ export function ResultadosDelCaso({
           </Button>
         ) : null}
       </div>
+
+      {!puedeDescargar ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          No tienes permiso para descargar informes PDF.
+        </p>
+      ) : null}
 
       {invalida ? (
         <Callout tone="warning" title="Análisis solicitado no disponible">
@@ -105,18 +127,31 @@ export function ResultadosDelCaso({
             inferencias={resultados}
             imagenes={imagenes}
             seleccionadaId={seleccionada?.id ?? null}
-            descargando={descargando}
+            descargando={descargandoIndividual}
+            descargandoConsolidado={descargandoConsolidado}
+            puedeDescargar={puedeDescargar}
+            revisionPendiente={seleccionada?.revisada === false}
             onSeleccionar={onSeleccionarInferencia}
-            onDescargar={() => void descargar()}
+            onDescargar={descargarIndividual}
+            onDescargarConsolidado={descargarConsolidado}
           />
-          {errorDescarga ? (
-            <Callout tone="danger" title="No se pudo descargar el informe PDF">
-              Inténtalo de nuevo; el resultado y la conclusión no cambiaron.
+          {errorVisible ? (
+            <Callout tone="danger" title={errorVisible.mensaje.titulo} role="alert">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  Informe solicitado: {errorVisible.estado.etiqueta}. {errorVisible.mensaje.texto}
+                </span>
+                {errorVisible.mensaje.reintentable ? (
+                  <Button variant="secondary" size="sm" onClick={reintentar}>
+                    Reintentar
+                  </Button>
+                ) : null}
+              </div>
             </Callout>
           ) : null}
-          {nombreInforme ? (
+          {estadoVisible && estadoVisible.nombre !== null ? (
             <p role="status" className="text-small text-muted-foreground">
-              Informe PDF descargado: {nombreInforme}
+              Descarga iniciada: {estadoVisible.nombre} · {estadoVisible.etiqueta}
             </p>
           ) : null}
           {invalida ? null : seleccionada ? (
@@ -124,6 +159,9 @@ export function ResultadosDelCaso({
               key={seleccionada.id}
               inferencia={seleccionada}
               casoId={casoId}
+              imagenes={imagenes}
+              pacienteCodigo={pacienteCodigo}
+              casoCodigo={casoCodigo}
               imagen={imagenes.find((imagen) => imagen.id === seleccionada.imagen_id)}
               onRefrescar={onRefrescar}
               onRefrescarImagenes={onRefrescarImagenes}

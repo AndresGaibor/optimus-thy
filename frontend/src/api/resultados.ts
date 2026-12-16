@@ -88,17 +88,66 @@ export async function listarResultadosGuardados(
   return data as unknown as { total: number; items: ResultadoGuardado[] };
 }
 
-/** Descarga el PDF de una inferencia con la sesión ya abierta (HU-080). */
+export type MotivoErrorDescarga =
+  'red' | 'sesion' | 'permiso' | 'no_encontrado' | 'sin_analisis' | 'servidor' | 'respuesta';
+
+/** Error tipificado de descarga de informe; no incluye detalles internos del servidor. */
+export class ErrorDescargaInforme extends Error {
+  constructor(
+    readonly motivo: MotivoErrorDescarga,
+    readonly status?: number,
+  ) {
+    super('No se pudo descargar el informe PDF.');
+    this.name = 'ErrorDescargaInforme';
+  }
+}
+
+function nombreSeguro(disposicion: string, respaldo: string): string {
+  const candidato = /filename="([^"]+)"/.exec(disposicion)?.[1] ?? respaldo;
+  const limpio = candidato.replace(/[\\/:*?"<>|]+/g, '_').trim();
+  if (!limpio || limpio === '.' || limpio === '..') return respaldo;
+  return limpio.toLowerCase().endsWith('.pdf') ? limpio : `${limpio}.pdf`;
+}
+
+async function solicitarPdf(url: string): Promise<{ contenido: Blob; nombre: string }> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(url, { credentials: 'include' });
+  } catch {
+    throw new ErrorDescargaInforme('red');
+  }
+  if (!respuesta.ok) {
+    if (respuesta.status === 401) throw new ErrorDescargaInforme('sesion', 401);
+    if (respuesta.status === 403) throw new ErrorDescargaInforme('permiso', 403);
+    if (respuesta.status === 404) throw new ErrorDescargaInforme('no_encontrado', 404);
+    if (respuesta.status === 409) throw new ErrorDescargaInforme('sin_analisis', 409);
+    if (respuesta.status >= 500) throw new ErrorDescargaInforme('servidor', respuesta.status);
+    throw new ErrorDescargaInforme('respuesta', respuesta.status);
+  }
+  const tipo = (respuesta.headers.get('content-type') ?? '').toLowerCase();
+  if (!tipo.startsWith('application/pdf')) throw new ErrorDescargaInforme('respuesta');
+  const contenido = await respuesta.blob();
+  if (contenido.size === 0) throw new ErrorDescargaInforme('respuesta');
+  const disposicion = respuesta.headers.get('content-disposition') ?? '';
+  return {
+    contenido,
+    nombre: nombreSeguro(disposicion, 'informe.pdf'),
+  };
+}
+
+/** Descarga el PDF individual de la inferencia con la sesión ya abierta (HU-080). */
 export async function descargarReporte(
   casoId: string,
   inferenciaId: string,
 ): Promise<{ contenido: Blob; nombre: string }> {
-  const respuesta = await fetch(
+  return solicitarPdf(
     `${API_URL}/casos/${encodeURIComponent(casoId)}/inferencias/${encodeURIComponent(inferenciaId)}/reporte.pdf`,
-    { credentials: 'include' },
   );
-  if (!respuesta.ok) throw new Error('No se pudo generar el reporte.');
-  const disposicion = respuesta.headers.get('content-disposition') ?? '';
-  const nombre = /filename="([^"]+)"/.exec(disposicion)?.[1] ?? 'reporte.pdf';
-  return { contenido: await respuesta.blob(), nombre };
+}
+
+/** Descarga el PDF consolidado del caso, sin imágenes, con cada análisis. */
+export async function descargarReporteConsolidado(
+  casoId: string,
+): Promise<{ contenido: Blob; nombre: string }> {
+  return solicitarPdf(`${API_URL}/casos/${encodeURIComponent(casoId)}/reporte.pdf`);
 }

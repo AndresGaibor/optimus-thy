@@ -26,7 +26,6 @@ from app.auth.deps import SesionActual, requiere_permiso
 from app.db import session_dep
 from app.models.fichas import Caso
 from app.models.imagenes import DecisionMedica, Inferencia
-from app.models.usuarios import Rol, UsuarioRol
 
 router = APIRouter(tags=["decisiones"])
 
@@ -102,22 +101,10 @@ def _inferencia_de(
     )
 
 
-def _rol_de(db: Session, usuario_id: uuid.UUID) -> str | None:
-    """Primer rol asignado al autor, en orden estable; nunca datos personales."""
-    fila = (
-        db.query(Rol.nombre)
-        .join(UsuarioRol, UsuarioRol.rol_id == Rol.id)
-        .filter(UsuarioRol.usuario_id == usuario_id)
-        .order_by(Rol.nombre)
-        .first()
-    )
-    return fila[0] if fila else None
-
-
 @router.post(
     "/casos/{caso_id}/inferencias/{inferencia_id}/decision",
     status_code=status.HTTP_201_CREATED,
-    response_model=None,
+    response_model=DecisionOut,
 )
 def registrar_decision(
     request: Request,
@@ -163,6 +150,7 @@ def registrar_decision(
         inferencia_id=inferencia.id,
         usuario_id=actual.usuario.id,
         decision=cuerpo.decision,
+        rol_efectivo=actual.rol_activo.nombre if actual.rol_activo else None,
         resultado_corregido=cuerpo.resultado_corregido,
         observaciones=cuerpo.observaciones,
     )
@@ -204,16 +192,13 @@ def registrar_decision(
         resultado_corregido=fila.resultado_corregido,
         observaciones=fila.observaciones,
         creado_en=fila.creado_en,
-        autor=AutorOut(
-            id=str(fila.usuario_id),
-            rol=actual.rol_activo.nombre if actual.rol_activo else _rol_de(db, fila.usuario_id),
-        ),
+        autor=AutorOut(id=str(fila.usuario_id), rol=fila.rol_efectivo),
     )
 
 
 @router.get(
     "/casos/{caso_id}/inferencias/{inferencia_id}/decision",
-    response_model=None,
+    response_model=DecisionOut,
 )
 def consultar_decision(
     request: Request,
@@ -240,7 +225,7 @@ def consultar_decision(
         resultado_corregido=fila.resultado_corregido,
         observaciones=fila.observaciones,
         creado_en=fila.creado_en,
-        autor=AutorOut(id=str(fila.usuario_id), rol=_rol_de(db, fila.usuario_id)),
+        autor=AutorOut(id=str(fila.usuario_id), rol=fila.rol_efectivo),
     )
     registrar(
         db,

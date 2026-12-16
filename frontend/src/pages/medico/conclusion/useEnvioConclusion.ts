@@ -1,11 +1,6 @@
 import { useRef, useState } from 'react';
-import {
-  consultarDecision,
-  DecisionAccesoError,
-  DecisionExistenteError,
-  DecisionRegistroInciertoError,
-  registrarDecision,
-} from '../../../api/decisiones';
+import { registrarDecision, type DecisionRegistrada } from '../../../api/decisiones';
+import { construirEntrada, manejarErrorEnvio } from './manejoErrorEnvio';
 import type { ParametrosEnvio } from './tiposEnvio';
 import { validarConclusion } from './validacion';
 
@@ -13,6 +8,7 @@ import { validarConclusion } from './validacion';
 export function useEnvioConclusion({
   inferencia,
   categoria,
+  resultadoCorregido,
   nota,
   incierto,
   puedeRegistrar,
@@ -26,14 +22,17 @@ export function useEnvioConclusion({
   onAbiertaChange,
   onIncierto,
   onReintentoIncierto,
+  errorEnvio,
+  setErrorEnvio,
   setErrorAcceso,
+  setErrorCodigo,
   setPaso,
   setDecision,
   setIncierto,
   setErrores,
+  setConflictoConcurrente,
 }: ParametrosEnvio) {
   const [enviando, setEnviando] = useState(false);
-  const [errorEnvio, setErrorEnvio] = useState(false);
   const reintentoUsadoRef = useRef(reintentoUsado);
   reintentoUsadoRef.current = reintentoUsado;
 
@@ -44,10 +43,21 @@ export function useEnvioConclusion({
     onIncierto?.(inferencia.caso_id, inferencia.id, true);
   }
 
+  function confirmarRegistro(registrada: DecisionRegistrada) {
+    setDecision(registrada);
+    setPaso('lectura');
+    setIncierto(false);
+    setErrorEnvio(false);
+    setErrorCodigo(null);
+    setErrorAcceso(null);
+    onIncierto?.(inferencia.caso_id, inferencia.id, false);
+    onRegistrada?.(registrada);
+  }
+
   async function enviar() {
     if (!puedeRegistrar || !categoria || enviandoRef.current || (incierto && !reintentoDisponible))
       return;
-    const pendientes = validarConclusion(categoria, nota);
+    const pendientes = validarConclusion(categoria, nota, resultadoCorregido, inferencia.resultado);
     if (Object.keys(pendientes).length > 0) {
       setErrores(pendientes);
       setPaso('formulario');
@@ -62,67 +72,43 @@ export function useEnvioConclusion({
     enviandoRef.current = true;
     setEnviando(true);
     setErrorEnvio(false);
+    setErrorCodigo(null);
     setErrorAcceso(null);
     const solicitud = generacion.current;
     try {
-      const registrada = await registrarDecision(inferencia.caso_id, inferencia.id, {
-        decision: categoria,
-        observaciones: nota.trim(),
-      });
+      const entrada = construirEntrada(categoria, resultadoCorregido, nota);
+      const registrada = await registrarDecision(inferencia.caso_id, inferencia.id, entrada);
       if (solicitud !== generacion.current) return;
-      setDecision(registrada);
-      setPaso('lectura');
-      setIncierto(false);
-      onIncierto?.(inferencia.caso_id, inferencia.id, false);
+      confirmarRegistro(registrada);
       setEnviando(false);
       enviandoRef.current = false;
-      onRegistrada?.(registrada);
       onAbiertaChange(false);
     } catch (error) {
       if (solicitud !== generacion.current) return;
       setEnviando(false);
       enviandoRef.current = false;
-      if (error instanceof DecisionExistenteError) {
-        setIncierto(true);
-        onIncierto?.(inferencia.caso_id, inferencia.id, true);
-        await cargarDecision();
-        return;
-      }
-      if (error instanceof DecisionAccesoError) {
-        setErrorAcceso(error.status);
-        setPaso('confirmacion');
-        return;
-      }
-      if (!(error instanceof DecisionRegistroInciertoError)) {
-        setErrorEnvio(true);
-        setIncierto(false);
-        onIncierto?.(inferencia.caso_id, inferencia.id, false);
-        setPaso('confirmacion');
-        return;
-      }
-      try {
-        const encontrada = await consultarDecision(inferencia.caso_id, inferencia.id);
-        if (solicitud !== generacion.current) return;
-        if (!encontrada) {
-          resolverIncierto();
-          return;
-        }
-        setDecision(encontrada);
-        setPaso('lectura');
-        setIncierto(false);
-        onIncierto?.(inferencia.caso_id, inferencia.id, false);
-        onRegistrada?.(encontrada);
-      } catch (errorConsulta) {
-        if (solicitud !== generacion.current) return;
-        if (errorConsulta instanceof DecisionAccesoError) {
-          setErrorAcceso(errorConsulta.status);
-          setPaso('confirmacion');
-          setIncierto(true);
-          onIncierto?.(inferencia.caso_id, inferencia.id, true);
-          return;
-        }
-        resolverIncierto();
-      }
+      await manejarErrorEnvio({
+        error,
+        inferencia,
+        categoria,
+        resultadoCorregido,
+        nota,
+        solicitud,
+        generacion,
+        cargarDecision,
+        confirmarRegistro,
+        resolverIncierto,
+        onIncierto,
+        onRegistrada,
+        setErrorAcceso,
+        setErrorCodigo,
+        setErrorEnvio,
+        setErrores,
+        setPaso,
+        setDecision,
+        setIncierto,
+        setConflictoConcurrente,
+      });
     }
   }
 

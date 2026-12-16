@@ -15,13 +15,11 @@ import { ResultadosDelCaso } from './ResultadosDelCaso';
 import { DialogoSubida } from './inferencia/DialogoSubida';
 import { useCasoClinico } from './useCasoClinico';
 import { estadoRevision } from './revision';
-
 /** Ruta del caso; el espacio se remonta al cambiar de identificador. */
 export function CasoPage() {
   const { casoId = '' } = useParams();
   return <CasoWorkspace key={casoId} casoId={casoId} />;
 }
-
 function CasoWorkspace({ casoId }: { casoId: string }) {
   return (
     <FichaContextProvider casoId={casoId}>
@@ -165,6 +163,8 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
               casoId={casoId}
               imagenes={caso.imagenes}
               inferenciaId={inferenciaId}
+              pacienteCodigo={datosCaso.paciente_codigo}
+              casoCodigo={datosCaso.codigo}
               onSeleccionarInferencia={(id) => {
                 setParametros(
                   (previos) => {

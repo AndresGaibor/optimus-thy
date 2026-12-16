@@ -10,18 +10,26 @@ interface SelectorInferenciaProps {
   imagenes: ImagenCaso[];
   seleccionadaId: string | null;
   descargando: boolean;
+  descargandoConsolidado?: boolean;
+  puedeDescargar?: boolean;
+  revisionPendiente?: boolean;
   onSeleccionar: (id: string) => void;
   onDescargar: () => void;
+  onDescargarConsolidado?: () => void;
 }
 
-/** Selector de una inferencia por fecha, modelo y ecografía; descarga el PDF exacto. */
+/** Selector de una inferencia por fecha, modelo y ecografía; descarga informes exactos. */
 export function SelectorInferencia({
   inferencias,
   imagenes,
   seleccionadaId,
   descargando,
+  descargandoConsolidado = false,
+  puedeDescargar = true,
+  revisionPendiente = false,
   onSeleccionar,
   onDescargar,
+  onDescargarConsolidado,
 }: SelectorInferenciaProps) {
   const historia = etiquetasHistorial(inferencias);
   const etiquetasBase = inferencias.map((inferencia) => {
@@ -50,41 +58,77 @@ export function SelectorInferencia({
   });
   const etiquetaSeleccionada =
     etiquetas[inferencias.findIndex((inferencia) => inferencia.id === seleccionadaId)] ?? '';
+  const ocupado = descargando || descargandoConsolidado;
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      {inferencias.length > 1 || seleccionadaId === null ? (
-        <div className="flex w-full flex-col gap-1 resultado-selector">
-          <Label htmlFor="selector-inferencia">Análisis</Label>
-          <Select
-            id="selector-inferencia"
-            value={seleccionadaId ?? ''}
-            onChange={(evento) => onSeleccionar(evento.currentTarget.value)}
-          >
-            <option value="" disabled>
-              Elige un análisis
-            </option>
-            {inferencias.map((inferencia, indice) => (
-              <option key={inferencia.id} value={inferencia.id}>
-                {etiquetas[indice]}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        {inferencias.length > 1 || seleccionadaId === null ? (
+          <div className="flex w-full flex-col gap-1 resultado-selector">
+            <Label htmlFor="selector-inferencia">Análisis</Label>
+            <Select
+              id="selector-inferencia"
+              value={seleccionadaId ?? ''}
+              onChange={(evento) => onSeleccionar(evento.currentTarget.value)}
+            >
+              <option value="" disabled>
+                Elige un análisis
               </option>
-            ))}
-          </Select>
+              {inferencias.map((inferencia, indice) => (
+                <option key={inferencia.id} value={inferencia.id}>
+                  {etiquetas[indice]}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{etiquetaSeleccionada}</p>
+        )}
+        <div className="flex flex-col gap-2 sm:items-end">
+          <Button
+            variant="default"
+            onClick={onDescargar}
+            loading={descargando}
+            disabled={seleccionadaId === null || !puedeDescargar || ocupado}
+            aria-describedby="ayuda-informe-individual"
+            className="w-full sm:w-auto"
+          >
+            <Download aria-hidden="true" />
+            Descargar informe de este análisis (PDF)
+          </Button>
+          {seleccionadaId !== null ? (
+            <p id="ayuda-informe-individual" className="text-small text-muted-foreground">
+              {revisionPendiente
+                ? 'El informe incluirá el estado de revisión pendiente'
+                : 'Incluye el análisis seleccionado, sin imágenes.'}
+            </p>
+          ) : null}
         </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{etiquetaSeleccionada}</p>
-      )}
-      <Button
-        variant="outline"
-        onClick={onDescargar}
-        loading={descargando}
-        disabled={seleccionadaId === null}
-        aria-label={`Descargar informe PDF${etiquetaSeleccionada ? ` · ${etiquetaSeleccionada}` : ''}`}
-        className="w-full sm:w-auto"
-      >
-        <Download aria-hidden="true" />
-        Descargar informe PDF
-      </Button>
+      </div>
+
+      {onDescargarConsolidado ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <Button
+            variant="outline"
+            onClick={onDescargarConsolidado}
+            loading={descargandoConsolidado}
+            disabled={!puedeDescargar || ocupado || inferencias.length === 0}
+            aria-describedby="ayuda-informe-consolidado"
+            className="w-full sm:w-auto"
+          >
+            <Download aria-hidden="true" />
+            Descargar informe del caso (PDF)
+          </Button>
+          <p
+            id="ayuda-informe-consolidado"
+            className="text-small text-muted-foreground sm:max-w-md sm:text-right"
+          >
+            {inferencias.length > 1
+              ? 'Incluye todos los análisis del caso, sin imágenes'
+              : 'Incluye el análisis del caso, sin imágenes'}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

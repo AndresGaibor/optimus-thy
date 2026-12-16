@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { PageHeader } from '../../design-system';
 import type { ResultadoGuardado } from '../../api/resultados';
+import { useSesionOpcional } from '../../session/SessionContext';
 import { ConclusionMedica } from './ConclusionMedica';
 import { ResultadosEstadoLista } from './ResultadosEstadoLista';
 import { ResultadosListado } from './ResultadosListado';
-import { rangoPeriodo } from './resultadosFormato';
+import { partesFechaHora, rangoPeriodo } from './resultadosFormato';
 import { ERROR_RANGO, useResultadosGuardados } from './useResultadosGuardados';
 import { useDescargaReporte } from './useDescargaReporte';
 import { useFiltrosResultadosUrl } from './useFiltrosResultadosUrl';
@@ -36,6 +37,9 @@ export function ResultadosPage() {
   const { descargandoId, errorDescarga, descargar } = useDescargaReporte();
   const [conclusionDe, setConclusionDe] = useState<ResultadoGuardado | null>(null);
   const [avisoConclusion, setAvisoConclusion] = useState(false);
+  const sesion = useSesionOpcional();
+  const puedeEscribirConclusion =
+    sesion === null ? true : sesion.permisos.includes('inferencia.ejecutar');
 
   const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
   const filtrosActivos = Boolean(
@@ -171,6 +175,13 @@ export function ResultadosPage() {
             if (!abierta) setConclusionDe(null);
           }}
           inferencia={conclusionDe}
+          puedeEscribir={puedeEscribirConclusion}
+          contextoClinico={{
+            pacienteCodigo: conclusionDe.paciente_codigo,
+            casoCodigo: conclusionDe.caso_codigo,
+            imagenReferencia: 'Ecografía asociada al resultado del caso',
+            inferenciaReferencia: `${partesFechaHora(conclusionDe.creado_en).completa} · ${conclusionDe.modelo.nombre} ${conclusionDe.modelo.version}`,
+          }}
           onRegistrada={() => {
             if (conclusionDe.revisada !== true) {
               setAvisoConclusion(true);

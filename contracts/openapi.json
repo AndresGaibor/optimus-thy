@@ -3158,7 +3158,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
               }
             }
           },
@@ -3211,7 +3213,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
               }
             }
           },
@@ -3521,7 +3525,7 @@
           "reportes"
         ],
         "summary": "Descargar Reporte",
-        "description": "PDF de una inferencia del caso, con aviso de apoyo y datos mínimos.",
+        "description": "PDF individual de una inferencia del caso, con contexto y conclusión autorizada.",
         "operationId": "descargar_reporte_casos__caso_id__inferencias__inferencia_id__reporte_pdf_get",
         "security": [
           {
@@ -3576,6 +3580,7 @@
           "reportes"
         ],
         "summary": "Descargar Reporte Consolidado",
+        "description": "PDF consolidado sin imágenes con cada análisis y su conclusión autorizada.",
         "operationId": "descargar_reporte_consolidado_casos__caso_id__reporte_pdf_get",
         "security": [
           {
@@ -5039,6 +5044,32 @@
         ],
         "title": "ArtefactosOut"
       },
+      "AutorOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "rol"
+        ],
+        "title": "AutorOut",
+        "description": "Quién registró la decisión: solo identificador y rol."
+      },
       "Body_cargar_imagen_casos__caso_id__imagenes_post": {
         "properties": {
           "archivo": {
@@ -6326,6 +6357,58 @@
         ],
         "title": "DecisionIn",
         "description": "Conclusión del médico; las observaciones son opcionales y acotadas."
+      },
+      "DecisionOut": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "resultado": {
+            "type": "string",
+            "title": "Resultado"
+          },
+          "resultado_corregido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado Corregido"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          },
+          "autor": {
+            "$ref": "#/components/schemas/AutorOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "resultado",
+          "resultado_corregido",
+          "observaciones",
+          "creado_en",
+          "autor"
+        ],
+        "title": "DecisionOut"
       },
       "DesactivarSegundoFactorRequest": {
         "properties": {

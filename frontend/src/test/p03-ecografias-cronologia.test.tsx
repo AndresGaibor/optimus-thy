@@ -274,7 +274,9 @@ describe('P03 ecografías y resultados', () => {
         onRefrescarImagenes={vi.fn().mockResolvedValue(undefined)}
       />,
     );
-    const boton = screen.getByRole('button', { name: /Descargar informe PDF.*Ecografía 2/ });
+    const boton = screen.getByRole('button', {
+      name: 'Descargar informe de este análisis (PDF)',
+    });
 
     await user.click(boton);
 

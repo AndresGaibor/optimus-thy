@@ -184,12 +184,16 @@ def test_exporta_csv_con_bom_tildes_y_una_fila_por_inferencia(client, mundo, db_
         "confianza",
         "modelo",
         "decision",
+        "resultado_corregido",
+        "revisada",
     ]
     filas = list(filas)
     assert len(filas) == 2
     assert {fila["resultado"] for fila in filas} == {"benigno", "maligno"}
     assert all(fila["documento"] == PACIENTE["documento"] for fila in filas)
     assert all("Ecografía" in fila["modelo"] for fila in filas)
+    assert all(fila["resultado_corregido"] == "" for fila in filas)
+    assert all(fila["revisada"] == "false" for fila in filas)
 
 
 def test_exportacion_registra_evento_de_auditoria_con_numero_de_filas(
@@ -213,6 +217,74 @@ def test_exportacion_exige_paciente_leer(client, mundo) -> None:
     respuesta = client.get(f"/pacientes/{uuid.uuid4()}/exportacion")
 
     assert respuesta.status_code == 403
+
+
+def test_csv_neutraliza_formulas_y_conserva_negativos_y_json_corregido(
+    client, mundo, db_session
+) -> None:
+    _entrar(client, mundo["medico"])
+    paciente_id, caso_id = _paciente_y_caso(client)
+    imagen = Imagen(
+        caso_id=uuid.UUID(caso_id),
+        ruta_s3="privado/eco.png",
+        hash_sha256="a" * 64,
+    )
+    db_session.add(imagen)
+    db_session.commit()
+    modelo = ModeloIA(
+        nombre="=CMD() <modelo>",
+        version="1.0",
+        hash_pesos="b" * 64,
+        activo=False,
+    )
+    db_session.add(modelo)
+    db_session.commit()
+    inferencia = Inferencia(
+        imagen_id=imagen.id,
+        modelo_ia_id=modelo.id,
+        resultado="benigno",
+        confianza=-0.125,
+        tiempo_ms=100,
+        ancho=128,
+        alto=128,
+        version_contrato="1.1",
+        huella_modelos="c" * 64,
+        umbrales={},
+    )
+    db_session.add(inferencia)
+    db_session.commit()
+    db_session.add(
+        DecisionMedica(
+            inferencia_id=inferencia.id,
+            usuario_id=(
+                db_session.query(Usuario).filter(Usuario.email == mundo["medico"]).one().id
+            ),
+            decision="corrige",
+            resultado_corregido="maligno",
+            observaciones="NOTA_PRIVADA_NO_EXPORTAR",
+        )
+    )
+    db_session.commit()
+
+    csv_respuesta = client.get(f"/pacientes/{paciente_id}/exportacion", params={"formato": "csv"})
+    assert csv_respuesta.status_code == 200
+    assert csv_respuesta.headers["cache-control"] == "no-store"
+    filas = list(csv.DictReader(io.StringIO(csv_respuesta.content.decode("utf-8-sig"))))
+    assert len(filas) == 1
+    assert filas[0]["modelo"].startswith("'=")
+    assert filas[0]["confianza"] == "-0.125"
+    assert filas[0]["resultado_corregido"] == "maligno"
+    assert filas[0]["revisada"] == "true"
+    assert "NOTA_PRIVADA_NO_EXPORTAR" not in csv_respuesta.text
+
+    json_respuesta = client.get(f"/pacientes/{paciente_id}/exportacion", params={"formato": "json"})
+    assert json_respuesta.status_code == 200
+    assert json_respuesta.headers["cache-control"] == "no-store"
+    dato = json_respuesta.json()["casos"][0]["inferencias"][0]
+    assert dato["modelo"] == "=CMD() <modelo>"
+    assert dato["resultado_corregido"] == "maligno"
+    assert dato["revisada"] is True
+    assert "NOTA_PRIVADA_NO_EXPORTAR" not in json_respuesta.text
 
 
 def test_no_exporta_un_paciente_de_otra_institucion(client, mundo) -> None:

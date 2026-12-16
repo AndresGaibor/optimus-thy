@@ -128,6 +128,7 @@ export function CasoEncabezado({
               <ActionsMenu label="Acciones del caso" items={accionesSecundarias} />
               <ExportarPaciente
                 pacienteId={caso.paciente_id}
+                pacienteCodigo={caso.paciente_codigo}
                 abierto={exportacionAbierta}
                 onError={onErrorExportacion}
                 onDialogoAbiertoChange={setExportacionAbierta}

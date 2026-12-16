@@ -6,7 +6,7 @@ import {
   type SetStateAction,
 } from 'react';
 import type { DecisionRegistrada } from '../../../api/decisiones';
-import type { CategoriaConclusion, Errores, Paso } from './compartidos';
+import type { CategoriaConclusion, Errores, Paso, ResultadoCorreccion } from './compartidos';
 
 interface Parametros {
   inferenciaId: string;
@@ -18,16 +18,20 @@ interface Parametros {
   setDecision: Dispatch<SetStateAction<DecisionRegistrada | null>>;
   setPaso: Dispatch<SetStateAction<Paso>>;
   setCategoria: Dispatch<SetStateAction<CategoriaConclusion | ''>>;
+  setResultadoCorregido: Dispatch<SetStateAction<ResultadoCorreccion | ''>>;
   setNota: Dispatch<SetStateAction<string>>;
   setErrores: Dispatch<SetStateAction<Errores>>;
   setErrorEnvio: Dispatch<SetStateAction<boolean>>;
+  setErrorCodigo: Dispatch<SetStateAction<string | null>>;
   setErrorConsulta: Dispatch<SetStateAction<boolean>>;
   setErrorAcceso: Dispatch<SetStateAction<401 | 403 | 404 | null>>;
   setReintentoDisponible: Dispatch<SetStateAction<boolean>>;
   setIncierto: Dispatch<SetStateAction<boolean>>;
+  setConflictoConcurrente: Dispatch<SetStateAction<boolean>>;
+  setAvisoCierre: Dispatch<SetStateAction<boolean>>;
 }
 
-/** Reinicia el estado del diálogo solo cuando cambia la inferencia o la decisión inicial. */
+/** Reinicia todo el estado del diálogo cuando cambia la inferencia o la decisión inicial. */
 export function useReinicioIdentidadConclusion({
   inferenciaId,
   decisionInicial,
@@ -38,13 +42,17 @@ export function useReinicioIdentidadConclusion({
   setDecision,
   setPaso,
   setCategoria,
+  setResultadoCorregido,
   setNota,
   setErrores,
   setErrorEnvio,
+  setErrorCodigo,
   setErrorConsulta,
   setErrorAcceso,
   setReintentoDisponible,
   setIncierto,
+  setConflictoConcurrente,
+  setAvisoCierre,
 }: Parametros): void {
   const identidadRef = useRef({ inferenciaId, decisionInicial });
   useEffect(() => {
@@ -57,13 +65,17 @@ export function useReinicioIdentidadConclusion({
     setDecision(inciertoInicial ? null : (decisionInicial ?? null));
     setPaso(pasoInicial);
     setCategoria('');
+    setResultadoCorregido('');
     setNota('');
     setErrores({});
     setErrorEnvio(false);
+    setErrorCodigo(null);
     setErrorConsulta(false);
     setErrorAcceso(null);
     setReintentoDisponible(false);
     setIncierto(inciertoInicial);
+    setConflictoConcurrente(false);
+    setAvisoCierre(false);
     generacion.current += 1;
   }, [
     inferenciaId,
@@ -75,12 +87,16 @@ export function useReinicioIdentidadConclusion({
     setDecision,
     setPaso,
     setCategoria,
+    setResultadoCorregido,
     setNota,
     setErrores,
     setErrorEnvio,
+    setErrorCodigo,
     setErrorConsulta,
     setErrorAcceso,
     setReintentoDisponible,
     setIncierto,
+    setConflictoConcurrente,
+    setAvisoCierre,
   ]);
 }

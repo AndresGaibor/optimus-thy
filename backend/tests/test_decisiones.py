@@ -373,3 +373,80 @@ def test_correccion_guarda_el_resultado_clinico(client, mundo, db_session) -> No
         db_session.query(DecisionMedica).filter(DecisionMedica.inferencia_id == inferencia.id).one()
     )
     assert fila.resultado_corregido == "maligno"
+    evento = (
+        db_session.query(Auditoria)
+        .filter(Auditoria.accion.endswith("INFERENCE_DECISION"))
+        .order_by(Auditoria.ocurrido_en.desc())
+        .first()
+    )
+    assert evento is not None
+    assert "observaciones" not in (evento.detalles or {})
+    assert OBSERVACIONES not in str(evento.detalles)
+
+
+def test_rol_efectivo_se_conserva_y_el_historico_nulo_no_se_inventa(
+    client, mundo, db_session
+) -> None:
+    _entrar(client, mundo["medico"])
+    caso_id = _caso(client)
+    inferencia = _inferencia(db_session, caso_id)
+    url = _url(caso_id, inferencia.id)
+
+    creada = client.post(url, json={"decision": "acepta", "observaciones": OBSERVACIONES})
+    assert creada.status_code == 201, creada.text
+    fila = (
+        db_session.query(DecisionMedica).filter(DecisionMedica.inferencia_id == inferencia.id).one()
+    )
+    assert fila.rol_efectivo == "doctor"
+    assert client.get(url).json()["autor"]["rol"] == "doctor"
+
+    db_session.query(ModeloIA).update({"activo": False})
+    db_session.commit()
+    historica = _inferencia(db_session, caso_id)
+    db_session.add(
+        DecisionMedica(
+            inferencia_id=historica.id,
+            usuario_id=_autor(db_session, mundo["medico"]).id,
+            decision="descarta",
+            rol_efectivo=None,
+        )
+    )
+    db_session.commit()
+    respuesta = client.get(_url(caso_id, historica.id))
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["autor"]["rol"] is None
+
+
+def test_lectura_separada_de_escritura_sin_ampliar_permisos(client, mundo, db_session) -> None:
+    _entrar(client, mundo["medico"])
+    caso_id = _caso(client)
+    inferencia = _inferencia(db_session, caso_id)
+    autor = _autor(db_session, mundo["medico"])
+    db_session.add(
+        DecisionMedica(
+            inferencia_id=inferencia.id,
+            usuario_id=autor.id,
+            decision="acepta",
+            rol_efectivo="doctor",
+        )
+    )
+    investigador = db_session.query(Rol).filter(Rol.nombre == "researcher").first()
+    if investigador is None:
+        investigador = Rol(nombre="researcher", descripcion="lectura clínica")
+        db_session.add(investigador)
+        db_session.commit()
+    correo = _usuario(db_session, autor.institucion, "investigador@t.com", investigador)
+
+    client.cookies.clear()
+    _entrar(client, correo)
+    lectura = client.get(_url(caso_id, inferencia.id))
+    assert lectura.status_code == 200, lectura.text
+    assert lectura.json()["decision"] == "acepta"
+    escritura = client.post(_url(caso_id, inferencia.id), json={"decision": "descarta"})
+    assert escritura.status_code == 403
+    assert (
+        db_session.query(DecisionMedica)
+        .filter(DecisionMedica.inferencia_id == inferencia.id)
+        .count()
+        == 1
+    )

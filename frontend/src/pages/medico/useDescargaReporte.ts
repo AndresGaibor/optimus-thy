@@ -17,7 +17,7 @@ export function useDescargaReporte() {
       enlace.href = url;
       enlace.download = nombre;
       enlace.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch {
       setErrorDescarga(true);
     } finally {

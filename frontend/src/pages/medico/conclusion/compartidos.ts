@@ -1,23 +1,33 @@
-import type { DecisionRegistrada } from '../../../api/decisiones';
+import type { DecisionRegistrada, ResultadoCorreccion } from '../../../api/decisiones';
 
 export type CategoriaConclusion = 'acepta' | 'corrige' | 'descarta';
 export type Paso = 'consulta' | 'formulario' | 'confirmacion' | 'lectura';
+export type { ResultadoCorreccion };
 
 export const CATEGORIAS: Array<{ valor: CategoriaConclusion; etiqueta: string }> = [
-  { valor: 'acepta', etiqueta: 'Aceptado' },
-  { valor: 'corrige', etiqueta: 'Corregido' },
-  { valor: 'descarta', etiqueta: 'Descartado' },
+  { valor: 'acepta', etiqueta: 'Estoy de acuerdo con la clasificación' },
+  { valor: 'corrige', etiqueta: 'Corrijo la clasificación' },
+  { valor: 'descarta', etiqueta: 'Descarto este resultado' },
+];
+
+export const RESULTADOS_CORREGIDOS: Array<{ valor: ResultadoCorreccion; etiqueta: string }> = [
+  { valor: 'benigno', etiqueta: 'Benigno' },
+  { valor: 'maligno', etiqueta: 'Maligno' },
+  { valor: 'sin_nodulo', etiqueta: 'Sin nódulo detectado' },
 ];
 
 export function etiquetaDecision(decision: string): string {
   return CATEGORIAS.find((opcion) => opcion.valor === decision)?.etiqueta ?? decision;
 }
 
+export function etiquetaResultadoCorregido(valor: string | null | undefined): string {
+  if (!valor) return 'No aplica';
+  return RESULTADOS_CORREGIDOS.find((opcion) => opcion.valor === valor)?.etiqueta ?? valor;
+}
+
 /** Resume la decisión sobre la salida de IA sin convertirla en diagnóstico. */
 export function textoDecisionResultado(decision: string): string {
-  const etiqueta = CATEGORIAS.find((opcion) => opcion.valor === decision)?.etiqueta;
-  if (!etiqueta) return `Decisión sobre el resultado de IA: ${etiquetaDecision(decision)}`;
-  return `Resultado de IA ${etiqueta.toLowerCase()}`;
+  return `Decisión sobre el resultado de IA: ${etiquetaDecision(decision)}`;
 }
 
 /** Reexporta la clasificación única para los consumidores de la conclusión. */
@@ -51,6 +61,7 @@ export interface InferenciaResumen {
 
 export interface Errores {
   categoria?: string;
+  resultadoCorregido?: string;
   nota?: string;
 }
 
@@ -61,6 +72,8 @@ export interface ConclusionMedicaProps {
   bloqueado?: boolean;
   contextoVerificado?: boolean;
   contextoClinico?: ContextoClinicoConclusion | undefined;
+  /** Permite lectura autorizada sin habilitar escritura. */
+  puedeEscribir?: boolean;
   reintentoUsadoInicial?: boolean;
   onReintentoIncierto?: (() => void) | undefined;
   onRegistrada?: (decision: DecisionRegistrada) => void;

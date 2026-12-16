@@ -43,6 +43,8 @@ export { Progress } from './components/atoms/Progress';
 export type { ProgressProps } from './components/atoms/Progress';
 export { Checkbox } from './components/atoms/Checkbox';
 export type { CheckboxProps } from './components/atoms/Checkbox';
+export { Radio } from './components/atoms/Radio';
+export type { RadioProps } from './components/atoms/Radio';
 export { Select } from './components/atoms/Select';
 export type { SelectProps } from './components/atoms/Select';
 export { Spinner } from './components/atoms/Spinner';

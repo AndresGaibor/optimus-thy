@@ -3,14 +3,10 @@ import type { components } from './schema';
 
 export type EntradaDecision = components['schemas']['DecisionIn'];
 export type CategoriaDecision = EntradaDecision['decision'];
+export type ResultadoCorreccion = NonNullable<EntradaDecision['resultado_corregido']>;
 
-/** Decisión registrada; el autor solo expone identificador y rol. */
-export interface DecisionRegistrada {
-  decision: CategoriaDecision;
-  observaciones: string | null;
-  creado_en: string;
-  autor: { id: string; rol: string | null };
-}
+/** Decisión registrada; usa el contrato OpenAPI generado. */
+export type DecisionRegistrada = components['schemas']['DecisionOut'];
 
 interface ErrorApi {
   error?: { code?: string; message?: string };
@@ -24,9 +20,25 @@ export class DecisionExistenteError extends Error {
   }
 }
 
+/** El caso no tiene consentimiento vigente para registrar una nueva conclusión. */
+export class DecisionSinConsentimientoError extends Error {
+  constructor() {
+    super('El caso no tiene un consentimiento vigente de atención de salud.');
+    this.name = 'DecisionSinConsentimientoError';
+  }
+}
+
+/** Error explícito de validación 422; conserva el borrador para corregir el campo. */
+export class DecisionValidacionError extends Error {
+  constructor(readonly codigo: string | undefined) {
+    super('Los datos de la conclusión no son válidos.');
+    this.name = 'DecisionValidacionError';
+  }
+}
+
 /** Error explícito del servidor al registrar; conserva el borrador para reintentar. */
 export class DecisionRegistroError extends Error {
-  constructor() {
+  constructor(readonly codigo?: string) {
     super('No se pudo registrar la conclusión.');
     this.name = 'DecisionRegistroError';
   }
@@ -64,7 +76,7 @@ export async function consultarDecision(
     throw new DecisionAccesoError(response.status);
   }
   if (error || !data) throw new Error('No se pudo consultar la decisión registrada.');
-  return data as DecisionRegistrada;
+  return data;
 }
 
 /** Registra la conclusión; un segundo envío se informa con `DecisionExistenteError`. */
@@ -81,19 +93,28 @@ export async function registrarDecision(
         body: entrada,
       },
     );
-    const codigo = (error as ErrorApi | undefined)?.error?.code;
+    const errorApi = error as ErrorApi | undefined;
+    const codigo = errorApi?.error?.code;
     if (response.status === 409 && codigo === 'decision_existente') {
       throw new DecisionExistenteError();
+    }
+    if (response.status === 409 && codigo === 'sin_consentimiento') {
+      throw new DecisionSinConsentimientoError();
     }
     if (response.status === 401 || response.status === 403 || response.status === 404) {
       throw new DecisionAccesoError(response.status);
     }
-    if (data) return data as DecisionRegistrada;
-    if (response && response.status < 500) throw new DecisionRegistroError();
+    if (response.status === 422) {
+      throw new DecisionValidacionError(codigo);
+    }
+    if (data) return data;
+    if (response && response.status < 500) throw new DecisionRegistroError(codigo);
     throw new DecisionRegistroInciertoError();
   } catch (error) {
     if (
       error instanceof DecisionExistenteError ||
+      error instanceof DecisionSinConsentimientoError ||
+      error instanceof DecisionValidacionError ||
       error instanceof DecisionRegistroError ||
       error instanceof DecisionRegistroInciertoError ||
       error instanceof DecisionAccesoError

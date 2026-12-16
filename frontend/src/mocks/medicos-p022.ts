@@ -260,6 +260,8 @@ export function decisionDemoPara(inferenciaId: string) {
   if (inferenciaId === 'inf-1') {
     return {
       decision: 'acepta',
+      resultado: 'benigno',
+      resultado_corregido: null,
       observaciones: 'Conclusión sintética para la demo; no es un caso clínico real.',
       creado_en: '2026-11-19T10:30:00Z',
       autor: { id: 'usr-demo', rol: 'doctor' },
@@ -268,6 +270,8 @@ export function decisionDemoPara(inferenciaId: string) {
   if (inferenciaId === 'inf-nota') {
     return {
       decision: 'corrige',
+      resultado: 'benigno',
+      resultado_corregido: 'maligno',
       observaciones: NOTA_CONCLUSION_LARGA,
       creado_en: '2026-11-19T11:00:00Z',
       autor: { id: 'usr-demo', rol: 'doctor' },
@@ -276,6 +280,8 @@ export function decisionDemoPara(inferenciaId: string) {
   if (inferenciaId === 'inf-art-1') {
     return {
       decision: 'descarta',
+      resultado: 'benigno',
+      resultado_corregido: null,
       observaciones: 'Conclusión sintética de divergencia para revisión de interfaz.',
       creado_en: '2026-11-20T11:00:00Z',
       autor: { id: 'usr-demo', rol: 'doctor' },

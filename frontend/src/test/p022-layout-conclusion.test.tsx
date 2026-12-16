@@ -303,6 +303,8 @@ describe('estados de conclusión P02.2', () => {
       if (url.endsWith('/decision')) {
         return json({
           decision: 'corrige',
+          resultado: 'maligno',
+          resultado_corregido: 'benigno',
           observaciones: '',
           creado_en: '2026-05-11T10:30:00Z',
           autor: { id: 'autor-uuid', rol: 'doctor' },
@@ -317,7 +319,9 @@ describe('estados de conclusión P02.2', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText('Registrada')).toBeInTheDocument();
-    expect(screen.getByText('Resultado de IA corregido')).toBeInTheDocument();
+    expect(
+      screen.getByText('Decisión sobre el resultado de IA: Corrijo la clasificación'),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Registrada el/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver conclusión' })).toBeInTheDocument();
     expect(document.querySelectorAll('dd')).toHaveLength(0);

@@ -1,7 +1,7 @@
 # reporte-consolidado Specification
 
 ## Purpose
-Ofrecer al personal investigador un reporte agregado de un cohorte —conteos de casos, nódulos y clases— en una sola hoja, con los filtros aplicados y la fecha del cálculo.
+Generar el informe PDF clínico consolidado de todos los análisis de un caso de la institución —sin imágenes, con conclusiones médicas autorizadas cuando correspondan— y verificar la huella o el identificador de contenido de las descargas auditadas.
 
 ## Requirements
 
