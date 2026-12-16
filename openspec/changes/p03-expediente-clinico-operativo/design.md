@@ -92,6 +92,9 @@ recursos no disponibles.
   UI lo muestra como estado «Pendiente» y la aceptación lo distingue de errores inesperados.
 - Se añadieron pruebas de aislamiento del borrador entre casos (B07) y del enlace de resolución de
   un bloqueo por consentimiento (C07). La evidencia completa y la matriz se entregan en el ZIP.
+- La revisión independiente del commit `3778bd6` señaló tres defectos de recuperación (diálogos de
+  consentimiento/revocación atascados tras fallo incierto y clave idempotente nueva al reintentar
+  el primer caso). Se corrigieron y cubrieron con regresiones en `e2ad70c`.
 
 ## Riesgos y mitigación
 
