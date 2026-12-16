@@ -1092,9 +1092,39 @@ body {
   outline-offset: 2px;
 }
 
-.inferencia-workspace-contenedor {
+.inferencia-workspace-contenedor,
+.espacio-revision-contenedor {
   min-width: 0;
   container-type: inline-size;
+}
+
+.espacio-revision {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+@container (min-width: 760px) {
+  .espacio-revision {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+  }
+}
+
+.espacio-revision-visor,
+.espacio-revision-clinica {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.espacio-revision-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .inferencia-workspace {
@@ -1103,9 +1133,9 @@ body {
   gap: 16px;
 }
 
-@container (min-width: 900px) {
+@container (min-width: 760px) {
   .inferencia-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
   }
 }
 
@@ -1140,9 +1170,9 @@ body {
   min-width: 0;
 }
 
-@container (min-width: 900px) {
+@container (min-width: 760px) {
   .resultado-revision {
-    grid-template-columns: minmax(0, 1fr) minmax(340px, min(420px, 36%));
+    grid-template-columns: minmax(0, 1fr) minmax(300px, min(380px, 38%));
   }
 }
 
@@ -1263,7 +1293,7 @@ body {
 
 .resultado-puntuaciones {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
 }
 
@@ -1362,7 +1392,52 @@ body {
 
 .resultado-detalles {
   border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding-top: 8px;
+}
+
+.conclusion-panel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.conclusion-panel-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.conclusion-panel-pie {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.resultado-detalles-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inferencia-contexto-selector {
+  width: min(100%, 34rem);
+  min-width: 20rem;
+}
+
+.resultado-historial-selector {
+  width: 100%;
+  min-width: 0;
+}
+
+.resultado-visor-barra {
+  min-width: 0;
 }
 
 .resultado-detalles > summary {
@@ -1500,6 +1575,22 @@ body {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
+}
+
+.resultado-miniaturas-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.resultado-miniaturas-controles .resultado-ecografia-actual {
+  margin-right: 2px;
+}
+
+.resultado-ecografia-selector {
+  width: auto;
+  min-width: 8.5rem;
 }
 
 .resultado-ecografias-lista {

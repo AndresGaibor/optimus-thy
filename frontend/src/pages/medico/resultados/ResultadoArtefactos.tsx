@@ -17,19 +17,10 @@ import {
   vistaPorDefecto,
 } from './resultadoVistas';
 import { useCargasArtefactos } from './useCargasArtefactos';
+import { usePantallaCompleta } from './usePantallaCompleta';
 import { useTransicionVistaArtefactos } from './useTransicionVistaArtefactos';
 
-/**
- * Visor de recursos de una inferencia.
- *
- * Cuándo usarlo: cuando existe un resultado verificado para la ecografía elegida.
- * Cuándo no usarlo: sin imagen o fuera del contexto del caso verificado.
- * Anatomía: barra con vistas disponibles, zoom, comparación y ampliación; lienzo proporcional
- * con anotaciones verificadas y pie contextual.
- * Accesibilidad: controles nativos con nombre, foco visible, transiciones anunciadas y arrastre
- * que ignora controles interactivos.
- * Responsive: barra y lienzo se ajustan al ancho disponible sin desbordar.
- */
+/** Visor de recursos verificado: vistas directas, zoom, comparación, ampliación y pantalla completa. */
 export function ResultadoArtefactos({
   inferencia,
   imagen,
@@ -56,6 +47,7 @@ export function ResultadoArtefactos({
   const [opacidad, setOpacidad] = useState(1);
   const [comparando, setComparando] = useState(false);
   const vista = useVistaEcografia(`${inferencia.id}:${identidadImagen ?? ''}`);
+  const pantalla = usePantallaCompleta<HTMLDivElement>();
 
   const url = urlDe(tipo, imagen, nodulo);
   const urlOriginal = urlDe('original', imagen, null);
@@ -107,6 +99,7 @@ export function ResultadoArtefactos({
 
   return (
     <div
+      ref={pantalla.ref}
       className="resultado-visor-superficie"
       tabIndex={onNavegarImagen ? 0 : undefined}
       aria-label={
@@ -139,7 +132,7 @@ export function ResultadoArtefactos({
           ampliable={ampliable}
           comparando={comparando}
           puedeComparar={puedeComparar}
-          identificacionEcografia={identificacionEcografia}
+          identificacionEcografia={pantalla.activa ? identificacionEcografia : undefined}
           onAlejar={() => vista.alejar(limites)}
           onAcercar={() => vista.acercar(limites)}
           onRestablecer={() => vista.restablecer()}
@@ -148,6 +141,9 @@ export function ResultadoArtefactos({
             setAmpliado(true);
           }}
           onAlternarComparar={() => setComparando((valor) => !valor)}
+          pantallaCompletaDisponible={pantalla.disponible}
+          enPantallaCompleta={pantalla.activa}
+          onAlternarPantallaCompleta={pantalla.alternar}
         />
       </div>
 
@@ -198,6 +194,8 @@ export function ResultadoArtefactos({
           ancho={ancho}
           alto={alto}
           url={url}
+          opacidad={tipo === 'superposicion' ? opacidad : 1}
+          urlOriginal={urlOriginal}
           error={errorAmpliado}
           motivoError={carga.motivoError}
           vista={vista}

@@ -84,7 +84,7 @@ export function ResultadoControles({
           <Input
             id={`${id}-opacidad`}
             type="range"
-            min={20}
+            min={0}
             max={100}
             step={5}
             value={opacidad}

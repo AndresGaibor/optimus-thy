@@ -1,5 +1,12 @@
 import { esProbabilidadValida } from '../resultadosFormato';
 
+/** Puntuación visible conservando el valor original cuando está fuera de rango. */
+export function formatearPuntuacionAuditada(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return 'No disponible';
+  if (!esProbabilidadValida(valor)) return `Fuera de rango (${String(valor)})`;
+  return formatearPuntuacion(valor);
+}
+
 function formatearPorcentaje(valor: number, decimales: number): string {
   return new Intl.NumberFormat('es-EC', {
     maximumFractionDigits: decimales,

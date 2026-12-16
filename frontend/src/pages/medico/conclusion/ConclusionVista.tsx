@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import type { DecisionRegistrada } from '../../../api/decisiones';
-import { Callout, Dialog } from '../../../design-system';
+import { Callout } from '../../../design-system';
 import {
   formatearProbabilidad,
   partesFechaHora,
@@ -51,7 +52,7 @@ interface ConclusionVistaProps {
   puedeRegistrar: boolean;
 }
 
-/** Diálogo de conclusión; el estado y las acciones viven en el componente contenedor. */
+/** Panel integrado de conclusión; no usa overlay ni bloquea el visor clínico. */
 export function ConclusionVista({
   abierta,
   onOpenChange,
@@ -85,12 +86,21 @@ export function ConclusionVista({
   reintentoDisponible,
   puedeRegistrar,
 }: ConclusionVistaProps) {
+  const panelRef = useRef<HTMLElement | null>(null);
+  const visible = abierta && (puedeRegistrar || decision !== null);
+  useEffect(() => {
+    if (visible) panelRef.current?.focus({ preventScroll: true });
+  }, [visible]);
+  if (!visible) return null;
+
   const titulo =
     paso === 'confirmacion'
       ? 'Revisa tu conclusión'
       : paso === 'lectura'
         ? 'Conclusión registrada'
-        : 'Conclusión del médico';
+        : paso === 'consulta'
+          ? 'Consultando la conclusión'
+          : 'Redactar conclusión';
   const descripcion =
     paso === 'confirmacion'
       ? 'Así quedará tu conclusión antes de enviarla.'
@@ -118,32 +128,23 @@ export function ConclusionVista({
   ];
 
   return (
-    <Dialog
-      open={abierta && (puedeRegistrar || decision !== null)}
-      onOpenChange={onOpenChange}
-      title={titulo}
-      description={descripcion}
-      size="lg"
-      closeDisabled={enviando}
-      footer={
-        <PieConclusion
-          paso={paso}
-          enviando={enviando}
-          errorEnvio={errorEnvio}
-          errorCodigo={errorCodigo}
-          errorAcceso={errorAcceso}
-          incierto={incierto}
-          reintentoDisponible={reintentoDisponible}
-          puedeRegistrar={puedeRegistrar}
-          avisoCierre={avisoCierre}
-          onVolver={onVolver}
-          onRevisar={onRevisar}
-          onEnviar={onEnviar}
-          onSeguirEditando={onSeguirEditando}
-          onCerrarSinGuardar={onCerrarSinGuardar}
-        />
-      }
+    <section
+      ref={panelRef}
+      tabIndex={-1}
+      className="conclusion-panel"
+      aria-labelledby="conclusion-panel-titulo"
+      aria-describedby="conclusion-panel-descripcion"
     >
+      <header className="conclusion-panel-cabecera">
+        <div>
+          <h4 id="conclusion-panel-titulo" className="text-title font-semibold text-foreground">
+            {titulo}
+          </h4>
+          <p id="conclusion-panel-descripcion" className="text-small text-muted-foreground">
+            {descripcion}
+          </p>
+        </div>
+      </header>
       {avisoCierre ? (
         <Callout tone="warning" title="Cambios sin guardar" role="alert">
           Si cierras ahora se descartará el borrador de esta conclusión. Puedes seguir editando o
@@ -185,6 +186,25 @@ export function ConclusionVista({
         onNotaChange={onNotaChange}
         onConsultar={onConsultar}
       />
-    </Dialog>
+      <footer className="conclusion-panel-pie">
+        <PieConclusion
+          paso={paso}
+          enviando={enviando}
+          errorEnvio={errorEnvio}
+          errorCodigo={errorCodigo}
+          errorAcceso={errorAcceso}
+          incierto={incierto}
+          reintentoDisponible={reintentoDisponible}
+          puedeRegistrar={puedeRegistrar}
+          avisoCierre={avisoCierre}
+          onVolver={onVolver}
+          onRevisar={onRevisar}
+          onEnviar={onEnviar}
+          onSeguirEditando={onSeguirEditando}
+          onCerrarSinGuardar={onCerrarSinGuardar}
+          onCerrar={() => onOpenChange(false)}
+        />
+      </footer>
+    </section>
   );
 }

@@ -55,12 +55,14 @@ type Story = StoryObj<typeof meta>;
 export const Maligno: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Benigno')).toBeInTheDocument();
-    await expect(canvas.getByText('Maligno')).toBeInTheDocument();
-    await expect(canvas.getByText(/92/)).toBeInTheDocument();
+    await expect(canvas.getByText('Resultado global')).toBeInTheDocument();
+    await expect(canvas.getByText('Puntuación de clase benigna')).toBeInTheDocument();
+    await expect(canvas.getByText('Puntuación de clase maligna')).toBeInTheDocument();
+    await expect(canvas.getByText(/92 \s*%/)).toBeInTheDocument();
     await expect(canvas.queryByRole('meter')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Detalles técnicos' }));
-    await expect(canvas.getByText('Puntuación de detección')).toBeInTheDocument();
-    await expect(canvas.getByRole('link', { name: /Descargar XML/ })).toBeInTheDocument();
+    const dialogo = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(within(dialogo).getByText('Puntuación de detección')).toBeInTheDocument();
+    await expect(within(dialogo).getByRole('link', { name: /XML/ })).toBeInTheDocument();
   },
 };

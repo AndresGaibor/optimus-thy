@@ -14,6 +14,7 @@ interface PanelResultadoWorkspaceProps {
   historial: Inferencia[];
   nodulo: NoduloInferencia | null;
   bloqueado: boolean;
+  puedeEscribir?: boolean;
   contextoVerificado: boolean;
   resultadoPrevio: boolean;
   contextoResultado: string | undefined;
@@ -41,6 +42,7 @@ export function PanelResultadoWorkspace({
   historial,
   nodulo,
   bloqueado,
+  puedeEscribir = false,
   contextoVerificado,
   resultadoPrevio,
   contextoResultado,
@@ -53,49 +55,51 @@ export function PanelResultadoWorkspace({
 }: PanelResultadoWorkspaceProps) {
   const { etiquetas, masRecienteId } = etiquetasHistorial(historial);
   const fechaResultado = partesFechaHora(resultado.creado_en).completa;
+  const etiquetaSeleccionada = etiquetas.get(resultado.id) ?? fechaResultado;
 
   return (
     <>
       <section
         aria-labelledby="panel-resultado-ia"
-        className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-4"
+        className="flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface px-3 py-2"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="panel-resultado-ia" className="text-title font-semibold text-foreground">
-                Resultado de IA
-              </h2>
-              <Badge tone="neutral">
-                {resultadoPrevio ? 'Análisis anterior' : 'Análisis completado'}
-              </Badge>
-            </div>
-            <p className="text-small text-muted-foreground">
-              {fechaResultado} · {resultado.modelo.nombre} {resultado.modelo.version}
-            </p>
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="panel-resultado-ia" className="text-title font-semibold text-foreground">
+              Resultado de IA
+            </h2>
+            <Badge tone="neutral">
+              {resultadoPrevio ? 'Análisis anterior' : 'Análisis completado'}
+            </Badge>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">{accionNuevoAnalisis}</div>
+          <p className="text-small text-muted-foreground">
+            {fechaResultado} · {resultado.modelo.nombre} {resultado.modelo.version}
+          </p>
         </div>
 
         {historial.length > 1 ? (
           <div className="flex flex-col gap-1">
-            <label htmlFor="workspace-analisis" className="text-small font-medium text-foreground">
+            <label htmlFor="workspace-analisis" className="sr-only">
               Historial de análisis
             </label>
             <Select
               id="workspace-analisis"
+              className="resultado-historial-selector"
               value={resultado.id}
+              title={etiquetaSeleccionada}
               onChange={(evento) => onSeleccionarHistorial(evento.currentTarget.value)}
             >
               {historial.map((fila) => {
-                const etiqueta = [
-                  etiquetas.get(fila.id) ?? partesFechaHora(fila.creado_en).completa,
-                  fila.id === masRecienteId ? 'Más reciente' : null,
-                ]
+                const completa = etiquetas.get(fila.id) ?? partesFechaHora(fila.creado_en).completa;
+                const base = completa.replace(
+                  ` · ${fila.modelo.nombre} ${fila.modelo.version}`,
+                  '',
+                );
+                const etiqueta = [base, fila.id === masRecienteId ? 'Más reciente' : null]
                   .filter(Boolean)
                   .join(' · ');
                 return (
-                  <option key={fila.id} value={fila.id} title={etiqueta}>
+                  <option key={fila.id} value={fila.id} title={completa}>
                     {etiqueta}
                   </option>
                 );
@@ -117,14 +121,17 @@ export function PanelResultadoWorkspace({
           casoId={casoId}
           recursoOriginalDisponible={recursoOriginalDisponible}
           accionDetalle={
-            <Button asChild variant="link" size="sm" className="h-8 px-0">
-              <Link
-                className="underline underline-offset-2"
-                to={`/medico/casos/${casoId}?tab=resultados&inferencia=${resultado.id}`}
-              >
-                Ver informe e historial
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {accionNuevoAnalisis}
+              <Button asChild variant="link" size="sm" className="h-8 px-0">
+                <Link
+                  className="underline underline-offset-2"
+                  to={`/medico/casos/${casoId}?tab=resultados&inferencia=${resultado.id}`}
+                >
+                  Ver informe e historial
+                </Link>
+              </Button>
+            </div>
           }
         />
       </section>
@@ -133,6 +140,7 @@ export function PanelResultadoWorkspace({
         casoId={casoId}
         onRegistrada={onRegistrada}
         bloqueado={bloqueado || !contextoVerificado}
+        puedeEscribir={puedeEscribir}
         contextoVerificado={contextoVerificado}
         contextoClinico={contextoClinico}
       />

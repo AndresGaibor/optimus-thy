@@ -80,17 +80,18 @@ export const SinNodulo: Story = {
 export const Benigno: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Clasificación global de IA: benigno')).toBeInTheDocument();
-    await expect(canvas.getByText('Benigno')).toBeInTheDocument();
-    await expect(canvas.getByText('Maligno')).toBeInTheDocument();
+    await expect(canvas.getByText('Resultado global')).toBeInTheDocument();
+    await expect(canvas.getAllByText('Benigno').length).toBeGreaterThan(0);
+    await expect(canvas.getByText('Puntuación de clase benigna')).toBeInTheDocument();
+    await expect(canvas.getByText('Puntuación de clase maligna')).toBeInTheDocument();
     await expect(
       canvas.getByText(
-        'Estas puntuaciones no representan riesgo clínico ni constituyen un diagnóstico.',
+        'La clasificación de IA no constituye un diagnóstico ni estima el riesgo clínico.',
       ),
     ).toBeInTheDocument();
     await expect(canvas.queryByRole('meter')).not.toBeInTheDocument();
-    const selectorVista = canvas.getByLabelText('Vista');
-    await userEvent.selectOptions(selectorVista, 'hallazgos');
+    const selectorVista = canvas.getByRole('group', { name: 'Vista de la ecografía' });
+    await userEvent.click(within(selectorVista).getByRole('button', { name: 'Hallazgos de IA' }));
     const cajas = canvas.getByLabelText('Mostrar cajas de detección');
     await expect(cajas).toBeInTheDocument();
     await userEvent.click(cajas);
@@ -107,8 +108,7 @@ export const Maligno: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByText('Clasificación global de IA: maligno'),
-    ).toBeInTheDocument();
+    await expect(within(canvasElement).getByText('Resultado global')).toBeInTheDocument();
+    await expect(within(canvasElement).getAllByText('Maligno').length).toBeGreaterThan(0);
   },
 };

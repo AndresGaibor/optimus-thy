@@ -169,9 +169,8 @@ export const ConResultados: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Análisis de IA' });
-    await expect(
-      await canvas.findByText('Clasificación global de IA: benigno'),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByText('Resultado global')).toBeInTheDocument();
+    await expect((await canvas.findAllByText('Benigno')).length).toBeGreaterThan(0);
     await expect(await canvas.findByRole('button', { name: 'Nuevo análisis' })).toBeEnabled();
   },
 };
@@ -213,7 +212,7 @@ export const SinConsentimiento: Story = {
       await new Promise<void>((resolve) => setTimeout(resolve, 50));
     }
     await expect(boton).toBeEnabled();
-    await expect(canvas.getByRole('link', { name: 'Abrir ficha' })).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: 'Volver al caso' })).toBeInTheDocument();
   },
 };
 

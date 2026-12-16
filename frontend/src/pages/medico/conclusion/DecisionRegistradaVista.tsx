@@ -4,6 +4,7 @@ import { partesFechaHora } from '../resultadosFormato';
 import {
   etiquetaDecision,
   etiquetaResultadoCorregido,
+  etiquetaRol,
   type ResultadoInferencia,
 } from './compartidos';
 
@@ -60,8 +61,8 @@ export function DecisionRegistradaVista({
           <dd>{partesFechaHora(decision.creado_en).completa}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Rol efectivo del autor</dt>
-          <dd>{decision.autor.rol ?? 'Sin rol registrado'}</dd>
+          <dt className="text-muted-foreground">Rol del autor</dt>
+          <dd>{etiquetaRol(decision.autor.rol)}</dd>
         </div>
       </dl>
     </div>

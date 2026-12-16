@@ -33,6 +33,8 @@ interface ResultadoAmpliadoProps {
       }
     | undefined;
   vista?: VistaEcografia | undefined;
+  opacidad?: number | undefined;
+  urlOriginal?: string | null | undefined;
 }
 
 /**
@@ -63,6 +65,8 @@ export function ResultadoAmpliado({
   onError,
   anotaciones,
   vista: vistaCompartida,
+  opacidad = 1,
+  urlOriginal,
 }: ResultadoAmpliadoProps) {
   const vistaInterna = useVistaEcografia(`${tipo}:${url}`);
   const vista = vistaCompartida ?? vistaInterna;
@@ -158,7 +162,25 @@ export function ResultadoAmpliado({
                 role="img"
                 aria-label={`Vista ampliada: ${etiqueta}`}
               >
-                <image href={url} x={0} y={0} width={ancho} height={alto} onError={onError} />
+                {tipo === 'superposicion' && opacidad < 1 && urlOriginal ? (
+                  <image
+                    href={urlOriginal}
+                    x={0}
+                    y={0}
+                    width={ancho}
+                    height={alto}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <image
+                  href={url}
+                  x={0}
+                  y={0}
+                  width={ancho}
+                  height={alto}
+                  opacity={tipo === 'superposicion' ? opacidad : 1}
+                  onError={onError}
+                />
               </svg>
             ) : (
               <img

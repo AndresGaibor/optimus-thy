@@ -36,7 +36,7 @@ export function ConclusionSeleccionada({
   bloqueado = false,
   contextoVerificado = true,
   contextoClinico,
-  puedeEscribir = true,
+  puedeEscribir = false,
   onRegistrada,
   inciertoInicial,
   marcarIncierto,

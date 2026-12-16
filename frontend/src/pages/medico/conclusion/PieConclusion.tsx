@@ -1,4 +1,4 @@
-import { Button, DialogClose } from '../../../design-system';
+import { Button } from '../../../design-system';
 import type { Paso } from './compartidos';
 
 interface PieConclusionProps {
@@ -16,9 +16,10 @@ interface PieConclusionProps {
   onEnviar: () => void;
   onSeguirEditando: () => void;
   onCerrarSinGuardar: () => void;
+  onCerrar: () => void;
 }
 
-/** Acciones al pie del diálogo según el paso; durante el envío no permite cerrar ni volver. */
+/** Acciones al pie del panel según el paso; durante el envío no permite cerrar ni volver. */
 export function PieConclusion({
   paso,
   enviando,
@@ -34,6 +35,7 @@ export function PieConclusion({
   onEnviar,
   onSeguirEditando,
   onCerrarSinGuardar,
+  onCerrar,
 }: PieConclusionProps) {
   if (avisoCierre) {
     return (
@@ -49,32 +51,24 @@ export function PieConclusion({
   }
   if (paso === 'consulta') {
     return (
-      <DialogClose asChild>
-        <Button variant="outline">Cancelar</Button>
-      </DialogClose>
+      <Button variant="outline" onClick={onCerrar}>
+        Cancelar
+      </Button>
     );
   }
   if (paso === 'lectura') {
-    return (
-      <DialogClose asChild>
-        <Button>Cerrar</Button>
-      </DialogClose>
-    );
+    return <Button onClick={onCerrar}>Cerrar</Button>;
   }
   if (errorAcceso !== null || errorCodigo === 'sin_consentimiento') {
-    return (
-      <DialogClose asChild>
-        <Button>Cerrar</Button>
-      </DialogClose>
-    );
+    return <Button onClick={onCerrar}>Cerrar</Button>;
   }
 
   if (paso === 'formulario') {
     return (
       <>
-        <DialogClose asChild>
-          <Button variant="outline">Cancelar</Button>
-        </DialogClose>
+        <Button variant="outline" onClick={onCerrar}>
+          Cancelar
+        </Button>
         <Button disabled={!puedeRegistrar} onClick={onRevisar}>
           Revisar conclusión
         </Button>
@@ -84,9 +78,9 @@ export function PieConclusion({
   if (incierto) {
     return (
       <>
-        <DialogClose asChild>
-          <Button variant="outline">Cerrar</Button>
-        </DialogClose>
+        <Button variant="outline" onClick={onCerrar}>
+          Cerrar
+        </Button>
         {reintentoDisponible ? (
           <Button disabled={!puedeRegistrar} loading={enviando} onClick={onEnviar}>
             Reintentar registro

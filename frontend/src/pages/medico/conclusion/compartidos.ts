@@ -16,6 +16,22 @@ export const RESULTADOS_CORREGIDOS: Array<{ valor: ResultadoCorreccion; etiqueta
   { valor: 'sin_nodulo', etiqueta: 'Sin nódulo detectado' },
 ];
 
+const ETIQUETAS_ROL: Record<string, string> = {
+  doctor: 'Médico',
+  medico: 'Médico',
+  medica: 'Médica',
+  admin: 'Administrador',
+  administrador: 'Administrador',
+  researcher: 'Investigador',
+};
+
+/** Humaniza roles internos conocidos sin inventar etiqueta para roles futuros. */
+export function etiquetaRol(rol: string | null | undefined): string {
+  const codigo = rol?.trim();
+  if (!codigo) return 'Sin rol registrado';
+  return ETIQUETAS_ROL[codigo] ?? codigo;
+}
+
 export function etiquetaDecision(decision: string): string {
   return CATEGORIAS.find((opcion) => opcion.valor === decision)?.etiqueta ?? decision;
 }

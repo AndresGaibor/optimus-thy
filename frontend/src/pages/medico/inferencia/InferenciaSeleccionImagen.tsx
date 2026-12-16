@@ -2,7 +2,7 @@ import { Upload } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ImagenCaso } from '../../../api/imagenes';
 import { Button, Callout, EmptyState, Spinner } from '../../../design-system';
-import { InferenciaMiniatura } from './InferenciaMiniatura';
+import { InferenciaMiniaturas } from './InferenciaMiniaturas';
 import { formatearFecha } from '../visor/formato';
 import { VisorEstado } from '../visor/VisorEstado';
 
@@ -166,22 +166,12 @@ export function InferenciaSeleccionImagen({
                   : 'Elige una ecografía para analizarla.'}
             </p>
           )}
-          {imagenes.length > 1 ? (
-            <div className="inferencia-thumb-strip" aria-label="Ecografías del caso">
-              {imagenes.map((imagen, indice) => (
-                <InferenciaMiniatura
-                  key={`${imagen.id}:${imagen.url}`}
-                  imagen={imagen}
-                  posicion={indice + 1}
-                  seleccionada={imagen.id === seleccionadaId}
-                  disabled={seleccionBloqueada}
-                  onSeleccionar={() => {
-                    if (!seleccionBloqueada) onSeleccionar(imagen.id);
-                  }}
-                />
-              ))}
-            </div>
-          ) : null}
+          <InferenciaMiniaturas
+            imagenes={imagenes}
+            seleccionadaId={seleccionadaId}
+            disabled={seleccionBloqueada}
+            onSeleccionar={onSeleccionar}
+          />
         </div>
       )}
     </section>

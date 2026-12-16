@@ -1,4 +1,4 @@
-import { formatearPuntuacion } from './resultadoPuntuaciones';
+import { formatearPuntuacionAuditada } from './resultadoPuntuaciones';
 
 interface ResultadoProbabilidadesProps {
   benigno: number | null;
@@ -11,11 +11,11 @@ export function ResultadoProbabilidades({ benigno, maligno }: ResultadoProbabili
     <dl className="resultado-puntuaciones">
       <div>
         <dt>Puntuación de clase benigna</dt>
-        <dd>{formatearPuntuacion(benigno)}</dd>
+        <dd>{formatearPuntuacionAuditada(benigno)}</dd>
       </div>
       <div>
         <dt>Puntuación de clase maligna</dt>
-        <dd>{formatearPuntuacion(maligno)}</dd>
+        <dd>{formatearPuntuacionAuditada(maligno)}</dd>
       </div>
     </dl>
   );

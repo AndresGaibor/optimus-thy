@@ -66,6 +66,7 @@ function inferencia(nodulos: NoduloInferencia[], cambios: Partial<Inferencia> = 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('visor clínico P02.2', () => {
@@ -215,6 +216,13 @@ describe('visor clínico P02.2', () => {
       screen.getByText('Las marcas forman parte de esta imagen generada por el modelo.'),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
+    const opacidad = screen.getByLabelText('Opacidad');
+    expect(opacidad).toHaveAttribute('min', '0');
+    expect(opacidad).toHaveAttribute('max', '100');
+    expect(opacidad).toHaveValue('100');
+    expect(screen.queryByRole('button', { name: 'Pantalla completa' })).not.toBeInTheDocument();
+    fireEvent.change(opacidad, { target: { value: '0' } });
+    expect(screen.getByText('0 %')).toBeInTheDocument();
 
     await user.click(within(selector).getByRole('button', { name: 'Original' }));
     expect(
@@ -232,5 +240,30 @@ describe('visor clínico P02.2', () => {
       screen.getAllByText('Las marcas forman parte de esta imagen generada por el modelo.'),
     ).toHaveLength(1);
     expect(screen.queryByLabelText('Mostrar cajas de detección')).not.toBeInTheDocument();
+  });
+
+  it('ofrece pantalla completa nativa cuando el navegador la soporta', async () => {
+    const solicitar = vi.fn(async () => undefined);
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: solicitar,
+    });
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    const unico = nodulo(1, undefined, true);
+    render(
+      <ResultadoArtefactos
+        inferencia={inferencia([unico])}
+        imagen={IMAGEN}
+        nodulo={unico}
+        nodulos={[unico]}
+        onRefrescar={vi.fn(async () => {})}
+      />,
+    );
+
+    const boton = await screen.findByRole('button', { name: 'Pantalla completa' });
+    fireEvent.click(boton);
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
+    Reflect.deleteProperty(document, 'fullscreenEnabled');
   });
 });

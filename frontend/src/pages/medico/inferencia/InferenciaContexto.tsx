@@ -51,7 +51,7 @@ export function InferenciaContexto({
   return (
     <section
       aria-label="Contexto clínico"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-border bg-surface px-3 py-2"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-border bg-surface px-3 py-1.5"
     >
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -95,16 +95,17 @@ export function InferenciaContexto({
       </div>
 
       {variosCasos ? (
-        <div className="flex min-w-48 max-w-xs flex-1 flex-col gap-0.5">
+        <div className="inferencia-contexto-selector flex items-center gap-2">
           <label
             htmlFor="inferencia-caso"
-            className="text-caption font-medium text-muted-foreground"
+            className="shrink-0 text-caption font-medium text-muted-foreground"
           >
             Caso clínico
           </label>
           <Select
             id="inferencia-caso"
             aria-label="Caso clínico"
+            className="min-w-0 flex-1"
             value={casoId}
             disabled={cambiarBloqueado}
             onChange={(evento) => onCambiarCaso(evento.currentTarget.value)}

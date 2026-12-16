@@ -29,6 +29,7 @@ interface WorkspacePanelCasoProps {
   preparando: boolean;
   motivoNoAnalizar: string | null;
   bloqueado: boolean;
+  puedeEscribir: boolean;
   resultadosSinVerificar: boolean;
   resultados: Inferencia[];
   cargandoResultados: boolean;
@@ -98,6 +99,7 @@ export function WorkspacePanelCaso(props: WorkspacePanelCasoProps) {
           historial={props.historial}
           nodulo={props.nodulo}
           bloqueado={props.bloqueado}
+          puedeEscribir={props.puedeEscribir}
           contextoVerificado={props.contextoVerificado}
           resultadoPrevio={props.resultadoPrevio}
           contextoResultado={props.contextoResultado}

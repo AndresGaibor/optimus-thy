@@ -1,4 +1,4 @@
-import { Columns2, Maximize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Columns2, Expand, Maximize2, RotateCcw, Shrink, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '../../../design-system';
 import { MAX_ZOOM, MIN_ZOOM } from '../visor/useVistaEcografia';
 
@@ -14,6 +14,9 @@ interface ResultadoHerramientasProps {
   onRestablecer: () => void;
   onAmpliar: () => void;
   onAlternarComparar: () => void;
+  pantallaCompletaDisponible?: boolean;
+  enPantallaCompleta?: boolean;
+  onAlternarPantallaCompleta?: () => void;
 }
 
 /**
@@ -22,8 +25,8 @@ interface ResultadoHerramientasProps {
  * ## Cuándo no usarlo
  * No sustituye las herramientas del visor de ecografías del caso ni la selección de nódulos.
  * ## Anatomía
- * Identificación persistente de la ecografía, zoom con porcentaje, restablecer, comparación
- * original/superposición y acceso a vista ampliada, todos como iconos con nombre accesible.
+ * Zoom con porcentaje, restablecer, comparación original/superposición, vista ampliada y pantalla
+ * completa nativa; la identificación de la ecografía aparece en pantalla completa.
  * ## Accesibilidad
  * La barra es un `toolbar` etiquetado; cada icono conserva `aria-label` y `title`; el estado de
  * comparación se expone con `aria-pressed` y el porcentaje con `aria-live`.
@@ -42,6 +45,9 @@ export function ResultadoHerramientas({
   onRestablecer,
   onAmpliar,
   onAlternarComparar,
+  pantallaCompletaDisponible = false,
+  enPantallaCompleta = false,
+  onAlternarPantallaCompleta,
 }: ResultadoHerramientasProps) {
   return (
     <div
@@ -116,6 +122,19 @@ export function ResultadoHerramientas({
       >
         <Maximize2 aria-hidden="true" />
       </Button>
+      {pantallaCompletaDisponible && onAlternarPantallaCompleta ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={enPantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          title={enPantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          aria-pressed={enPantallaCompleta}
+          onClick={onAlternarPantallaCompleta}
+        >
+          {enPantallaCompleta ? <Shrink aria-hidden="true" /> : <Expand aria-hidden="true" />}
+        </Button>
+      ) : null}
     </div>
   );
 }

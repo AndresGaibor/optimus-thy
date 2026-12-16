@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ImagenCaso } from '../api/imagenes';
 import type { Inferencia, NoduloInferencia } from '../api/resultados';
 import { ResultadoNodulo } from '../pages/medico/ResultadoNodulo';
-import { formatearPuntuacion } from '../pages/medico/resultados/resultadoPuntuaciones';
+import {
+  formatearPuntuacion,
+  formatearPuntuacionAuditada,
+} from '../pages/medico/resultados/resultadoPuntuaciones';
 import { ResultadoAmpliado } from '../pages/medico/resultados/ResultadoAmpliado';
 import { ResultadoControles } from '../pages/medico/resultados/ResultadoControles';
 
@@ -114,7 +117,7 @@ describe('visor de resultados', () => {
     expect(onCambiar).toHaveBeenCalledWith('hallazgos');
   });
 
-  it('presenta valores inválidos como no disponibles sin calcular complementos', () => {
+  it('presenta valores inválidos con su valor original sin calcular complementos', () => {
     const resultado = {
       ...inferencia,
       confianza: Number.NaN,
@@ -131,8 +134,12 @@ describe('visor de resultados', () => {
 
     expect(screen.getByText('Puntuación de clase benigna')).toBeInTheDocument();
     expect(screen.getByText('Puntuación de clase maligna')).toBeInTheDocument();
-    expect(screen.getByText(/Puntuación global: No disponible/)).toBeInTheDocument();
-    expect(screen.getAllByText('No disponible')).toHaveLength(2);
+    expect(screen.getByText(/Puntuación global: Fuera de rango \(NaN\)/)).toBeInTheDocument();
+    expect(screen.getByText('Fuera de rango (NaN)')).toBeInTheDocument();
+    expect(screen.getByText('Fuera de rango (1.01)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Datos de la inferencia inconsistentes o incompletos'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
   });
 
@@ -175,5 +182,38 @@ describe('visor de resultados', () => {
     expect(screen.getByText('125 %')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Restablecer zoom' }));
     expect(screen.getByText('100 %')).toBeInTheDocument();
+  });
+
+  it('permite opacidad 0 % y 100 % con valor accesible y conserva el valor original ante datos fuera de rango', () => {
+    expect(formatearPuntuacionAuditada(1.2)).toBe('Fuera de rango (1.2)');
+    expect(formatearPuntuacionAuditada(null)).toBe('No disponible');
+    const onCambiarOpacidad = vi.fn();
+    const props = {
+      tipo: 'superposicion' as const,
+      onCambiar: vi.fn(),
+      mostrarAnotaciones: true,
+      onAlternarAnotaciones: vi.fn(),
+      hayCajas: true,
+      imagen,
+      nodulo: {
+        ...nodulo,
+        artefactos: {
+          ...nodulo.artefactos,
+          superposicion_url: 'https://storage.local/superposicion.png',
+        },
+      },
+      onCambiarOpacidadSuperposicion: onCambiarOpacidad,
+    };
+    const { rerender } = render(<ResultadoControles {...props} opacidadSuperposicion={1} />);
+    const opacidad = screen.getByLabelText('Opacidad');
+    expect(opacidad).toHaveAttribute('min', '0');
+    expect(opacidad).toHaveAttribute('max', '100');
+    expect(opacidad).toHaveValue('100');
+    expect(screen.getByText('100 %')).toBeInTheDocument();
+    fireEvent.change(opacidad, { target: { value: '0' } });
+    expect(onCambiarOpacidad).toHaveBeenCalledWith(0);
+    rerender(<ResultadoControles {...props} opacidadSuperposicion={0} />);
+    expect(screen.getByLabelText('Opacidad')).toHaveValue('0');
+    expect(screen.getByText('0 %')).toBeInTheDocument();
   });
 });

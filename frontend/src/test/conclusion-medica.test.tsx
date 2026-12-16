@@ -5,8 +5,35 @@ import type { DecisionRegistrada } from '../api/decisiones';
 import type { Inferencia } from '../api/resultados';
 import { imagenesDemo } from '../mocks/medicos';
 import { ConclusionMedica } from '../pages/medico/ConclusionMedica';
+import { etiquetaRol } from '../pages/medico/conclusion/compartidos';
 import { ResultadoInferencia } from '../pages/medico/ResultadoInferencia';
 import { ResultadoConclusion } from '../pages/medico/resultados/ResultadoConclusion';
+
+const sesionPrueba = vi.hoisted(() => ({ permisos: null as string[] | null }));
+vi.mock('../session/SessionContext', () => ({
+  useSesionOpcional: () =>
+    sesionPrueba.permisos === null
+      ? null
+      : { permisos: sesionPrueba.permisos, usuario: { id: 'usuario-prueba' } },
+}));
+
+function panelConclusion() {
+  return screen.getByRole('region', {
+    name: /^(Redactar conclusión|Revisa tu conclusión|Consultando la conclusión|Conclusión registrada)$/,
+  });
+}
+
+function esperarPanelConclusion() {
+  return screen.findByRole('region', {
+    name: /^(Redactar conclusión|Revisa tu conclusión|Consultando la conclusión|Conclusión registrada)$/,
+  });
+}
+
+function sinPanelConclusion() {
+  return screen.queryByRole('region', {
+    name: /^(Redactar conclusión|Revisa tu conclusión|Conclusión registrada)$/,
+  });
+}
 
 const INFERENCIA = {
   id: 'inferencia-1',
@@ -79,6 +106,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  sesionPrueba.permisos = null;
   vi.unstubAllGlobals();
 });
 
@@ -90,6 +118,7 @@ function montar(usuarioId?: string) {
       abierta
       onAbiertaChange={onAbiertaChange}
       inferencia={INFERENCIA}
+      puedeEscribir
       usuarioId={usuarioId}
       onRegistrada={onRegistrada}
     />,
@@ -134,7 +163,7 @@ function peticionesPost() {
 describe('ConclusionMedica P04', () => {
   it('no preselecciona decisión y muestra referencia sin diagnóstico ni veredicto', async () => {
     await montarFormulario();
-    const dialogo = screen.getByRole('dialog');
+    const dialogo = panelConclusion();
 
     expect(within(dialogo).getByText('IA: maligno')).toBeInTheDocument();
     expect(
@@ -198,11 +227,11 @@ describe('ConclusionMedica P04', () => {
 
     await completarYRevisar(user, 'corrige');
     expect(
-      within(screen.getByRole('dialog')).getByText('Clasificación corregida por el profesional'),
+      within(panelConclusion()).getByText('Clasificación corregida por el profesional'),
     ).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByText('Benigno')).toBeInTheDocument();
+    expect(within(panelConclusion()).getByText('Benigno')).toBeInTheDocument();
     expect(
-      within(screen.getByRole('dialog')).getByText(
+      within(panelConclusion()).getByText(
         'Una vez registrada, esta conclusión no se puede reemplazar desde esta pantalla. La fecha y el autor se asignan en el servidor al guardar.',
       ),
     ).toBeInTheDocument();
@@ -318,7 +347,7 @@ describe('ConclusionMedica P04', () => {
     await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
     expect(await screen.findByText('Conclusión ya registrada')).toBeInTheDocument();
     expect(screen.getByText('Otra conclusión ya estaba registrada')).toBeInTheDocument();
-    expect(screen.getByText('medico')).toBeInTheDocument();
+    expect(screen.getByText('Médico')).toBeInTheDocument();
     expect(screen.queryByText('usuario-7')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Registrar conclusión|Reintentar registro/ }),
@@ -353,7 +382,9 @@ describe('ConclusionMedica P04', () => {
       }),
     );
     document.body.innerHTML = '';
-    render(<ConclusionMedica abierta onAbiertaChange={vi.fn()} inferencia={INFERENCIA} />);
+    render(
+      <ConclusionMedica abierta onAbiertaChange={vi.fn()} inferencia={INFERENCIA} puedeEscribir />,
+    );
     await screen.findByRole('button', { name: 'Revisar conclusión' });
     await completarYRevisar(user);
     await user.click(screen.getByRole('button', { name: 'Registrar conclusión' }));
@@ -412,7 +443,7 @@ describe('ConclusionMedica P04', () => {
   it('limpia todo el estado al cambiar de inferencia', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
-      <ConclusionMedica abierta onAbiertaChange={vi.fn()} inferencia={INFERENCIA} />,
+      <ConclusionMedica abierta onAbiertaChange={vi.fn()} inferencia={INFERENCIA} puedeEscribir />,
     );
     await screen.findByRole('button', { name: 'Revisar conclusión' });
     await user.click(screen.getByRole('radio', { name: 'Corrijo la clasificación' }));
@@ -427,6 +458,7 @@ describe('ConclusionMedica P04', () => {
         abierta
         onAbiertaChange={vi.fn()}
         inferencia={{ ...INFERENCIA, id: 'inferencia-2' }}
+        puedeEscribir
       />,
     );
     await waitFor(() =>
@@ -456,7 +488,7 @@ describe('Lectura de conclusión y contexto', () => {
     );
     expect(await screen.findByText('Registrada')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ver conclusión' }));
-    const dialogo = await screen.findByRole('dialog');
+    const dialogo = await esperarPanelConclusion();
     expect(within(dialogo).getByText('Sin rol registrado')).toBeInTheDocument();
     expect(within(dialogo).getByText('Benigno')).toBeInTheDocument();
     expect(
@@ -484,6 +516,7 @@ describe('Lectura de conclusión y contexto', () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(responder(ERROR_SIN_DECISION, 404));
     const imagen = { ...imagenesDemo[0]!, id: 'imagen-1', caso_id: 'caso-1' };
+    sesionPrueba.permisos = ['inferencia.ejecutar'];
     render(
       <ResultadoInferencia
         inferencia={INFERENCIA_COMPLETA}
@@ -498,7 +531,7 @@ describe('Lectura de conclusión y contexto', () => {
     const boton = await screen.findByRole('button', { name: 'Registrar conclusión' });
     expect(boton).toBeEnabled();
     await user.click(boton);
-    const dialogo = await screen.findByRole('dialog');
+    const dialogo = await esperarPanelConclusion();
     expect(within(dialogo).getByText('PAC-0001')).toBeInTheDocument();
     expect(within(dialogo).getByText('CASO-0001')).toBeInTheDocument();
     expect(within(dialogo).getByText(/Ecografía 1 de 1/)).toBeInTheDocument();
@@ -514,18 +547,65 @@ describe('Lectura de conclusión y contexto', () => {
     fetchMock.mockResolvedValueOnce(responder(ERROR_SIN_DECISION, 404));
     fetchMock.mockResolvedValueOnce(responder(DECISION, 201));
     fetchMock.mockResolvedValueOnce(responder(DECISION));
-    render(<ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" />);
+    render(<ResultadoConclusion inferencia={INFERENCIA_COMPLETA} casoId="caso-1" puedeEscribir />);
     await user.click(await screen.findByRole('button', { name: 'Registrar conclusión' }));
-    const dialogo = await screen.findByRole('dialog');
+    const dialogo = await esperarPanelConclusion();
     await user.click(
       within(dialogo).getByRole('radio', { name: 'Estoy de acuerdo con la clasificación' }),
     );
     await user.type(within(dialogo).getByLabelText(/^Observaciones clínicas/), NOTA_VALIDA);
     await user.click(within(dialogo).getByRole('button', { name: 'Revisar conclusión' }));
     await user.click(within(dialogo).getByRole('button', { name: 'Registrar conclusión' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(sinPanelConclusion()).not.toBeInTheDocument());
     expect(await screen.findByText('Registrada')).toBeInTheDocument();
     expect(screen.queryByText('Conclusión registrada')).not.toBeInTheDocument();
+  });
+
+  it('no es modal y conserva el borrador mientras el visor sigue interactivo', async () => {
+    const user = userEvent.setup();
+    const accionVisor = vi.fn();
+    render(
+      <>
+        <button type="button" onClick={accionVisor}>
+          Acercar ecografía de prueba
+        </button>
+        <ConclusionMedica abierta onAbiertaChange={vi.fn()} inferencia={INFERENCIA} puedeEscribir />
+      </>,
+    );
+    await screen.findByRole('button', { name: 'Revisar conclusión' });
+    await user.type(screen.getByLabelText(/^Observaciones clínicas/), NOTA_VALIDA);
+    await user.click(screen.getByRole('button', { name: 'Acercar ecografía de prueba' }));
+    expect(accionVisor).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/^Observaciones clínicas/)).toHaveValue(NOTA_VALIDA);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(panelConclusion()).toBeInTheDocument();
+  });
+
+  it('no permite escribir sin sesión ni permiso explícito en ResultadoInferencia', async () => {
+    fetchMock.mockResolvedValueOnce(responder(ERROR_SIN_DECISION, 404));
+    const imagen = { ...imagenesDemo[0]!, id: 'imagen-1', caso_id: 'caso-1' };
+    render(
+      <ResultadoInferencia
+        inferencia={INFERENCIA_COMPLETA}
+        casoId="caso-1"
+        imagenes={[imagen]}
+        imagen={imagen}
+        onRefrescar={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        'No tienes permiso para registrar conclusiones; la lectura autorizada sigue disponible.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar conclusión' })).not.toBeInTheDocument();
+  });
+
+  it('humaniza roles internos conocidos y conserva el fallback de roles futuros', () => {
+    expect(etiquetaRol('doctor')).toBe('Médico');
+    expect(etiquetaRol('medico')).toBe('Médico');
+    expect(etiquetaRol('rol-futuro')).toBe('rol-futuro');
+    expect(etiquetaRol(null)).toBe('Sin rol registrado');
   });
 
   it('sin_nodulo no muestra porcentaje ficticio ni afirma ausencia de enfermedad', async () => {
@@ -535,10 +615,11 @@ describe('Lectura de conclusión y contexto', () => {
         abierta
         onAbiertaChange={vi.fn()}
         inferencia={{ ...INFERENCIA, resultado: 'sin_nodulo', confianza: null }}
+        puedeEscribir
       />,
     );
     await screen.findByRole('button', { name: 'Revisar conclusión' });
-    const dialogo = screen.getByRole('dialog');
+    const dialogo = panelConclusion();
     expect(within(dialogo).queryByText('No aplica (sin nódulo detectado)')).not.toBeInTheDocument();
     await userEvent
       .setup()

@@ -142,6 +142,7 @@ describe('workspace y panel de resultado P02.2', () => {
     preparando: false,
     motivoNoAnalizar: null,
     bloqueado: false,
+    puedeEscribir: true,
     resultadosSinVerificar: false,
     resultados: [inferencia()],
     cargandoResultados: false,
@@ -286,7 +287,7 @@ describe('estados de conclusión P02.2', () => {
   it('muestra Pendiente de revisión y el copy obligatorio', async () => {
     render(
       <MemoryRouter>
-        <ResultadoConclusion inferencia={inferencia()} casoId={CASO.id} />
+        <ResultadoConclusion inferencia={inferencia()} casoId={CASO.id} puedeEscribir />
       </MemoryRouter>,
     );
     expect(await screen.findByText('Pendiente de revisión')).toBeInTheDocument();
@@ -348,6 +349,7 @@ describe('estados de conclusión P02.2', () => {
           inferencia={inferencia()}
           casoId={CASO.id}
           contextoVerificado={false}
+          puedeEscribir
         />
       </MemoryRouter>,
     );

@@ -104,8 +104,12 @@ describe('inspector P02.2', () => {
 
     expect(screen.getAllByText(/Sin clasificar/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Clasificación.*benigno/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText('No disponible')).toHaveLength(2);
+    expect(screen.getByText('No disponible')).toBeInTheDocument();
+    expect(screen.getByText('Fuera de rango (1.2)')).toBeInTheDocument();
     expect(screen.getByText(/Puntuación global: No disponible/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Datos de la inferencia inconsistentes o incompletos'),
+    ).toBeInTheDocument();
   });
 
   it('sin nódulos usa el texto obligatorio y no inventa 0 %', () => {

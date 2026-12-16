@@ -1,5 +1,6 @@
 import { Callout } from '../../../design-system';
 import { usePermisosSesion } from '../../../session/SessionContext';
+import { puedeEscribirConclusion } from '../../../session/permisos';
 import { contextoConclusionDesdeResultado } from './contextoConclusion';
 import { useEstadoWorkspaceCaso } from './useEstadoWorkspaceCaso';
 import { AvisoUltimoResultado } from './AvisoUltimoResultado';
@@ -11,10 +12,10 @@ import { useIniciarAnalisisCaso } from './useIniciarAnalisisCaso';
 import { useNavegacionImagenCaso } from './useNavegacionImagenCaso';
 import { useSincronizarImagenUrlCaso } from './useSincronizarImagenUrlCaso';
 import { VisorResultadoCaso } from './VisorResultadoCaso';
+import { EspacioRevisionClinica } from '../revision/EspacioRevisionClinica';
 import { seguimientoActivo } from '../seguimientoTipos';
 import { useCasoClinico } from '../useCasoClinico';
 import type { VistaDelCasoProps } from './VistaDelCasoProps';
-
 /**
  * Espacio clínico del caso: visor a la izquierda y estado, resultado y
  * conclusión a la derecha. Los resultados nunca se apilan bajo la cuadrícula.
@@ -76,7 +77,6 @@ export function VistaDelCaso({
   const imagenDelUltimo = ultimoResultado
     ? clinico.imagenes.find((imagen) => imagen.id === ultimoResultado.imagen_id)
     : undefined;
-
   const imagenUrlInvalida =
     imagenUrl !== null &&
     !clinico.cargandoImagenes &&
@@ -90,19 +90,16 @@ export function VistaDelCaso({
     seleccionadaId,
     seleccionarImagen,
   });
-
   const contextoConclusion = contextoConclusionDesdeResultado({
     pacienteCodigo: paciente.codigo,
     casoCodigo: casoSeleccionado.codigo,
     imagenes: clinico.imagenes,
     resultado: mostrarResultado ? resultado : null,
   });
-
   const cambiarCaso = (id: string) => {
     if (bloqueado) return;
     onCambiarCaso(id);
   };
-
   const { cambiarImagen, posicionSeleccionada, destinoCaso, cambiarImagenDireccion } =
     useNavegacionImagenCaso({
       casoId: casoSeleccionado.id,
@@ -115,7 +112,6 @@ export function VistaDelCaso({
       resultadoId: resultado?.id ?? null,
       bloqueado,
     });
-
   const iniciar = useIniciarAnalisisCaso({
     seleccionada,
     puedeAnalizar: clinico.puedeAnalizar,
@@ -126,9 +122,8 @@ export function VistaDelCaso({
     setUltimoIntento,
     analizar: clinico.analizar,
   });
-
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <InferenciaContexto
         pacienteId={paciente.id}
         pacienteCodigo={paciente.codigo}
@@ -156,8 +151,8 @@ export function VistaDelCaso({
           {clinico.aviso}
         </Callout>
       ) : null}
-      <div className="inferencia-workspace-contenedor">
-        <div className="inferencia-workspace">
+      <EspacioRevisionClinica
+        izquierda={
           <InferenciaSeleccionImagen
             imagenes={clinico.imagenes}
             cargando={clinico.cargandoImagenes}
@@ -194,6 +189,8 @@ export function VistaDelCaso({
             seleccionBloqueada={bloqueado}
             contexto={{ codigoCaso: casoSeleccionado.codigo, codigoPaciente: paciente.codigo }}
           />
+        }
+        derecha={
           <WorkspacePanelCaso
             casoId={casoSeleccionado.id}
             casoCodigo={casoSeleccionado.codigo}
@@ -221,6 +218,7 @@ export function VistaDelCaso({
             preparando={clinico.preparando}
             motivoNoAnalizar={motivoNoAnalizar}
             bloqueado={bloqueado}
+            puedeEscribir={puedeEscribirConclusion(permisos)}
             resultadosSinVerificar={resultadosSinVerificar}
             resultados={clinico.resultados}
             cargandoResultados={clinico.cargandoResultados}
@@ -246,8 +244,8 @@ export function VistaDelCaso({
             onSeleccionarIndice={seleccionarNodulo}
             onRegistrada={() => void clinico.cargarResultados()}
           />
-        </div>
-      </div>
+        }
+      />
       <DialogoSubidaCaso subida={clinico.subida} />
     </div>
   );

@@ -480,7 +480,7 @@ describe('espacio de inferencia del paciente', () => {
     montarApp('/medico/pacientes/pac-demo/inferencia?caso=caso-demo&imagen=ajena');
 
     expect(await screen.findByText('Ecografía solicitada no disponible')).toBeInTheDocument();
-    expect(screen.queryByText(/Ecografía 1 de 2/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ecografía 1 de 2 ·/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Analizar ecografía' })).toBeDisabled();
     expect(screen.getByLabelText('Ubicación actual')).toHaveTextContent('imagen=ajena');
   });

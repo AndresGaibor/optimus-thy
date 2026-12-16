@@ -1,11 +1,11 @@
 import { ChevronDown, FileDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../../api/resultados';
-import { Button } from '../../../design-system';
+import { Button, Dialog } from '../../../design-system';
 import { HashCopiable } from '../../admin/HashCopiable';
 import { clasificarResultado, formatearNumero, formatearSegundos } from '../resultadosFormato';
 import { cajaDe, ETIQUETAS_UMBRAL, recursosDetalle, regionDe, texto } from './detalleTecnicoUtils';
-import { formatearPuntuacion } from './resultadoPuntuaciones';
+import { formatearPuntuacionAuditada } from './resultadoPuntuaciones';
 import { ValorCopiable } from './ValorCopiable';
 
 interface DetalleTecnicoProps {
@@ -24,7 +24,7 @@ interface DetalleTecnicoProps {
  * ## Cuándo no usarlo
  * No para mostrar URLs firmadas ni como sustituto de la identificación clínica legible.
  * ## Anatomía
- * Fila con acción opcional y botón divulgable; lista técnica desplegable con copia accesible.
+ * Fila con acción opcional y disparador; abre un panel lateral con la lista técnica y copia accesible.
  * ## Accesibilidad
  * El botón usa `aria-expanded` y `aria-controls`, conserva foco visible y cada copia tiene nombre propio.
  * ## Responsive
@@ -63,8 +63,15 @@ export function DetalleTecnico({
           />
         </Button>
       </div>
-      {abierto ? (
-        <div id={panelId} className="mt-3 flex flex-col gap-3">
+      <Dialog
+        open={abierto}
+        onOpenChange={setAbierto}
+        title="Detalles técnicos"
+        description="Identificadores completos, parámetros y disponibilidad del análisis."
+        side="right"
+        bodyClassName="resultado-detalles-drawer"
+      >
+        <div id={panelId} className="flex flex-col gap-3">
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-muted-foreground">Caso</dt>
@@ -102,13 +109,13 @@ export function DetalleTecnico({
               <dd>
                 {inferencia.resultado === 'sin_nodulo'
                   ? 'No aplica'
-                  : formatearPuntuacion(inferencia.confianza)}
+                  : formatearPuntuacionAuditada(inferencia.confianza)}
               </dd>
             </div>
             {nodulo ? (
               <div>
                 <dt className="text-muted-foreground">Puntuación de detección</dt>
-                <dd>{formatearPuntuacion(nodulo.confianza)}</dd>
+                <dd>{formatearPuntuacionAuditada(nodulo.confianza)}</dd>
                 <dd className="text-caption text-muted-foreground">
                   Corresponde a confianza_detector; no es puntuación de clasificación ni riesgo
                   clínico.
@@ -191,7 +198,7 @@ export function DetalleTecnico({
             </Button>
           ) : null}
         </div>
-      ) : null}
+      </Dialog>
     </div>
   );
 }

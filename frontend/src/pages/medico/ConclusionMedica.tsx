@@ -15,7 +15,7 @@ export function ConclusionMedica({
   bloqueado = false,
   contextoVerificado = true,
   contextoClinico,
-  puedeEscribir = true,
+  puedeEscribir = false,
   reintentoUsadoInicial = false,
   onReintentoIncierto,
   onRegistrada,

@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import type { Inferencia, NoduloInferencia } from '../../api/resultados';
 import { Callout } from '../../design-system';
+import { evaluarCoherenciaInferencia } from './resultados/coherenciaDatos';
 import { DetalleTecnico } from './resultados/DetalleTecnico';
 import { NavegacionNodulo } from './resultados/NavegacionNodulo';
 import { clasificarResultado, esProbabilidadValida, partesFechaHora } from './resultadosFormato';
 import { ResultadoProbabilidades } from './resultados/ResultadoProbabilidades';
-import { formatearPuntuacion } from './resultados/resultadoPuntuaciones';
+import { formatearPuntuacionAuditada } from './resultados/resultadoPuntuaciones';
 
 interface ResultadoNoduloProps {
   inferencia: Inferencia;
@@ -69,6 +70,7 @@ export function ResultadoNodulo({
   recursoOriginalDisponible,
 }: ResultadoNoduloProps) {
   const resultadoGlobal = clasificarResultado(inferencia.resultado);
+  const coherencia = evaluarCoherenciaInferencia(inferencia);
   const fecha = partesFechaHora(inferencia.creado_en).completa;
   const nodulos = inferencia.nodulos;
   const duplicado = coincideConNodulo(inferencia, nodulos, nodulo);
@@ -78,7 +80,7 @@ export function ResultadoNodulo({
   const claseNodulo = nodulo
     ? capitalizar(clasificarResultado(nodulo.clase).texto.replace(/^IA: /, '').replace(/^IA /i, ''))
     : null;
-  const contenedor = variante === 'panel' ? 'resultado-inspector' : 'flex min-w-0 flex-col gap-3';
+  const contenedor = variante === 'panel' ? 'resultado-inspector' : 'flex min-w-0 flex-col gap-2';
   const TituloPuntuaciones = variante === 'plano' && !mostrarTitulo ? 'h3' : 'h4';
   const contenido = (
     <>
@@ -112,7 +114,7 @@ export function ResultadoNodulo({
           </div>
           {inferencia.resultado !== 'sin_nodulo' ? (
             <p className="text-small text-muted-foreground">
-              Puntuación global: {formatearPuntuacion(inferencia.confianza)}
+              Puntuación global: {formatearPuntuacionAuditada(inferencia.confianza)}
             </p>
           ) : null}
         </div>
@@ -121,7 +123,7 @@ export function ResultadoNodulo({
           <span className="text-title font-semibold text-foreground">{textoGlobal}</span>
           {inferencia.resultado !== 'sin_nodulo' ? (
             <p className="text-small text-muted-foreground">
-              Puntuación global: {formatearPuntuacion(inferencia.confianza)}
+              Puntuación global: {formatearPuntuacionAuditada(inferencia.confianza)}
             </p>
           ) : null}
         </div>
@@ -171,6 +173,22 @@ export function ResultadoNodulo({
           ) : null}
         </div>
       )}
+
+      {coherencia.issues.length > 0 ? (
+        <Callout
+          tone="warning"
+          title="Datos de la inferencia inconsistentes o incompletos"
+          role="status"
+        >
+          <ul className="list-disc space-y-1 pl-5 text-small">
+            {coherencia.issues.map((issue, posicion) => (
+              <li key={`${issue.codigo}-${issue.indice ?? 'global'}-${posicion}`}>
+                {issue.mensaje}
+              </li>
+            ))}
+          </ul>
+        </Callout>
+      ) : null}
 
       <p className="text-caption text-muted-foreground">
         La clasificación de IA no constituye un diagnóstico ni estima el riesgo clínico.

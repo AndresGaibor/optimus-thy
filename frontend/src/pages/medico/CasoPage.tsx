@@ -27,7 +27,6 @@ function CasoWorkspace({ casoId }: { casoId: string }) {
     </FichaContextProvider>
   );
 }
-
 function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
   const fichaContexto = useFichaContext();
   const [parametros, setParametros] = useSearchParams();
@@ -39,7 +38,6 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
     () => Object.fromEntries(caso.resultados.map((fila) => [fila.id, estadoRevision(fila)])),
     [caso.resultados],
   );
-
   useEffect(() => {
     const activo = document.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
     if (typeof activo?.scrollIntoView === 'function') {
@@ -61,7 +59,6 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
       );
     });
   };
-
   if (caso.cargandoCaso && caso.caso === null) {
     return <Spinner size="lg" label="Cargando el caso" />;
   }
@@ -163,6 +160,7 @@ function CasoWorkspaceContenido({ casoId }: { casoId: string }) {
               casoId={casoId}
               imagenes={caso.imagenes}
               inferenciaId={inferenciaId}
+              pacienteId={datosCaso.paciente_id}
               pacienteCodigo={datosCaso.paciente_codigo}
               casoCodigo={datosCaso.codigo}
               onSeleccionarInferencia={(id) => {

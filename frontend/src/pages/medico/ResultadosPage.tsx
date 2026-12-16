@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { PageHeader } from '../../design-system';
 import type { ResultadoGuardado } from '../../api/resultados';
 import { useSesionOpcional } from '../../session/SessionContext';
+import { puedeEscribirConclusion } from '../../session/permisos';
 import { ConclusionMedica } from './ConclusionMedica';
 import { ResultadosEstadoLista } from './ResultadosEstadoLista';
 import { ResultadosListado } from './ResultadosListado';
@@ -38,8 +39,7 @@ export function ResultadosPage() {
   const [conclusionDe, setConclusionDe] = useState<ResultadoGuardado | null>(null);
   const [avisoConclusion, setAvisoConclusion] = useState(false);
   const sesion = useSesionOpcional();
-  const puedeEscribirConclusion =
-    sesion === null ? true : sesion.permisos.includes('inferencia.ejecutar');
+  const puedeEscribir = puedeEscribirConclusion(sesion?.permisos);
 
   const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
   const filtrosActivos = Boolean(
@@ -178,7 +178,7 @@ export function ResultadosPage() {
             if (!abierta) setConclusionDe(null);
           }}
           inferencia={conclusionDe}
-          puedeEscribir={puedeEscribirConclusion}
+          puedeEscribir={puedeEscribir}
           contextoClinico={{
             pacienteCodigo: conclusionDe.paciente_codigo,
             casoCodigo: conclusionDe.caso_codigo,

@@ -14,6 +14,7 @@ interface ResultadosDelCasoProps {
   casoId: string;
   imagenes: ImagenCaso[];
   inferenciaId: string;
+  pacienteId?: string | undefined;
   pacienteCodigo?: string | undefined;
   casoCodigo?: string | undefined;
   onSeleccionarInferencia: (id: string) => void;
@@ -27,6 +28,7 @@ export function ResultadosDelCaso({
   casoId,
   imagenes,
   inferenciaId,
+  pacienteId,
   pacienteCodigo,
   casoCodigo,
   onSeleccionarInferencia,
@@ -176,6 +178,7 @@ export function ResultadosDelCaso({
               inferencia={seleccionada}
               casoId={casoId}
               imagenes={imagenes}
+              pacienteId={pacienteId}
               pacienteCodigo={pacienteCodigo}
               casoCodigo={casoCodigo}
               imagen={imagenes.find((imagen) => imagen.id === seleccionada.imagen_id)}
