@@ -68,6 +68,8 @@ class ImagenResumenOut(BaseModel):
     caso_id: str
     sha256: str
     formato: str
+    ancho: int
+    alto: int
     sin_metadatos_exif_dicom: bool
     creado_en: datetime
     url: str
@@ -177,7 +179,7 @@ def _extension_de(formato: str) -> str:
     return FORMATOS_ADMITIDOS[formato][1]
 
 
-def _resumen(fila: Imagen, storage: ObjectStorage) -> ImagenResumenOut:
+def _resumen(fila: Imagen, storage: ObjectStorage, ancho: int, alto: int) -> ImagenResumenOut:
     """Vista de una imagen guardada; el formato sale de la extensión opaca."""
     extension = fila.ruta_s3.rsplit(".", 1)[-1]
     enlace = storage.generate_presigned_link(fila.ruta_s3)
@@ -186,11 +188,33 @@ def _resumen(fila: Imagen, storage: ObjectStorage) -> ImagenResumenOut:
         caso_id=str(fila.caso_id),
         sha256=fila.hash_sha256,
         formato=_EXTENSION_A_FORMATO.get(extension, extension).lower(),
+        ancho=ancho,
+        alto=alto,
         sin_metadatos_exif_dicom=fila.sin_metadatos_exif_dicom,
         creado_en=fila.creado_en,
         url=enlace.url,
         url_expira_en=enlace.expires_in_seconds,
     )
+
+
+def _dimensiones(fila: Imagen, storage: ObjectStorage) -> tuple[int, int]:
+    """Dimensiones guardadas o recuperadas del archivo para imágenes antiguas."""
+    if fila.ancho is not None and fila.alto is not None:
+        return fila.ancho, fila.alto
+    try:
+        with Image.open(io.BytesIO(storage.get_bytes(fila.ruta_s3))) as imagen:
+            ancho, alto = imagen.size
+    except (
+        StorageError,
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        Image.DecompressionBombError,
+    ):
+        return 0, 0
+    fila.ancho = ancho
+    fila.alto = alto
+    return ancho, alto
 
 
 @router.post("/casos/{caso_id}/imagenes", status_code=status.HTTP_201_CREATED, response_model=None)
@@ -244,6 +268,8 @@ async def cargar_imagen(
         caso_id=caso.id,
         ruta_s3=guardado.key,
         hash_sha256=hash_sha256,
+        ancho=ancho,
+        alto=alto,
         sin_metadatos_exif_dicom=True,
     )
     db.add(imagen)
@@ -294,7 +320,15 @@ def listar_imagenes(
         .all()
     )
     try:
-        items = [_resumen(fila, storage) for fila in filas]
+        items = []
+        faltan_dimensiones = False
+        for fila in filas:
+            if fila.ancho is None or fila.alto is None:
+                faltan_dimensiones = True
+            ancho, alto = _dimensiones(fila, storage)
+            items.append(_resumen(fila, storage, ancho, alto))
+        if faltan_dimensiones:
+            db.commit()
     except StorageError:
         return _error(
             request,

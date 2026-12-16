@@ -33,6 +33,8 @@ class Imagen(Base):
     )
     ruta_s3: Mapped[str] = mapped_column(sa.String(512), nullable=False)
     hash_sha256: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    ancho: Mapped[int | None] = mapped_column(sa.Integer)
+    alto: Mapped[int | None] = mapped_column(sa.Integer)
     sin_metadatos_exif_dicom: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, server_default=sa.text("true")
     )

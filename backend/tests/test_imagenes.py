@@ -37,6 +37,9 @@ class ClienteS3Falso:
         self.objetos[kwargs["Key"]] = kwargs
         return {}
 
+    def get_object(self, **kwargs: Any) -> dict[str, Any]:
+        return {"Body": io.BytesIO(self.objetos[kwargs["Key"]]["Body"])}
+
     def generate_presigned_url(
         self, ClientMethod: str, Params: dict[str, Any], ExpiresIn: int
     ) -> str:
@@ -138,6 +141,7 @@ def test_carga_png_y_jpeg_elimina_exif_y_guarda_sha256(client, mundo, db_session
         guardado = s3.objetos[fila.ruta_s3]["Body"]
         assert cuerpo["sha256"] == hashlib.sha256(guardado).hexdigest()
         assert fila.hash_sha256 == cuerpo["sha256"]
+        assert (fila.ancho, fila.alto) == (128, 128)
         with Image.open(io.BytesIO(guardado)) as copia:
             assert copia.getexif() == {}
             assert "exif" not in copia.info and "icc_profile" not in copia.info
@@ -219,6 +223,33 @@ def test_listado_ordena_la_mas_reciente_primero(client, mundo, db_session, almac
     cuerpo = listado.json()
     assert cuerpo["total"] == 3
     assert [item["id"] for item in cuerpo["items"]] == list(reversed(ids))
+    assert [(item["ancho"], item["alto"]) for item in cuerpo["items"]] == [(128, 128)] * 3
+
+
+def test_listado_recupera_dimensiones_de_imagen_antigua(client, mundo, db_session, almacen) -> None:
+    _, s3 = almacen
+    _entrar(client, mundo["medico"])
+    caso_id = _caso(client)
+    ruta = "casos/legado/imagenes/eco.png"
+    s3.objetos[ruta] = {"Body": _png()}
+    fila = Imagen(
+        caso_id=uuid.UUID(caso_id),
+        ruta_s3=ruta,
+        hash_sha256="d" * 64,
+        sin_metadatos_exif_dicom=True,
+    )
+    db_session.add(fila)
+    db_session.commit()
+
+    listado = client.get(f"/casos/{caso_id}/imagenes")
+
+    assert listado.status_code == 200, listado.text
+    item = listado.json()["items"][0]
+    assert (item["ancho"], item["alto"]) == (128, 128)
+    db_session.expire_all()
+    persistida = db_session.get(Imagen, fila.id)
+    assert persistida is not None
+    assert (persistida.ancho, persistida.alto) == (128, 128)
 
 
 def test_caso_de_otra_institucion_responde_404(client, mundo, almacen) -> None:
