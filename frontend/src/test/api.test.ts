@@ -21,7 +21,7 @@ describe('getHealth', () => {
     const fetchMock = responder({ status: 'ok' }, 200);
     await expect(getHealth()).resolves.toEqual({ status: 'ok' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe('http://localhost:8000/health');
+    expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe('http://127.0.0.1:9/health');
   });
 
   it('falla con un mensaje genérico si la API responde error', async () => {

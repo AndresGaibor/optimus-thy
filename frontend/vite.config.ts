@@ -35,7 +35,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
-    // jsdom no resuelve rutas relativas: la prueba usa una URL absoluta.
-    env: { VITE_API_URL: 'http://localhost:8000' },
+    // jsdom no resuelve rutas relativas: URL absoluta sin servicio local para no tocar backend real.
+    env: { VITE_API_URL: 'http://127.0.0.1:9' },
   },
 });

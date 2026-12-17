@@ -110,7 +110,7 @@ describe('consulta de datasets seudonimizados', () => {
       await screen.findByRole('heading', { name: 'Cohorte tiroides 2026' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Seguimiento pediátrico' })).toBeInTheDocument();
-    expect(ultimaUrl()).toBe('http://localhost:8000/investigacion/datasets');
+    expect(ultimaUrl()).toBe('http://127.0.0.1:9/investigacion/datasets');
 
     const tarjeta = tarjetaDe('Cohorte tiroides 2026');
     expect(within(tarjeta).getByText('12')).toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('consulta de datasets seudonimizados', () => {
     await usuario.selectOptions(screen.getByLabelText('Columnas'), 'todas');
     expect(within(tabla).getByRole('columnheader', { name: 'T3' })).toBeInTheDocument();
     expect(screen.getByText('k mínimo / efectivo')).toBeInTheDocument();
-    expect(ultimaUrl()).toBe('http://localhost:8000/investigacion/datasets/ds-1');
+    expect(ultimaUrl()).toBe('http://127.0.0.1:9/investigacion/datasets/ds-1');
 
     expect(screen.queryByRole('button', { name: 'Abrir Cohorte tiroides 2026' })).toBeNull();
     expect(screen.queryByText('2 conjuntos · más reciente primero')).toBeNull();
@@ -214,7 +214,7 @@ describe('consulta de datasets seudonimizados', () => {
     expect(
       await screen.findByRole('table', { name: 'Filas seudonimizadas del dataset' }),
     ).toBeInTheDocument();
-    expect(ultimaUrl()).toBe('http://localhost:8000/investigacion/datasets/ds-1');
+    expect(ultimaUrl()).toBe('http://127.0.0.1:9/investigacion/datasets/ds-1');
   });
 
   it('exporta el dataset en CSV y ofrece la descarga', async () => {
@@ -246,9 +246,7 @@ describe('consulta de datasets seudonimizados', () => {
     );
     expect(crear).toHaveBeenCalledTimes(1);
     expect(revocar).toHaveBeenCalledWith('blob:dataset');
-    expect(ultimaUrl()).toBe(
-      'http://localhost:8000/investigacion/datasets/ds-1/exportar?formato=csv',
-    );
+    expect(ultimaUrl()).toBe('http://127.0.0.1:9/investigacion/datasets/ds-1/exportar?formato=csv');
   });
 
   it('exporta en JSON cuando se elige ese formato', async () => {
