@@ -201,7 +201,7 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url=None,
     )
-    app.state.error_session_factory = get_session_factory
+    app.state.error_session_factory = get_session_factory()
     # El estado del límite es de esta instancia, no de un global de módulo.
     app.state.limite_global = VentanaDeslizante(settings.rate_limit_por_minuto)
     app.state.limite_inferencia = VentanaDeslizante(settings.inferencia_por_minuto)

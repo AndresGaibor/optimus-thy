@@ -459,6 +459,15 @@ def test_filtros_estadisticas_y_detalle_ampliado(
     assert resueltas["resueltos"] == 1
 
 
+def test_fabrica_de_errores_de_la_app_devuelve_sesion() -> None:
+    from app.main import create_app
+
+    app = create_app()
+    sesion = app.state.error_session_factory()
+    assert isinstance(sesion, Session)
+    sesion.close()
+
+
 def test_worker_registra_trabajo_sin_manejador(db_session: Session, test_engine) -> None:
     from app.jobs.queue import encolar
     from app.jobs.worker import procesar_una
