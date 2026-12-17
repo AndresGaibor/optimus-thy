@@ -37,7 +37,7 @@ from app.api.roles import router as roles_router
 from app.api.solicitudes_derechos import router as solicitudes_derechos_router
 from app.api.trabajos import router as trabajos_router
 from app.api.usuarios import router as usuarios_router
-from app.auth.errors import NoAutenticado, Prohibido
+from app.auth.errors import CambioPasswordRequerido, NoAutenticado, Prohibido
 from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import get_session_factory
@@ -287,6 +287,21 @@ def create_app() -> FastAPI:
             status_code=status.HTTP_403_FORBIDDEN,
             content={
                 "error": {"code": "forbidden", "message": "Prohibido"},
+                "request_id": _get_request_id(request),
+            },
+        )
+
+    @app.exception_handler(CambioPasswordRequerido)
+    async def cambio_password_requerido_handler(
+        request: Request, exc: CambioPasswordRequerido
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "error": {
+                    "code": "password_change_required",
+                    "message": "Debes cambiar tu contraseña antes de continuar.",
+                },
                 "request_id": _get_request_id(request),
             },
         )

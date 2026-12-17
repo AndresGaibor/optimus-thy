@@ -20,8 +20,10 @@ import {
   type Institucion,
   type OrdenUsuarios,
   type Usuario,
+  type UsuarioCreado,
 } from '../../api/usuarios';
 import { obtenerEtiquetaRol } from './etiquetas-rol';
+import { UsuarioCreadoDialog } from './UsuarioCreadoDialog';
 import { useCambioEstadoUsuario } from './useCambioEstadoUsuario';
 import { UsuariosContenido } from './UsuariosContenido';
 import { UsuariosFiltros } from './UsuariosFiltros';
@@ -37,7 +39,6 @@ interface FormularioCrear {
   nombre: string;
   institucion_id: string;
   roles: RolBackend[];
-  password: string;
 }
 
 interface FormularioEditar {
@@ -66,11 +67,11 @@ export function UsuariosPage() {
     nombre: '',
     institucion_id: '',
     roles: [],
-    password: '',
   });
   const [erroresCrear, setErroresCrear] = useState<Record<string, string>>({});
   const [guardandoCrear, setGuardandoCrear] = useState(false);
   const [errorCrear, setErrorCrear] = useState<string | null>(null);
+  const [usuarioCreado, setUsuarioCreado] = useState<UsuarioCreado | null>(null);
 
   const [dialogoEditarAbierto, setDialogoEditarAbierto] = useState(false);
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null);
@@ -176,7 +177,6 @@ export function UsuariosPage() {
       nombre: '',
       institucion_id: instituciones[0]?.id || '',
       roles: [],
-      password: '',
     });
     setErroresCrear({});
     setErrorCrear(null);
@@ -204,9 +204,6 @@ export function UsuariosPage() {
     if (formCrear.roles.length === 0) {
       errores.roles = 'Selecciona al menos un rol.';
     }
-    if (formCrear.password.length < 12) {
-      errores.password = 'La contraseña temporal debe tener al menos 12 caracteres.';
-    }
     setErroresCrear(errores);
     return Object.keys(errores).length === 0;
   }, [formCrear]);
@@ -222,7 +219,6 @@ export function UsuariosPage() {
       nombre: formCrear.nombre.trim() === '' ? null : formCrear.nombre.trim(),
       institucionId: formCrear.institucion_id,
       roles: formCrear.roles,
-      password: formCrear.password,
     });
     if (!resultado.ok) {
       if (resultado.status === 409) {
@@ -239,6 +235,7 @@ export function UsuariosPage() {
     }
     setGuardandoCrear(false);
     setDialogoCrearAbierto(false);
+    setUsuarioCreado(resultado.data);
     setDesplazamiento(0);
     void cargarDatos();
   }, [validarCrear, formCrear, cargarDatos]);
@@ -466,15 +463,10 @@ export function UsuariosPage() {
               <p className="text-sm font-medium text-danger">{erroresCrear.roles}</p>
             ) : null}
           </div>
-          <Field label="Contraseña temporal" required error={erroresCrear.password}>
-            <Input
-              type="password"
-              value={formCrear.password}
-              onChange={(evento) => setFormCrear((a) => ({ ...a, password: evento.target.value }))}
-            />
-          </Field>
         </div>
       </Dialog>
+
+      <UsuarioCreadoDialog usuario={usuarioCreado} onClose={() => setUsuarioCreado(null)} />
 
       <Dialog
         open={dialogoEditarAbierto}

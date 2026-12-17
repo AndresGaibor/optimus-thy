@@ -36,6 +36,9 @@ class Usuario(Base):
     )
     email: Mapped[str] = mapped_column(sa.String(255), nullable=False, unique=True)
     password_hash: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    debe_cambiar_password: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, server_default=sa.text("false")
+    )
     nombre: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
     activo: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, server_default=sa.text("true"))
     intentos_fallidos: Mapped[int] = mapped_column(

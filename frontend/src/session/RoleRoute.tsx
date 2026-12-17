@@ -1,4 +1,4 @@
-import { Navigate, Link } from 'react-router-dom';
+import { Navigate, Link, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useSession } from './SessionContext';
 import { homePathFor, type Role } from './roles';
@@ -7,7 +7,7 @@ import { Card, CardContent } from '../design-system';
 import { EmptyState } from '../design-system';
 
 export function RoleRoute({ role, children }: { role: Role; children: ReactNode }) {
-  const { estado, rolActivo } = useSession();
+  const { estado, rolActivo, debeCambiarPassword } = useSession();
 
   if (estado === 'cargando') {
     return <LoadingScreen mensaje="Cargando sesión…" />;
@@ -15,6 +15,10 @@ export function RoleRoute({ role, children }: { role: Role; children: ReactNode 
 
   if (estado === 'anonimo') {
     return <Navigate to="/login" replace />;
+  }
+
+  if (debeCambiarPassword) {
+    return <Navigate to="/cambiar-password" replace />;
   }
 
   if (!rolActivo || rolActivo !== role) {
@@ -53,7 +57,8 @@ export function RoleRoute({ role, children }: { role: Role; children: ReactNode 
 }
 
 export function SesionRoute({ children }: { children: ReactNode }) {
-  const { estado } = useSession();
+  const { estado, debeCambiarPassword } = useSession();
+  const location = useLocation();
 
   if (estado === 'cargando') {
     return <LoadingScreen mensaje="Cargando sesión…" />;
@@ -63,16 +68,23 @@ export function SesionRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
+  if (debeCambiarPassword && location.pathname !== '/cambiar-password') {
+    return <Navigate to="/cambiar-password" replace />;
+  }
+
   return <>{children}</>;
 }
 
 export function RootRedirect() {
-  const { estado, rolActivo } = useSession();
+  const { estado, rolActivo, debeCambiarPassword } = useSession();
   if (estado === 'cargando') {
     return <LoadingScreen mensaje="Cargando sesión…" />;
   }
   if (estado === 'anonimo' || !rolActivo) {
     return <Navigate to="/login" replace />;
+  }
+  if (debeCambiarPassword) {
+    return <Navigate to="/cambiar-password" replace />;
   }
   return <Navigate to={homePathFor(rolActivo)} replace />;
 }

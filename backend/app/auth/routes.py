@@ -62,6 +62,7 @@ class LoginResponse(BaseModel):
     permisos: list[str]
     segundos_para_expirar: int | None = None
     segundo_factor_activo: bool = False
+    debe_cambiar_password: bool = False
 
 
 class RolActivoRequest(BaseModel):
@@ -164,6 +165,7 @@ def _respuesta(
         permisos=sorted(rp.permiso.codigo for rp in rol.roles_permisos) if rol else [],
         segundos_para_expirar=segundos,
         segundo_factor_activo=usuario.totp_activado_en is not None,
+        debe_cambiar_password=bool(usuario.debe_cambiar_password),
     )
 
 
@@ -644,6 +646,7 @@ def cambiar_password(
 
     ahora = datetime.now(UTC)
     usuario.password_hash = hash_password(usuario.email, body.password_nueva)
+    usuario.debe_cambiar_password = False
     usuario.intentos_fallidos = 0
     usuario.bloqueado_hasta = None
     revocadas = (
@@ -822,6 +825,7 @@ def confirmar_recuperacion(
         TokenRecuperacion.usado_en.is_(None),
     ).update({TokenRecuperacion.usado_en: ahora}, synchronize_session=False)
     usuario.password_hash = hash_password(usuario.email, body.password)
+    usuario.debe_cambiar_password = False
     usuario.intentos_fallidos = 0
     usuario.bloqueado_hasta = None
     db.query(Sesion).filter(Sesion.usuario_id == usuario.id, Sesion.revocada_en.is_(None)).update(

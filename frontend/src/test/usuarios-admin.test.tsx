@@ -37,7 +37,7 @@ function montarApp() {
 interface FetchMock {
   mock: { calls: unknown[][] };
   mockResolvedValueOnce: (value: unknown) => unknown;
-  mockImplementation: (fn: () => Promise<Response>) => unknown;
+  mockImplementation: (fn: (input?: unknown, init?: RequestInit) => Promise<Response>) => unknown;
 }
 
 function responderJson(cuerpo: unknown, status = 200): Response {
@@ -131,36 +131,44 @@ describe('usuarios admin', () => {
     expect(screen.getAllByText('Médico').length).toBeGreaterThan(0);
   });
 
-  it('el alta envía POST /usuarios con el cuerpo correcto', async () => {
+  it('el alta genera la contraseña en el servidor y la muestra con visibilidad y copia', async () => {
     const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(responderJson(mockSessionAdmin));
-    fetchMock.mockResolvedValueOnce(responderJson({ total: 0, items: [] }));
-    fetchMock.mockResolvedValueOnce(
-      responderJson([
-        { id: 'i1', nombre: 'Hospital Central' },
-        { id: 'i2', nombre: 'SOLCA' },
-      ]),
-    );
-    fetchMock.mockResolvedValueOnce(
-      responderJson(
-        {
-          id: 'u2',
-          correo: 'nuevo@hospital.es',
-          nombre: 'Nuevo',
-          activo: true,
-          institucion: { id: 'i2', nombre: 'SOLCA' },
-          roles: ['admin'],
-        },
-        201,
-      ),
-    );
-    fetchMock.mockResolvedValueOnce(responderJson({ total: 1, items: [] }));
-    fetchMock.mockResolvedValueOnce(
-      responderJson([
-        { id: 'i1', nombre: 'Hospital Central' },
-        { id: 'i2', nombre: 'SOLCA' },
-      ]),
-    );
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
+      const req = input;
+      const url = req instanceof Request ? req.url : String(req);
+      const method = req instanceof Request ? req.method : (init?.method ?? 'GET');
+      if (url.includes('/auth/me')) return Promise.resolve(responderJson(mockSessionAdmin));
+      if (url.includes('/instituciones')) {
+        return Promise.resolve(
+          responderJson([
+            { id: 'i1', nombre: 'Hospital Central' },
+            { id: 'i2', nombre: 'SOLCA' },
+          ]),
+        );
+      }
+      if (url.includes('/usuarios') && method === 'POST') {
+        return Promise.resolve(
+          responderJson(
+            {
+              id: 'u2',
+              correo: 'nuevo@hospital.es',
+              nombre: 'Nuevo',
+              activo: true,
+              institucion: { id: 'i2', nombre: 'SOLCA' },
+              roles: ['admin'],
+              password_temporal: 'Clave-Temporal-2026!',
+            },
+            201,
+          ),
+        );
+      }
+      return Promise.resolve(responderJson({ total: 0, items: [] }));
+    });
 
     montarApp();
 
@@ -168,44 +176,43 @@ describe('usuarios admin', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(/correo/i), 'nuevo@hospital.es');
     await user.type(within(dialog).getByLabelText(/nombre/i), 'Nuevo');
-    const institucionSelect = within(dialog).getByLabelText(/institución/i);
-    await user.selectOptions(institucionSelect, 'i2');
+    await user.selectOptions(within(dialog).getByLabelText(/institución/i), 'i2');
     const checkboxes = within(dialog).getAllByRole('checkbox');
     const rolAdminCheckbox = checkboxes.find((checkbox) =>
       checkbox.parentElement?.textContent?.includes('Administrador'),
     );
-    if (rolAdminCheckbox) {
-      await user.click(rolAdminCheckbox);
-    } else {
-      const primerCheckbox = checkboxes[0];
-      if (primerCheckbox) {
-        await user.click(primerCheckbox);
-      }
-    }
-    await user.type(within(dialog).getByLabelText(/contraseña temporal/i), 'temporal12345');
-    const crearBtn = within(dialog).getByRole('button', { name: /^crear$/i });
-    await user.click(crearBtn);
+    await user.click(rolAdminCheckbox ?? (checkboxes[0] as HTMLElement));
+    expect(within(dialog).queryByLabelText(/contraseña temporal/i)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /^crear$/i }));
+
     await waitFor(async () => {
-      const calls = fetchMock.mock.calls;
-      const postCall = calls.find((call) => {
-        const req = call[0];
-        const url = req instanceof Request ? req.url : req;
-        const method =
-          req instanceof Request ? req.method : (call[1] as RequestInit | undefined)?.method;
+      const postCall = fetchMock.mock.calls.find((call) => {
+        const req = (call as unknown[])[0];
+        const init = (call as unknown[])[1] as RequestInit | undefined;
+        const url = req instanceof Request ? req.url : String(req);
+        const method = req instanceof Request ? req.method : init?.method;
         return typeof url === 'string' && url.includes('/usuarios') && method === 'POST';
       });
       expect(postCall).toBeDefined();
       if (postCall) {
-        const body = (await extraerCuerpo(postCall)) as Record<string, unknown>;
-        expect(body).toEqual({
+        expect(await extraerCuerpo(postCall)).toEqual({
           correo: 'nuevo@hospital.es',
           nombre: 'Nuevo',
           institucion_id: 'i2',
           roles: ['admin'],
-          password: 'temporal12345',
         });
       }
     });
+
+    const exito = await screen.findByRole('dialog');
+    expect(within(exito).getByText('Usuario creado')).toBeInTheDocument();
+    const clave = within(exito).getByLabelText(/contraseña temporal/i);
+    expect(clave).toHaveValue('Clave-Temporal-2026!');
+    expect(clave).toHaveAttribute('type', 'password');
+    await user.click(within(exito).getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(clave).toHaveAttribute('type', 'text');
+    await user.click(within(exito).getByRole('button', { name: /copiar contraseña/i }));
+    expect(writeText).toHaveBeenCalledWith('Clave-Temporal-2026!');
   });
 
   it('el alta ofrece todas las instituciones activas', async () => {
@@ -330,7 +337,6 @@ describe('usuarios admin', () => {
         await user.click(primerCheckbox);
       }
     }
-    await user.type(within(dialog).getByLabelText(/contraseña temporal/i), 'temporal12345');
     await user.click(within(dialog).getByRole('button', { name: /^crear$/i }));
 
     expect(await within(dialog).findByText(/correo electrónico/i)).toBeInTheDocument();
@@ -450,29 +456,6 @@ describe('usuarios admin', () => {
       });
       expect(listCall).toBeDefined();
     });
-  });
-
-  it('una contraseña temporal de menos de 12 caracteres se rechaza sin llamar al servidor', async () => {
-    const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(responderJson(mockSessionAdmin));
-    fetchMock.mockResolvedValueOnce(responderJson({ total: 0, items: [] }));
-    fetchMock.mockResolvedValueOnce(responderJson([{ id: 'i1', nombre: 'Hospital Central' }]));
-
-    montarApp();
-
-    await user.click(await screen.findByRole('button', { name: /nuevo usuario/i }));
-    const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText(/correo/i), 'nuevo@hospital.es');
-    await user.type(within(dialog).getByLabelText(/nombre/i), 'Nuevo');
-    await user.selectOptions(within(dialog).getByLabelText(/institución/i), 'i1');
-    const primerRol = within(dialog).getAllByRole('checkbox')[0];
-    if (primerRol) await user.click(primerRol);
-    await user.type(within(dialog).getByLabelText(/contraseña temporal/i), 'corta1234');
-    const llamadasAntes = fetchMock.mock.calls.length;
-    await user.click(within(dialog).getByRole('button', { name: /^crear$/i }));
-
-    expect(await within(dialog).findByText(/al menos 12 caracteres/i)).toBeInTheDocument();
-    expect(fetchMock.mock.calls.length).toBe(llamadasAntes);
   });
 
   it('el filtro de estado envía activo=false', async () => {

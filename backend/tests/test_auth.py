@@ -8,7 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.models import *  # noqa: F403
-from app.security.passwords import hash_password, verify_password
+from app.security.passwords import (
+    generar_password_temporal,
+    hash_password,
+    validar_politica_password,
+    verify_password,
+)
 
 
 @pytest.fixture(scope="session")
@@ -28,6 +33,16 @@ def test_verify_password_invalido():
     ok, newh = verify_password("incorrecta", h)
     assert ok is False
     assert newh is None
+
+
+def test_generar_password_temporal_cumple_politica():
+    generada = generar_password_temporal()
+    assert len(generada) == 16
+    assert any(c.islower() for c in generada)
+    assert any(c.isupper() for c in generada)
+    assert any(c.isdigit() for c in generada)
+    assert any(not c.isalnum() for c in generada)
+    assert validar_politica_password(generada) is None
 
 
 def test_login_correcto_e_incorrecto_con_db(db_url: str | None, db_session, client: TestClient):

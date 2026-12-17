@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import secrets
+
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHash, VerifyMismatchError
 
@@ -9,6 +11,11 @@ _ph = PasswordHasher()
 
 # RS-ACC-01: longitud mínima y rechazo de contraseñas filtradas.
 MINIMO_CARACTERES = 12
+_LONGITUD_TEMPORAL = 16
+_MAYUSCULAS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+_MINUSCULAS = "abcdefghijkmnopqrstuvwxyz"
+_DIGITOS = "23456789"
+_SIMBOLOS = "!@#$%&*+-_="
 
 # Subconjunto local de las contraseñas más repetidas en filtraciones públicas.
 # Se normaliza a minúsculas y sin espacios exteriores antes de comparar.
@@ -49,6 +56,20 @@ def validar_politica_password(password: str) -> tuple[str, str] | None:
             "Esa contraseña aparece en listas de contraseñas filtradas. Elige otra.",
         )
     return None
+
+
+def generar_password_temporal() -> str:
+    """Genera una contraseña aleatoria de 16 caracteres que cumple RS-ACC-01."""
+    todos = _MAYUSCULAS + _MINUSCULAS + _DIGITOS + _SIMBOLOS
+    caracteres = [
+        secrets.choice(_MAYUSCULAS),
+        secrets.choice(_MINUSCULAS),
+        secrets.choice(_DIGITOS),
+        secrets.choice(_SIMBOLOS),
+    ]
+    caracteres.extend(secrets.choice(todos) for _ in range(_LONGITUD_TEMPORAL - len(caracteres)))
+    secrets.SystemRandom().shuffle(caracteres)
+    return "".join(caracteres)
 
 
 def hash_password(correo: str, password: str) -> str:

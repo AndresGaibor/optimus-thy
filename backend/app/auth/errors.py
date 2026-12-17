@@ -13,3 +13,7 @@ class NoAutenticado(Exception):
 
 class Prohibido(Exception):
     """Hay sesión, pero el rol activo no tiene el permiso (403)."""
+
+
+class CambioPasswordRequerido(Exception):
+    """La cuenta debe cambiar su contraseña temporal antes de continuar (403)."""

@@ -22,6 +22,10 @@ export interface Usuario {
   roles: string[];
 }
 
+export interface UsuarioCreado extends Usuario {
+  password_temporal: string;
+}
+
 export interface ListaUsuariosRespuesta {
   total: number;
   items: Usuario[];
@@ -44,7 +48,6 @@ export interface CrearUsuarioDatos {
   nombre?: string | null;
   institucionId: string;
   roles: string[];
-  password: string;
 }
 
 export interface ActualizarUsuarioCambios {
@@ -115,13 +118,12 @@ export async function listarUsuarios(
   return { ok: true, data: data as unknown as ListaUsuariosRespuesta };
 }
 
-export async function crearUsuario(datos: CrearUsuarioDatos): Promise<ApiResult<Usuario>> {
+export async function crearUsuario(datos: CrearUsuarioDatos): Promise<ApiResult<UsuarioCreado>> {
   const body = {
     correo: datos.correo,
     ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
     institucion_id: datos.institucionId,
     roles: datos.roles,
-    password: datos.password,
   };
   const { data, error, response } = await client.POST('/usuarios', {
     body,
@@ -133,7 +135,7 @@ export async function crearUsuario(datos: CrearUsuarioDatos): Promise<ApiResult<
     }
     return { ok: false, status: 422, error };
   }
-  return { ok: true, data: data as unknown as Usuario };
+  return { ok: true, data: data as unknown as UsuarioCreado };
 }
 
 export async function actualizarUsuario(

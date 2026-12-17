@@ -10,6 +10,7 @@ import {
   Field,
   Input,
 } from '../../design-system';
+import { AuthPasswordInput } from '../AuthPasswordInput';
 import { useSegundoFactor } from './useSegundoFactor';
 
 /**
@@ -72,8 +73,7 @@ export function SeguridadSegundoFactor() {
         {activo ? (
           <form className="grid gap-4" onSubmit={desactivar} noValidate>
             <Field label="Contraseña actual" required>
-              <Input
-                type="password"
+              <AuthPasswordInput
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}

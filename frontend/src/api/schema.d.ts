@@ -1932,8 +1932,6 @@ export interface components {
             institucion_id: string;
             /** Roles */
             roles: string[];
-            /** Password */
-            password: string;
         };
         /** CronologiaOut */
         CronologiaOut: {
@@ -2540,6 +2538,11 @@ export interface components {
              * @default false
              */
             segundo_factor_activo: boolean;
+            /**
+             * Debe Cambiar Password
+             * @default false
+             */
+            debe_cambiar_password: boolean;
         };
         /**
          * MatrizPermisosRequest

@@ -1,7 +1,8 @@
 import { Lock } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { cambiarPassword } from '../../api/auth';
-import { Button, Callout, Field, Input } from '../../design-system';
+import { Button, Callout, Field } from '../../design-system';
+import { AuthPasswordInput } from '../AuthPasswordInput';
 import {
   MINIMO_PASSWORD,
   tieneErrores,
@@ -15,6 +16,10 @@ interface ValoresPassword {
   repeticion: string;
 }
 
+interface FormularioPasswordProps {
+  onExito?: () => void;
+}
+
 const VALORES_VACIOS: ValoresPassword = { actual: '', nueva: '', repeticion: '' };
 
 /**
@@ -23,7 +28,7 @@ const VALORES_VACIOS: ValoresPassword = { actual: '', nueva: '', repeticion: '' 
  * La validación del navegador da el primer aviso por campo; el servidor repite
  * la comprobación y devuelve códigos que se asignan al campo correspondiente.
  */
-export function FormularioPassword() {
+export function FormularioPassword({ onExito }: FormularioPasswordProps = {}) {
   const [valores, setValores] = useState<ValoresPassword>(VALORES_VACIOS);
   const [errores, setErrores] = useState<ErroresPassword>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
@@ -53,6 +58,7 @@ export function FormularioPassword() {
         setValores(VALORES_VACIOS);
         setErrores({});
         setExito(true);
+        onExito?.();
         return;
       }
       if (resultado.codigo === 'password_actual_incorrecta') {
@@ -81,8 +87,7 @@ export function FormularioPassword() {
   return (
     <form onSubmit={alEnviar} className="grid gap-4" noValidate>
       <Field label="Contraseña actual" error={errores.actual} required>
-        <Input
-          type="password"
+        <AuthPasswordInput
           autoComplete="current-password"
           value={valores.actual}
           onChange={(evento) => cambiar('actual', evento.target.value)}
@@ -96,8 +101,7 @@ export function FormularioPassword() {
         error={errores.nueva}
         required
       >
-        <Input
-          type="password"
+        <AuthPasswordInput
           autoComplete="new-password"
           value={valores.nueva}
           onChange={(evento) => cambiar('nueva', evento.target.value)}
@@ -106,8 +110,7 @@ export function FormularioPassword() {
       </Field>
 
       <Field label="Repetir contraseña nueva" error={errores.repeticion} required>
-        <Input
-          type="password"
+        <AuthPasswordInput
           autoComplete="new-password"
           value={valores.repeticion}
           onChange={(evento) => cambiar('repeticion', evento.target.value)}

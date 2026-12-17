@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Callout, Field, Input } from '../design-system';
 import { AuthLayout } from '../design-system/components/organisms/AuthLayout';
@@ -11,7 +11,7 @@ import { LoginChallengeForm } from './LoginChallengeForm';
 const ERROR_GENERICO = 'No se pudo iniciar sesión. Comprueba tu conexión y vuelve a intentarlo.';
 
 export function LoginPage() {
-  const { login, verificarOtp } = useSession();
+  const { login, verificarOtp, debeCambiarPassword, estado } = useSession();
   const navigate = useNavigate();
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
@@ -21,6 +21,12 @@ export function LoginPage() {
   const [codigo, setCodigo] = useState('');
   const [recuperacion, setRecuperacion] = useState(false);
   const enviandoRef = useRef(false);
+
+  useEffect(() => {
+    if (estado === 'autenticado' && debeCambiarPassword) {
+      navigate('/cambiar-password', { replace: true });
+    }
+  }, [estado, debeCambiarPassword, navigate]);
 
   const volverAlLogin = () => {
     if (enviandoRef.current) return;

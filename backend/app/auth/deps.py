@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.actions import AuditAction, AuditModule
 from app.audit.http import registrar, registrar_denegado
-from app.auth.errors import NoAutenticado, Prohibido
+from app.auth.errors import CambioPasswordRequerido, NoAutenticado, Prohibido
 from app.auth.sessions import (
     get_session_by_token,
     revoke_session,
@@ -71,6 +71,9 @@ def sesion_actual(
         )
         raise NoAutenticado
     tocar_sesion(db, sesion)
+
+    if usuario.debe_cambiar_password and request.url.path not in {"/auth/me", "/auth/password"}:
+        raise CambioPasswordRequerido
 
     roles: list[Rol] = (
         db.query(Rol)

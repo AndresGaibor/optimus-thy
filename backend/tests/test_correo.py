@@ -331,6 +331,12 @@ def test_el_token_solo_vale_una_vez_y_cierra_las_sesiones(db_session, client, mu
     db_session.add(fila)
     db_session.commit()
 
+    admin = db_session.get(Usuario, mundo["admin"].id)
+    assert admin is not None
+    admin.debe_cambiar_password = True
+    db_session.add(admin)
+    db_session.commit()
+
     cambio = client.post(
         "/auth/recuperacion/confirmar", json={"token": token, "password": CLAVE_NUEVA}
     )
@@ -340,6 +346,7 @@ def test_el_token_solo_vale_una_vez_y_cierra_las_sesiones(db_session, client, mu
     usuario = db_session.get(Usuario, mundo["admin"].id)
     assert usuario is not None
     assert verify_password(CLAVE_NUEVA, usuario.password_hash)[0]
+    assert usuario.debe_cambiar_password is False
     assert db_session.query(Sesion).filter(Sesion.revocada_en.is_(None)).count() == 0
 
     reuso = client.post(

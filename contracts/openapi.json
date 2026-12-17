@@ -6354,20 +6354,13 @@
             },
             "type": "array",
             "title": "Roles"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 12,
-            "title": "Password"
           }
         },
         "type": "object",
         "required": [
           "correo",
           "institucion_id",
-          "roles",
-          "password"
+          "roles"
         ],
         "title": "CrearUsuarioRequest"
       },
@@ -8455,6 +8448,11 @@
           "segundo_factor_activo": {
             "type": "boolean",
             "title": "Segundo Factor Activo",
+            "default": false
+          },
+          "debe_cambiar_password": {
+            "type": "boolean",
+            "title": "Debe Cambiar Password",
             "default": false
           }
         },

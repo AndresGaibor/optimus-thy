@@ -24,7 +24,7 @@ from app.models.imagenes import Imagen, Inferencia
 from app.models.instituciones import Institucion
 from app.models.pacientes import Paciente
 from app.models.usuarios import Rol, Usuario, UsuarioRol
-from app.security.passwords import hash_password
+from app.security.passwords import generar_password_temporal, hash_password
 from app.storage.s3 import get_storage
 from app.tiempo import ZONA_HORARIA_INSTITUCIONAL, ZONA_INSTITUCIONAL, inicio_dia_utc
 
@@ -63,8 +63,6 @@ class CrearUsuarioRequest(BaseModel):
     nombre: str | None = Field(default=None, max_length=255)
     institucion_id: str
     roles: list[str]
-    # RS-ACC-01: mínimo 12 caracteres.
-    password: str = Field(min_length=12, max_length=128)
 
 
 class PatchUsuarioRequest(BaseModel):
@@ -239,12 +237,14 @@ def crear_usuario(
             )
         roles_objs.append(rol)
 
-    # Crear usuario
-    password_hash = hash_password(body.correo, body.password)
+    # Crear usuario con contraseña temporal generada; se muestra una sola vez.
+    password_temporal = generar_password_temporal()
+    password_hash = hash_password(body.correo, password_temporal)
     usuario = Usuario(
         institucion_id=inst_id,
         email=body.correo,
         password_hash=password_hash,
+        debe_cambiar_password=True,
         nombre=body.nombre,
         activo=True,
     )
@@ -291,7 +291,7 @@ def crear_usuario(
         if ur.rol is not None:
             roles_list.append(ur.rol.nombre)
 
-    return _usuario_to_item(usuario_loaded, roles_list)
+    return {**_usuario_to_item(usuario_loaded, roles_list), "password_temporal": password_temporal}
 
 
 @router.patch("/usuarios/{id}", response_model=None)

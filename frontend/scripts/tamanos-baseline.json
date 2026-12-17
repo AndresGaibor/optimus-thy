@@ -2,7 +2,7 @@
   "src/design-system/components/charts/SeriesCharts.tsx": 411,
   "src/mocks/handlers-clinicos.ts": 741,
   "src/mocks/handlers.ts": 479,
-  "src/pages/admin/UsuariosPage.tsx": 589,
+  "src/pages/admin/UsuariosPage.tsx": 585,
   "src/pages/medico/CasoPage.tsx": 224,
   "src/pages/medico/CronologiaCaso.tsx": 271,
   "src/pages/medico/DialogoDetallePaciente.tsx": 281,

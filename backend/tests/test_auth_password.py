@@ -207,3 +207,44 @@ def test_cambio_password_renueva_la_sesion_actual(
     assert renovada is not None
     assert renovada.revocada_en is None
     assert renovada.ultima_actividad > antes
+
+
+def test_cambio_obligatorio_bloquea_rutas_hasta_cambiar_password(
+    db_url: str | None, db_session, client: TestClient
+):
+    if not db_url:
+        pytest.skip("TEST_DATABASE_URL no definida")
+
+    usuario, _rol = _crear_usuario(db_session)
+    usuario.debe_cambiar_password = True
+    db_session.add(usuario)
+    db_session.commit()
+
+    login = client.post(
+        "/auth/login",
+        json={"correo": CORREO, "password": CLAVE_ACTUAL},
+    )
+    assert login.status_code == 200
+    assert login.json()["debe_cambiar_password"] is True
+
+    me = client.get("/auth/me")
+    assert me.status_code == 200
+    assert me.json()["debe_cambiar_password"] is True
+
+    bloqueado = client.put("/auth/rol-activo", json={"rol": "doctor"})
+    assert bloqueado.status_code == 403
+    assert bloqueado.json()["error"]["code"] == "password_change_required"
+
+    cambio = client.put(
+        "/auth/password",
+        json={"password_actual": CLAVE_ACTUAL, "password_nueva": CLAVE_NUEVA},
+    )
+    assert cambio.status_code == 204
+
+    permitido = client.put("/auth/rol-activo", json={"rol": "doctor"})
+    assert permitido.status_code == 200
+    assert permitido.json()["debe_cambiar_password"] is False
+    db_session.expire_all()
+    guardado = db_session.get(Usuario, usuario.id)
+    assert guardado is not None
+    assert guardado.debe_cambiar_password is False

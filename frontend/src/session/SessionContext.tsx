@@ -21,37 +21,9 @@ import {
   type MeResult,
 } from '../api/auth';
 import { homePathFor, mapBackendRoleToUi, mapUiRoleToBackend, type Role } from './roles';
+import type { SessionUsuario, SessionValue } from './types';
 
-export interface SessionUsuario {
-  id: string;
-  correo: string;
-  nombre: string;
-}
-
-export interface SessionValue {
-  estado: 'cargando' | 'anonimo' | 'autenticado';
-  usuario: SessionUsuario | null;
-  roles: Role[];
-  rolActivo: Role | null;
-  permisos: string[];
-  login: (
-    correo: string,
-    password: string,
-  ) => Promise<
-    { ok: true; rol: Role } | { ok: false; mensaje: string; challenge?: LoginChallenge }
-  >;
-  /** Completa el segundo factor con un código TOTP o de recuperación. */
-  verificarOtp: (
-    desafio: string,
-    codigo: string,
-  ) => Promise<{ ok: true; rol: Role } | { ok: false; mensaje: string; codigo: string }>;
-  logout: () => Promise<void>;
-  cambiarRolActivo: (rol: Role) => Promise<void>;
-  /** Aviso de HU-005: la sesión está por expirar por inactividad. */
-  sesionPorExpirar: boolean;
-  /** Renueva la actividad de la sesión; si ya expiró, pasa a anónimo. */
-  renovarSesion: () => Promise<void>;
-}
+export type { SessionUsuario, SessionValue } from './types';
 
 const SessionContext = createContext<SessionValue | null>(null);
 
@@ -61,6 +33,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [rolActivo, setRolActivo] = useState<Role | null>(null);
   const [permisos, setPermisos] = useState<string[]>([]);
+  const [debeCambiarPassword, setDebeCambiarPassword] = useState(false);
   const [expiraEn, setExpiraEn] = useState<number | null>(null);
   const [avisoExpirar, setAvisoExpirar] = useState(false);
   const ultimaRenovacion = useRef(0);
@@ -72,6 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRoles(datos.roles);
     setPermisos(datos.permisos);
     setRolActivo(datos.rolActivo);
+    setDebeCambiarPassword(Boolean(session.debe_cambiar_password));
     setEstado('autenticado');
     setExpiraEn(instanteDeExpiracion(datos.segundosParaExpirar));
     ultimaRenovacion.current = Date.now();
@@ -94,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setRoles([]);
         setRolActivo(null);
         setPermisos([]);
+        setDebeCambiarPassword(false);
         setEstado('anonimo');
         return;
       }
@@ -103,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setRoles([]);
         setRolActivo(null);
         setPermisos([]);
+        setDebeCambiarPassword(false);
         setEstado('anonimo');
         return;
       }
@@ -175,6 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRoles([]);
     setPermisos([]);
     setRolActivo(null);
+    setDebeCambiarPassword(false);
     setExpiraEn(null);
     setAvisoExpirar(false);
     setEstado('anonimo');
@@ -191,12 +168,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setRoles([]);
       setPermisos([]);
       setRolActivo(null);
+      setDebeCambiarPassword(false);
       setExpiraEn(null);
       setAvisoExpirar(false);
       setEstado('anonimo');
       return;
     }
     setPermisos(res.session.permisos ?? []);
+    setDebeCambiarPassword(Boolean(res.session.debe_cambiar_password));
     setExpiraEn(instanteDeExpiracion(res.session.segundos_para_expirar));
     ultimaRenovacion.current = Date.now();
     setAvisoExpirar(false);
@@ -240,6 +219,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRoles(rolesUi);
     setRolActivo(rolActivoUi);
     setPermisos(session.permisos ?? []);
+    setDebeCambiarPassword(Boolean(session.debe_cambiar_password));
+  }, []);
+
+  const notificarPasswordCambiada = useCallback(() => {
+    setDebeCambiarPassword(false);
   }, []);
 
   const value = useMemo(
@@ -249,6 +233,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       roles,
       rolActivo,
       permisos,
+      debeCambiarPassword,
+      notificarPasswordCambiada,
       login,
       verificarOtp,
       logout,
@@ -262,6 +248,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       roles,
       rolActivo,
       permisos,
+      debeCambiarPassword,
+      notificarPasswordCambiada,
       login,
       verificarOtp,
       logout,

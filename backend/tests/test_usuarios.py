@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.models import *  # noqa: F403
-from app.security.passwords import hash_password
+from app.security.passwords import hash_password, validar_politica_password, verify_password
 
 
 def _skip_if_no_db():
@@ -58,13 +58,20 @@ def test_admin_crea_usuario_y_listado_lo_devuelve(db_session, client: TestClient
             "nombre": "Nuevo Usuario",
             "institucion_id": str(inst.id),
             "roles": ["doctor"],
-            "password": "pass1234567890",
         },
     )
     assert resp.status_code == 201
     data = resp.json()
     assert data["correo"] == "nuevo@hosp.com"
     assert data["roles"] == ["doctor"]
+    temporal = data["password_temporal"]
+    assert len(temporal) == 16
+    assert validar_politica_password(temporal) is None
+    from app.models.usuarios import Usuario
+
+    creado = db_session.query(Usuario).filter(Usuario.email == "nuevo@hosp.com").one()
+    assert creado.debe_cambiar_password is True
+    assert verify_password(temporal, creado.password_hash or "")[0]
 
     lista = client.get("/usuarios")
     assert lista.status_code == 200
@@ -110,7 +117,6 @@ def test_correo_duplicado_409(db_session, client: TestClient):
             "nombre": "Dup",
             "institucion_id": str(inst.id),
             "roles": ["doctor"],
-            "password": "pass1234567890",
         },
     )
     assert r1.status_code == 201
@@ -122,7 +128,6 @@ def test_correo_duplicado_409(db_session, client: TestClient):
             "nombre": "Dup2",
             "institucion_id": str(inst.id),
             "roles": ["doctor"],
-            "password": "pass1234567890",
         },
     )
     assert r2.status_code == 409

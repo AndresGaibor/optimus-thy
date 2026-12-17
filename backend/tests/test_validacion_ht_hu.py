@@ -172,7 +172,6 @@ def test_hu010_cambios_de_usuarios_y_denegaciones_quedan_en_bitacora(client, db_
             "nombre": "Nuevo",
             "institucion_id": str(inst.id),
             "roles": ["doctor"],
-            "password": CLAVE,
         },
     )
     assert creado.status_code == 201
@@ -192,15 +191,11 @@ def test_hu010_cambios_de_usuarios_y_denegaciones_quedan_en_bitacora(client, db_
         assert esperada in acciones, acciones
 
 
-def test_hu010_crear_usuario_valida_correo_y_longitud_de_clave(client, escenario):
+def test_hu010_crear_usuario_valida_correo(client, escenario):
     inst = escenario["inst"]
     _login(client, "admin@t.com")
     base = {"nombre": "X", "institucion_id": str(inst.id), "roles": ["doctor"]}
-    corto = client.post("/usuarios", json={**base, "correo": "a@t.com", "password": "corta"})
-    assert corto.status_code == 422
-    sin_arroba = client.post(
-        "/usuarios", json={**base, "correo": "no-es-correo", "password": CLAVE}
-    )
+    sin_arroba = client.post("/usuarios", json={**base, "correo": "no-es-correo"})
     assert sin_arroba.status_code == 422
 
 

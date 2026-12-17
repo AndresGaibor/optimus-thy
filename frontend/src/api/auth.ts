@@ -11,6 +11,7 @@ export interface AuthSession {
   permisos?: string[];
   segundos_para_expirar?: number | null;
   segundo_factor_activo?: boolean;
+  debe_cambiar_password?: boolean;
 }
 
 export type LoginChallenge = { desafio: string; segundos_para_expirar: number };

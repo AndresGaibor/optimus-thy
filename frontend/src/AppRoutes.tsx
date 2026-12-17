@@ -7,6 +7,7 @@ import { RecuperacionPage } from './pages/RecuperacionPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RootRedirect, RoleRoute, SesionRoute } from './session/RoleRoute';
+import { CambioPasswordObligatorioPage } from './pages/CambioPasswordObligatorioPage';
 
 /** Las páginas de rol se cargan al entrar; el login no arrastra analítica ni ECharts. */
 const TableroPage = lazy(() =>
@@ -88,6 +89,14 @@ export function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login/recuperar" element={<RecuperacionPage />} />
         <Route path="/restablecer/:token" element={<RecuperacionPage />} />
+        <Route
+          path="/cambiar-password"
+          element={
+            <SesionRoute>
+              <CambioPasswordObligatorioPage />
+            </SesionRoute>
+          }
+        />
 
         <Route
           path="/medico"
