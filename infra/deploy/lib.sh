@@ -158,8 +158,15 @@ try:
     with os.fdopen(fd, 'w', encoding='utf-8') as stream:
         json.dump(json.loads(payload), stream, indent=2)
         stream.write('\n')
+        stream.flush()
+        os.fsync(stream.fileno())
     os.chmod(tmp, 0o600)
     os.replace(tmp, path)
+    dirfd = os.open(os.path.dirname(path), os.O_DIRECTORY)
+    try:
+        os.fsync(dirfd)
+    finally:
+        os.close(dirfd)
 finally:
     if os.path.exists(tmp):
         os.unlink(tmp)

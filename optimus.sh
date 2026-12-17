@@ -353,7 +353,7 @@ action() {
     comprobar|actualizar) update_command "$cmd" ;;
     reconstruir)
       require_installed
-      confirm '¿Reconstruir main? Puede haber una interrupción.' || return 0
+      confirm '¿Reaplicar la versión de main? Puede haber una interrupción.' || return 0
       update_command sincronizar
       "$ROOT/deploy.sh" deploy --yes --ref main ;;
     respaldo) require_installed; "$ROOT/deploy.sh" backup --yes ;;
@@ -389,7 +389,7 @@ show_menu() {
 }
 advanced_menu() {
   while true; do
-    printf '\nMás opciones\n  1  Buscar actualizaciones sin instalar\n  2  Activar o pausar actualizaciones\n  3  Crear administrador\n  4  Ver registros\n  5  Diagnóstico\n  6  Reconstruir versión\n  7  Recuperación\n  0  Volver\n'
+    printf '\nMás opciones\n  1  Buscar actualizaciones sin instalar\n  2  Activar o pausar actualizaciones\n  3  Crear administrador\n  4  Ver registros\n  5  Diagnóstico\n  6  Reaplicar versión\n  7  Recuperación\n  0  Volver\n'
     local choice cmd
     choice="$(ask 'Opción' 0)" || return
     case "$choice" in

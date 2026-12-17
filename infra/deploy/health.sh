@@ -45,6 +45,17 @@ for row in rows:
 if not expected <= seen:
     raise SystemExit(f'servicios faltantes: {expected - seen}')
 PY
+  # Un HTTP 200 no demuestra que se ejecutó el release solicitado.
+  local service cid actual expected_image
+  for service in backend frontend ia worker; do
+    cid="$(compose ps -q "$service")" || die "no se pudo consultar $service"
+    [[ -n "$cid" && "$cid" != *$'\n'* ]] || die "$service no tiene un único contenedor activo"
+    local image_service="$service"
+    [[ "$service" != worker ]] || image_service=backend
+    expected_image="$(docker image inspect --format '{{.Id}}' "${IMAGE_PREFIX}-${image_service}:${release}")" || die "imagen esperada de $service no disponible"
+    actual="$(docker inspect --format '{{.Image}}' "$cid")" || die "no se pudo comprobar la imagen de $service"
+    [[ "$actual" == "$expected_image" ]] || die "$service ejecuta una imagen diferente a la del release"
+  done
   revision="$(migration_revision current)" || die "no se pudo consultar Alembic"
   local head
   head="$(migration_revision heads)" || die "no se pudo consultar head"

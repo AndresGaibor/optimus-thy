@@ -94,7 +94,7 @@ journalctl -u optimus-thy-actualizar -n 50
 3. Si solo cambian documentos (`docs/**` o `*.md`), no reconstruye imágenes.
 4. El timer autoriza las migraciones Alembic automáticamente con respaldo previo. El modo manual sin autorización informa de migraciones pendientes.
 5. Comprueba que `BACKUP_KEY_FILE` exista y sea legible.
-6. Ejecuta `./deploy.sh deploy --yes --ref <sha>`, que construye primero, respalda, migra, arranca y comprueba salud. Si falla después de iniciar migración o en salud, deja recovery-required; no garantiza que el release anterior siga sirviendo y no hace downgrade automático.
+6. Ejecuta `./deploy.sh deploy --yes --ref <sha>`, que construye primero, respalda, migra, arranca y comprueba salud. Si falla antes de iniciar una migración y existe un release previo verificable, intenta restaurarlo. Si comenzó una migración o la recuperación falla, conserva recovery-required; nunca hace downgrade automático.
 7. Guarda el resultado y el backoff en `deployments/actualizacion.json`; los detalles van a
    `logs/actualizar.log` (modo `600`).
 
@@ -297,3 +297,31 @@ https://tailscale.com/docs/solutions/host-private-server-docker
 https://tailscale.com/docs/reference/tailscale-cli/serve
 https://developers.cloudflare.com/tunnel/get-started/
 https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/
+
+
+## Tolerancia a fallos del actualizador
+
+- El controlador reintenta la consulta a Git hasta tres veces con esperas
+  breves. Nunca avanza a un ref obsoleto si no pudo consultar el remoto.
+- El fast-forward comparte el lock de mantenimiento. Las imágenes registradas
+  por SHA se reutilizan sin sobrescribirlas; reaplicar no pierde el rollback.
+- Antes de activar, se comprueba espacio, configuración, imágenes previas y
+  revisión Alembic. Si el esquema cambia, se detienen backend y worker antes
+  del respaldo y se migran los datos sin escritores activos de la aplicación.
+  Los respaldos se descifran y validan gzip/tar antes de aceptar el manifiesto;
+  esto no sustituye un ensayo de restauración.
+- Las fases quiesce, migration, activation y metadata se escriben en
+  deployments/recovery-required mediante reemplazo atómico y fsync.
+  Si falla la activación sin migración, se intenta recuperar la aplicación
+  anterior verificando imágenes y revisión DB. El intento sigue reportando
+  error, aunque el servicio anterior haya vuelto a estar saludable.
+- Después de iniciar una migración, o ante corte abrupto de energía, se
+  requiere diagnóstico. No se degrada el esquema ni se restaura datos a ciegas.
+  Se protege el respaldo de la retención automática mientras exista el marcador.
+- La comprobación de salud valida la imagen real de cada servicio y Alembic,
+  incluso si no hay commits nuevos. Los logs se rotan cuando superan 10 MiB
+  al iniciar otra actualización (hasta tres históricos).
+- No hay garantía de cero interrupciones: una migración exige ventana
+  de mantenimiento y un fallo puede requerir intervención. Los respaldos
+  externos, el ensayo de recuperación y la capacidad del servidor siguen
+  siendo requisitos de operación.

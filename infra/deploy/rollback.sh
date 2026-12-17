@@ -73,8 +73,17 @@ PY
   export RELEASE="$target"
   # shellcheck disable=SC2153
   export RELEASE_DIR="$RELEASES_DIR/$target"
-  verify_compose_target
-  COMPOSE_PROJECT_DIR="$RELEASE_DIR" compose up -d --no-deps --no-build --wait --wait-timeout 180 backend frontend ia edge worker
+  verify_compose_target || die "configuración de rollback inválida"
+  [[ ! -e "$DEPLOYMENTS_DIR/access-recovery-required" ]] || die "recuperación de acceso pendiente"
+  # Un rollback compatible puede recuperar un marcador de despliegue existente,
+  # pero nunca uno de acceso. Conservar el respaldo anterior si existe.
+  local rollback_backup=null
+  if [[ -f "$DEPLOYMENTS_DIR/recovery-required" ]]; then
+    rollback_backup="$(json_get "$DEPLOYMENTS_DIR/recovery-required" backup 2>/dev/null || printf 'null')"
+    rollback_backup="${rollback_backup:-null}"
+  fi
+  write_recovery_marker "$target" "$current_release" rollback "$rollback_backup"
+  COMPOSE_PROJECT_DIR="$RELEASE_DIR" compose up -d --no-deps --no-build --pull never --wait --wait-timeout 180 backend frontend ia edge worker
   check_health "$target" >/dev/null
   deployed_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   metadata="$(python3 - "$target" "$current_release" "$deployed_at" "$DEPLOY_ENV" "$COMPOSE_PROJECT_NAME" "$IMAGE_PREFIX" "$COMPOSE_NETWORK" "$DEPLOYMENTS_DIR/$target.json" "$recorded_revision" <<'PY'
@@ -99,6 +108,49 @@ print(json.dumps({
 PY
 )"
   json_write "$current_file" "$metadata"
-  cp "$current_file" "$DEPLOYMENTS_DIR/rollback-$deployed_at-$target.json"
+  json_write "$DEPLOYMENTS_DIR/rollback-$deployed_at-$target.json" "$metadata"
+  rm -f "$DEPLOYMENTS_DIR/recovery-required"
   log "rollback a $target completado (env=$DEPLOY_ENV project=$COMPOSE_PROJECT_NAME)"
+}
+
+# Diario persistente de las fases que pueden modificar el stack.
+write_recovery_marker() {
+  local target="$1" previous="$2" phase="$3" backup="$4" payload
+  payload="$(python3 - "$target" "$previous" "$phase" "$backup" <<'PY2'
+import json,sys
+from datetime import datetime,timezone
+target,previous,phase,backup=sys.argv[1:]
+print(json.dumps({"release":target,"previous":previous or None,"phase":phase,
+                  "backup":json.loads(backup),"updated_at":datetime.now(timezone.utc).isoformat()}))
+PY2
+)" || die "no se pudo preparar el diario de recuperación"
+  json_write "$DEPLOYMENTS_DIR/recovery-required" "$payload" || die "no se pudo persistir el diario de recuperación"
+}
+
+verify_previous_release() {
+  local previous="$1" service image expected actual revision
+  local meta="$DEPLOYMENTS_DIR/$previous.json"
+  [[ "$previous" =~ ^[0-9a-f]{40}$ && -f "$meta" ]] || return 1
+  [[ "$(json_get "$DEPLOYMENTS_DIR/current.json" release)" == "$previous" ]] || return 1
+  [[ "$(json_get "$meta" release)" == "$previous" ]] || return 1
+  [[ "$(json_get "$meta" environment)" == "$DEPLOY_ENV" && "$(json_get "$meta" project)" == "$COMPOSE_PROJECT_NAME" && "$(json_get "$meta" image_prefix)" == "$IMAGE_PREFIX" && "$(json_get "$meta" network)" == "$COMPOSE_NETWORK" ]] || return 1
+  export RELEASE="$previous" RELEASE_DIR="$RELEASES_DIR/$previous"
+  [[ "$(git -C "$RELEASE_DIR" rev-parse HEAD)" == "$previous" ]] || return 1
+  [[ -z "$(git -C "$RELEASE_DIR" status --porcelain --untracked-files=no)" ]] || return 1
+  for service in backend frontend ia; do
+    image="${IMAGE_PREFIX}-${service}:${previous}"
+    expected="$(json_get "$meta" "image_ids.$service")" || return 1
+    actual="$(docker image inspect --format '{{.Id}}' "$image")" || return 1
+    [[ -n "$expected" && "$actual" == "$expected" ]] || return 1
+  done
+  revision="$(migration_revision current)" || return 1
+  [[ -n "$revision" && "$revision" == "$(json_get "$meta" db_revision_after)" ]] || return 1
+  verify_compose_target || return 1
+}
+
+restore_previous_release() {
+  local previous="$1"
+  verify_previous_release "$previous" || return 1
+  compose up -d --no-deps --no-build --pull never --wait --wait-timeout 180 backend frontend ia edge worker || return 1
+  check_health "$previous" >/dev/null || return 1
 }

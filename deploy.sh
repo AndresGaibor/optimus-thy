@@ -160,6 +160,7 @@ case "$command_name" in
     ;;
   backup)
     lock_deploy; load_env; verify_environment; confirm
+    [[ ! -e "$DEPLOYMENTS_DIR/recovery-required" && ! -e "$DEPLOYMENTS_DIR/access-recovery-required" ]] || die "recuperación pendiente: no ejecutar retención de respaldos"
     backup_json="$(run_backup)"
     log "backup y checksums verificados: $backup_json"
     ;;
@@ -169,19 +170,42 @@ case "$command_name" in
     verify_environment
     confirm
     [[ ! -e "$DEPLOYMENTS_DIR/recovery-required" && ! -e "$DEPLOYMENTS_DIR/access-recovery-required" ]] || die "recuperación pendiente; revisar $DEPLOYMENTS_DIR/recovery-required"
-    declare -g MIGRATION_STARTED=false
+    # Solo restaurar automáticamente código si nunca comenzó una migración.
+    # Un fallo de DB o un estado ambiguo exige recuperación explícita.
+    phase=prepare
+    previous=''
     recovery_notice() {
       local status=$?
-      if (( status != 0 )) && [[ "$MIGRATION_STARTED" == true ]]; then
-        printf '[deploy] ERROR: migración iniciada; no se hizo downgrade ni restore automático (env=%s project=%s).\n' "${DEPLOY_ENV:-}" "${COMPOSE_PROJECT_NAME:-}" >&2
-        printf '[deploy] Comprueba: ./deploy.sh status\n' >&2
-        printf '[deploy] Recuperación manual: restaurar el backup registrado o desplegar un release compatible con la revisión DB actual.\n' >&2
+      trap - EXIT
+      if (( status != 0 )) && [[ -f "$DEPLOYMENTS_DIR/recovery-required" ]]; then
+        if [[ "$phase" == activation || "$phase" == quiesce ]] && [[ -n "$previous" && "$previous" != "${sha:-}" ]]; then
+          warn "fallo antes de una migración efectiva; intentando recuperar el release anterior"
+          if (restore_previous_release "$previous"); then
+            rm -f "$DEPLOYMENTS_DIR/recovery-required"
+            warn "release anterior restaurado y saludable; se conserva el error de actualización"
+          else
+            warn "no se pudo verificar la recuperación automática"
+          fi
+        fi
+        if [[ -f "$DEPLOYMENTS_DIR/recovery-required" ]]; then
+          warn "operación interrumpida en fase $phase; no se restaura ni degrada la base automáticamente"
+          warn "consulta ./optimus recuperar y el registro deployments/recovery-required"
+        fi
       fi
+      exit "$status"
     }
     trap recovery_notice EXIT
+    trap 'exit 143' TERM
+    trap 'exit 130' INT
     sha="$(preflight "$REF")"
     export RELEASE="$sha"
     export RELEASE_DIR="$RELEASES_DIR/$sha"
+    previous=''
+    if [[ -e "$DEPLOYMENTS_DIR/current.json" ]]; then
+      previous="$(json_get "$DEPLOYMENTS_DIR/current.json" release)" || die "metadata activa inválida"
+      [[ "$previous" =~ ^[0-9a-f]{40}$ ]] || die "release activo inválido"
+      [[ -f "$DEPLOYMENTS_DIR/$previous.json" ]] || die "falta metadata del release activo"
+    fi
     build_output="$(build_release "$sha")" || die "falló la construcción"
     [[ "$(printf '%s\n' "$build_output" | wc -l)" -eq 3 ]] || die "build no devolvió exactamente tres imágenes"
     image_ids='{}'
@@ -201,9 +225,14 @@ PY
 )"
     [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$images")" -eq 3 ]] || die "no se registraron todas las etiquetas de imagen"
     [[ "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<<"$image_ids")" -eq 3 ]] || die "no se registraron todos los IDs de imagen"
-    previous=''
-    [[ -f "$DEPLOYMENTS_DIR/current.json" ]] && previous="$(json_get "$DEPLOYMENTS_DIR/current.json" release 2>/dev/null || true)"
     guard_persistent_changes "$previous" "$sha"
+    if [[ -n "$previous" ]]; then (verify_previous_release "$previous") || die "release anterior no verificable; no se inicia actualización"; fi
+    edge_image="$(compose config --images edge)" || die "no se pudo resolver imagen del proxy"
+    [[ -n "$edge_image" && "$edge_image" != *$'\n'* ]] || die "imagen del proxy ambigua"
+    if ! docker image inspect "$edge_image" >/dev/null 2>&1; then
+      compose pull edge || die "no se pudo descargar el proxy"
+    fi
+    backup_json=null
     if stack_has_postgres; then
       running_services="$(compose ps --status running --services)" || die "no se pudo consultar el estado del stack"
       grep -Fxq postgres <<<"$running_services" || die "Postgres existe pero no está corriendo; no se migrará una base detenida"
@@ -212,7 +241,20 @@ PY
         cid="$(compose ps -q "$service")"
         [[ -n "$cid" && "$(docker inspect --format '{{.State.Health.Status}}' "$cid")" == healthy ]] || die "$service no saludable"
       done
-      backup_json="$(run_backup)"
+      # Planificar antes de detener nada. Los cambios de esquema no se
+      # ejecutan mientras backend/worker pueden escribir en el almacenamiento.
+      plan="$(migration_plan)" || die "plan de migración inválido"
+      db_before="${plan%$'\n'*}"; target_head="${plan##*$'\n'}"
+      if [[ "$db_before" != "$target_head" && -n "$previous" ]]; then
+        phase=quiesce
+        write_recovery_marker "$sha" "$previous" "$phase" "$backup_json"
+        compose stop --timeout 60 backend worker || die "no se pudieron detener los escritores"
+      elif [[ "$db_before" != "$target_head" ]]; then
+        if grep -Eq '^(backend|worker)$' <<<"$running_services"; then
+          die "stack no gestionado con escritores activos: requiere adopción y ventana de mantenimiento"
+        fi
+      fi
+      backup_json="$(run_backup)" || die "no se pudo verificar el respaldo"
       log "respaldo previo verificado"
     else
       [[ -z "$previous" ]] || die "release registrado pero PostgreSQL ausente: no se inicializa una base nueva"
@@ -223,17 +265,27 @@ PY
       done
       log "primer despliegue: inicializando postgres y storage antes de migrar; se omite el backup"
       compose up -d --no-build --wait --wait-timeout 180 postgres storage
+      plan="$(migration_plan)" || die "plan de migración inicial inválido"
+      db_before="${plan%$'\n'*}"; target_head="${plan##*$'\n'}"
     fi
-    mkdir -p "$DEPLOYMENTS_DIR"
-    ( umask 077; printf 'release=%s\nprevious=%s\nbackup=%s\n' "$sha" "$previous" "${backup_json:-null}" > "$DEPLOYMENTS_DIR/recovery-required" )
-    MIGRATION_STARTED=true
-    revision_output="$(migrate_release)" || die "falló la migración"
+    if [[ "$db_before" != "$target_head" ]]; then
+      phase=migration
+    else
+      phase=activation
+    fi
+    write_recovery_marker "$sha" "$previous" "$phase" "$backup_json"
+    revision_output="$(migrate_release "$db_before" "$target_head")" || die "falló la migración"
     mapfile -t revisions <<<"$revision_output"
     (( ${#revisions[@]} == 2 )) || die "no se pudieron registrar revisiones Alembic"
-    db_before="${revisions[0]}"; db_after="${revisions[1]}"
-    verify_compose_target
-    compose up -d --no-deps --no-build --wait --wait-timeout 180 backend frontend ia edge worker
+    [[ "${revisions[0]}" == "$db_before" && "${revisions[1]}" == "$target_head" ]] || die "cambió la revisión durante el despliegue"
+    db_after="${revisions[1]}"
+    verify_compose_target || die "configuración de activación inválida"
+    compose up -d --no-deps --no-build --pull never --wait --wait-timeout 180 backend frontend ia edge worker
     check_health "$sha" >/dev/null
+    phase=metadata
+    write_recovery_marker "$sha" "$previous" "$phase" "$backup_json"
+    # Reaplicar el mismo release no destruye el puntero al rollback previo.
+    if [[ "$previous" == "$sha" ]]; then previous="$(json_get "$DEPLOYMENTS_DIR/current.json" previous)" || die "metadata anterior inválida"; fi
     deployed_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     result='success'
     metadata="$(python3 - "$sha" "$previous" "$deployed_at" "$images" "$image_ids" "$db_before" "$db_after" "${backup_json:-null}" "$result" "$DEPLOY_ENV" "$COMPOSE_PROJECT_NAME" "$IMAGE_PREFIX" "$COMPOSE_NETWORK" <<'PY'
@@ -242,9 +294,9 @@ release, previous, deployed_at, images, image_ids, before, after, backup, result
 print(json.dumps({'release': release, 'previous': previous or None, 'deployed_at': deployed_at, 'environment': env, 'project': project, 'image_prefix': prefix, 'network': network, 'images': json.loads(images), 'image_ids': json.loads(image_ids), 'db_revision_before': before or None, 'db_revision_after': after, 'backup': json.loads(backup) if backup != 'null' else None, 'result': result}))
 PY
 )"
+    json_write "$DEPLOYMENTS_DIR/$sha.json" "$metadata"
+    json_write "$DEPLOYMENTS_DIR/deploy-$deployed_at-$sha.json" "$metadata"
     json_write "$DEPLOYMENTS_DIR/current.json" "$metadata"
-    cp "$DEPLOYMENTS_DIR/current.json" "$DEPLOYMENTS_DIR/$sha.json"
-    cp "$DEPLOYMENTS_DIR/current.json" "$DEPLOYMENTS_DIR/deploy-$deployed_at-$sha.json"
     rm -f "$DEPLOYMENTS_DIR/recovery-required"
     log "release $sha desplegado correctamente (env=$DEPLOY_ENV project=$COMPOSE_PROJECT_NAME)"
     ;;

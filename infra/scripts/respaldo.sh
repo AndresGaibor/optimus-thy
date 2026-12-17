@@ -48,6 +48,12 @@ cifrar() {
 umask 077
 mkdir -p "$DESTINO"
 SELLO="$(date +%Y%m%d-%H%M%S)"
+# No sobrescribir jamás un respaldo existente por dos operaciones en el
+# mismo segundo. El motor de deploy serializa los respaldos.
+while [[ -e "$DESTINO/db-$SELLO.sql.gz.gpg" || -e "$DESTINO/archivos-$SELLO.tar.gz.gpg" || -e "$DESTINO/SHA256SUMS-$SELLO" ]]; do
+    sleep 1
+    SELLO="$(date +%Y%m%d-%H%M%S)"
+done
 DB="$DESTINO/db-$SELLO.sql.gz.gpg"
 ARCHIVOS="$DESTINO/archivos-$SELLO.tar.gz.gpg"
 ARCHIVOS_CREADO=0
@@ -63,6 +69,16 @@ if docker volume inspect "$VOLUMEN_ARCHIVOS" >/dev/null 2>&1; then
     echo "archivos:      $ARCHIVOS"
 else
     echo "Aviso: no existe el volumen $VOLUMEN_ARCHIVOS; solo se respalda la base." >&2
+fi
+
+# Comprobar que el respaldo se puede descifrar y descomprimir con la clave
+# actual antes de registrar el manifiesto. No implica una prueba de restore.
+descifrar() {
+    gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$CLAVE" --decrypt "$1"
+}
+descifrar "$DB" | gzip -t || fail "respaldo de base no descifrable o gzip inválido"
+if [[ "$ARCHIVOS_CREADO" -eq 1 ]]; then
+    descifrar "$ARCHIVOS" | tar -tzf - >/dev/null || fail "respaldo de archivos no descifrable o tar inválido"
 fi
 
 SHA256SUMS="$DESTINO/SHA256SUMS-$SELLO"
