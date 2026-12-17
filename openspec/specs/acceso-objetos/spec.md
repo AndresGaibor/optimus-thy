@@ -7,7 +7,9 @@ TBD - created by archiving change 2026-11-26-pruebas-seguridad. Update Purpose a
 
 ### Requirement: Denegación de objetos de otra institución
 
-Toda ruta con identificador direccionable SHALL limitar la operación a la institución activa del usuario autenticado. Un identificador de otra institución SHALL responder `404` con `error.code = "not_found"`, sin distinguirse de un identificador inexistente. La respuesta SHALL NOT incluir contenido, nombre ni identificador interno del objeto ajeno.
+Las rutas con identificador direccionable de recursos clínicos, investigación y solicitudes SHALL limitar la operación a la institución activa del usuario autenticado. Un identificador de otra institución SHALL responder `404` con `error.code = "not_found"`, sin distinguirse de un identificador inexistente. La respuesta SHALL NOT incluir contenido, nombre ni identificador interno del objeto ajeno.
+
+La administración de usuarios (`GET/POST /usuarios`, `PATCH /usuarios/{id}` y `PUT /usuarios/{id}/roles`) SHALL estar disponible para cualquier usuario con el permiso `usuario.gestionar` sobre usuarios de cualquier institución. El listado SHALL poder filtrarse por `institucion_id`; las altas y cambios SHALL aceptar solo instituciones activas y responder `404` con `not_found` cuando la institución no exista o esté inactiva.
 
 #### Scenario: Lectura de un paciente ajeno
 
@@ -16,17 +18,23 @@ Toda ruta con identificador direccionable SHALL limitar la operación a la insti
 - **ENTONCES** la respuesta es `404` con `not_found`
 - **Y** el cuerpo no contiene datos del paciente
 
-#### Scenario: Listado de usuarios filtrado
+#### Scenario: Listado de usuarios global para administración
 
 - **DADO** usuarios en las instituciones A y B
 - **CUANDO** un administrador de A consulta `GET /usuarios`
-- **ENTONCES** solo aparecen usuarios de A
-- **Y** el total corresponde a esa institución
+- **ENTONCES** aparecen usuarios de A y B
+- **Y** puede filtrar por `institucion_id` para ver solo una institución
 
 #### Scenario: Creación de usuario en otra institución
 
 - **DADO** un administrador de la institución A
-- **CUANDO** envía `POST /usuarios` con `institucion_id` de B
+- **CUANDO** envía `POST /usuarios` con `institucion_id` de B activa
+- **ENTONCES** la respuesta es `201` con el usuario creado en B
+
+#### Scenario: Creación de usuario en institución inactiva
+
+- **DADO** un administrador de la institución A
+- **CUANDO** envía `POST /usuarios` con `institucion_id` de una institución inactiva
 - **ENTONCES** la respuesta es `404` con `not_found`
 - **Y** no se crea el usuario
 
@@ -34,8 +42,7 @@ Toda ruta con identificador direccionable SHALL limitar la operación a la insti
 
 - **DADO** un usuario de la institución B
 - **CUANDO** un administrador de A envía `PUT /usuarios/{id}/roles`
-- **ENTONCES** la respuesta es `404` con `not_found`
-- **Y** los roles del usuario de B no cambian
+- **ENTONCES** la respuesta es `200` con los roles actualizados
 
 ### Requirement: Imagen ajena en el cuerpo de una inferencia
 

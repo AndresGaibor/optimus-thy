@@ -135,7 +135,12 @@ describe('usuarios admin', () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(responderJson(mockSessionAdmin));
     fetchMock.mockResolvedValueOnce(responderJson({ total: 0, items: [] }));
-    fetchMock.mockResolvedValueOnce(responderJson([{ id: 'i1', nombre: 'Hospital Central' }]));
+    fetchMock.mockResolvedValueOnce(
+      responderJson([
+        { id: 'i1', nombre: 'Hospital Central' },
+        { id: 'i2', nombre: 'SOLCA' },
+      ]),
+    );
     fetchMock.mockResolvedValueOnce(
       responderJson(
         {
@@ -143,14 +148,19 @@ describe('usuarios admin', () => {
           correo: 'nuevo@hospital.es',
           nombre: 'Nuevo',
           activo: true,
-          institucion: { id: 'i1', nombre: 'Hospital Central' },
+          institucion: { id: 'i2', nombre: 'SOLCA' },
           roles: ['admin'],
         },
         201,
       ),
     );
     fetchMock.mockResolvedValueOnce(responderJson({ total: 1, items: [] }));
-    fetchMock.mockResolvedValueOnce(responderJson([{ id: 'i1', nombre: 'Hospital Central' }]));
+    fetchMock.mockResolvedValueOnce(
+      responderJson([
+        { id: 'i1', nombre: 'Hospital Central' },
+        { id: 'i2', nombre: 'SOLCA' },
+      ]),
+    );
 
     montarApp();
 
@@ -159,7 +169,7 @@ describe('usuarios admin', () => {
     await user.type(within(dialog).getByLabelText(/correo/i), 'nuevo@hospital.es');
     await user.type(within(dialog).getByLabelText(/nombre/i), 'Nuevo');
     const institucionSelect = within(dialog).getByLabelText(/institución/i);
-    await user.selectOptions(institucionSelect, 'i1');
+    await user.selectOptions(institucionSelect, 'i2');
     const checkboxes = within(dialog).getAllByRole('checkbox');
     const rolAdminCheckbox = checkboxes.find((checkbox) =>
       checkbox.parentElement?.textContent?.includes('Administrador'),
@@ -190,7 +200,7 @@ describe('usuarios admin', () => {
         expect(body).toEqual({
           correo: 'nuevo@hospital.es',
           nombre: 'Nuevo',
-          institucion_id: 'i1',
+          institucion_id: 'i2',
           roles: ['admin'],
           password: 'temporal12345',
         });
@@ -198,7 +208,7 @@ describe('usuarios admin', () => {
     });
   });
 
-  it('el alta solo ofrece la institución del administrador', async () => {
+  it('el alta ofrece todas las instituciones activas', async () => {
     const user = userEvent.setup();
     const fetchLocal = vi.fn((input: unknown) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -237,8 +247,9 @@ describe('usuarios admin', () => {
     const dialog = await screen.findByRole('dialog');
     const select = within(dialog).getByLabelText(/institución/i);
     expect(within(select).getByRole('option', { name: 'ESPOCH' })).toBeInTheDocument();
-    expect(within(select).queryByRole('option', { name: 'SOLCA' })).not.toBeInTheDocument();
-    expect(select).toHaveValue('i1');
+    expect(within(select).getByRole('option', { name: 'SOLCA' })).toBeInTheDocument();
+    await user.selectOptions(select, 'i2');
+    expect(select).toHaveValue('i2');
   });
 
   it('desactivar envía PATCH /usuarios/{id} con {activo:false}', async () => {

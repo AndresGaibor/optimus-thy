@@ -146,13 +146,9 @@ def listar_usuarios(
     if limite > 100:
         limite = 100
 
-    query = (
-        db.query(Usuario)
-        .filter(Usuario.institucion_id == actual.usuario.institucion_id)
-        .options(
-            joinedload(Usuario.institucion),
-            joinedload(Usuario.usuarios_roles).joinedload(UsuarioRol.rol),
-        )
+    query = db.query(Usuario).options(
+        joinedload(Usuario.institucion),
+        joinedload(Usuario.usuarios_roles).joinedload(UsuarioRol.rol),
     )
 
     if institucion_id is not None:
@@ -214,7 +210,7 @@ def crear_usuario(
         db.query(Institucion)
         .filter(
             Institucion.id == inst_id,
-            Institucion.id == actual.usuario.institucion_id,
+            Institucion.activa.is_(True),
         )
         .first()
     )
@@ -311,14 +307,7 @@ def patch_usuario(
     except Exception:
         return _error(request, "not_found", "Usuario no encontrado", status.HTTP_404_NOT_FOUND)
 
-    usuario = (
-        db.query(Usuario)
-        .filter(
-            Usuario.id == usuario_id,
-            Usuario.institucion_id == actual.usuario.institucion_id,
-        )
-        .first()
-    )
+    usuario = db.query(Usuario).filter(Usuario.id == usuario_id).first()
     if usuario is None:
         return _error(request, "not_found", "Usuario no encontrado", status.HTTP_404_NOT_FOUND)
 
@@ -350,7 +339,7 @@ def patch_usuario(
             db.query(Institucion)
             .filter(
                 Institucion.id == inst_id,
-                Institucion.id == actual.usuario.institucion_id,
+                Institucion.activa.is_(True),
             )
             .first()
         )
@@ -359,6 +348,36 @@ def patch_usuario(
                 request, "not_found", "Institución no encontrada", status.HTTP_404_NOT_FOUND
             )
         if inst_id != usuario.institucion_id:
+            es_admin_activo = (
+                db.query(UsuarioRol)
+                .join(Rol, Rol.id == UsuarioRol.rol_id)
+                .filter(
+                    UsuarioRol.usuario_id == usuario.id,
+                    Rol.nombre == "admin",
+                )
+                .first()
+                is not None
+            )
+            if usuario.activo and es_admin_activo:
+                otros_admins = (
+                    db.query(Usuario.id)
+                    .join(UsuarioRol, UsuarioRol.usuario_id == Usuario.id)
+                    .join(Rol, Rol.id == UsuarioRol.rol_id)
+                    .filter(
+                        Rol.nombre == "admin",
+                        Usuario.activo.is_(True),
+                        Usuario.id != usuario.id,
+                        Usuario.institucion_id == usuario.institucion_id,
+                    )
+                    .count()
+                )
+                if otros_admins == 0:
+                    return _error(
+                        request,
+                        "conflict",
+                        "El sistema requiere al menos un administrador activo",
+                        status.HTTP_409_CONFLICT,
+                    )
             cambios.append("institucion_id")
             usuario.institucion_id = inst_id
 
@@ -417,14 +436,7 @@ def put_roles_usuario(
     except Exception:
         return _error(request, "not_found", "Usuario no encontrado", status.HTTP_404_NOT_FOUND)
 
-    usuario = (
-        db.query(Usuario)
-        .filter(
-            Usuario.id == usuario_id,
-            Usuario.institucion_id == actual.usuario.institucion_id,
-        )
-        .first()
-    )
+    usuario = db.query(Usuario).filter(Usuario.id == usuario_id).first()
     if usuario is None:
         return _error(request, "not_found", "Usuario no encontrado", status.HTTP_404_NOT_FOUND)
 
@@ -464,7 +476,7 @@ def put_roles_usuario(
                 Rol.nombre == "admin",
                 Usuario.activo.is_(True),
                 Usuario.id != usuario.id,
-                Usuario.institucion_id == actual.usuario.institucion_id,
+                Usuario.institucion_id == usuario.institucion_id,
             )
             .count()
         )

@@ -166,13 +166,12 @@ RECURSOS = (
     "imagen",
     "inferencia",
     "solicitud",
-    "usuario",
 )
 
 
 @pytest.mark.parametrize("recurso", RECURSOS)
 def test_objeto_de_otra_institucion_no_se_expone(client, mundo, recurso: str) -> None:
-    actor = mundo["admin"] if recurso in {"solicitud", "usuario"} else mundo["doctor"]
+    actor = mundo["admin"] if recurso == "solicitud" else mundo["doctor"]
     _entrar(client, actor)
 
     if recurso == "paciente":
@@ -187,14 +186,10 @@ def test_objeto_de_otra_institucion_no_se_expone(client, mundo, recurso: str) ->
         respuesta = client.get(
             f"/casos/{mundo['caso'].id}/inferencias/{mundo['inferencia'].id}/reporte.pdf"
         )
-    elif recurso == "solicitud":
+    else:
         respuesta = client.patch(
             f"/administrador/solicitudes-derechos/{mundo['solicitud'].id}",
             json={"estado": "atendida", "respuesta": "Respuesta sintética de prueba."},
-        )
-    else:
-        respuesta = client.patch(
-            f"/usuarios/{mundo['doctor'].id}", json={"nombre": "Cambio no autorizado"}
         )
 
     assert respuesta.status_code in {403, 404}, respuesta.text
@@ -222,25 +217,25 @@ def test_id_de_imagen_en_el_cuerpo_no_permite_encolar_inferencia(client, mundo) 
     assert str(mundo["imagen"].id) not in ajena.text
 
 
-def test_listado_usuarios_no_revela_otra_institucion(client, mundo) -> None:
+def test_listado_de_usuarios_es_global_para_admin(client, mundo) -> None:
     _entrar(client, mundo["admin"])
 
     respuesta = client.get("/usuarios")
 
     assert respuesta.status_code == 200, respuesta.text
-    assert mundo["correo_ajeno"] not in respuesta.text
+    assert mundo["correo_ajeno"] in respuesta.text
 
 
-def test_rol_de_usuario_ajeno_no_se_puede_cambiar(client, mundo) -> None:
+def test_admin_puede_cambiar_roles_de_usuario_de_otra_institucion(client, mundo) -> None:
     _entrar(client, mundo["admin"])
 
     respuesta = client.put(f"/usuarios/{mundo['doctor'].id}/roles", json={"roles": ["admin"]})
 
-    assert respuesta.status_code in {403, 404}, respuesta.text
-    assert mundo["correo_ajeno"] not in respuesta.text
+    assert respuesta.status_code == 200, respuesta.text
+    assert "admin" in respuesta.json()["roles"]
 
 
-def test_id_de_institucion_en_cuerpo_no_permite_crear_usuario_ajeno(client, mundo) -> None:
+def test_admin_puede_crear_usuario_en_otra_institucion(client, mundo) -> None:
     _entrar(client, mundo["admin"])
 
     respuesta = client.post(
@@ -254,5 +249,25 @@ def test_id_de_institucion_en_cuerpo_no_permite_crear_usuario_ajeno(client, mund
         },
     )
 
-    assert respuesta.status_code in {403, 404}, respuesta.text
-    assert "nuevo@sintetico.invalid" not in respuesta.text
+    assert respuesta.status_code == 201, respuesta.text
+    assert respuesta.json()["institucion"]["id"] == str(mundo["institucion_b"].id)
+
+
+def test_no_permite_crear_usuario_en_institucion_inactiva(client, mundo, db_session) -> None:
+    _entrar(client, mundo["admin"])
+    mundo["institucion_b"].activa = False
+    db_session.commit()
+
+    respuesta = client.post(
+        "/usuarios",
+        json={
+            "correo": "inactivo@sintetico.invalid",
+            "nombre": "Usuario Inactivo",
+            "institucion_id": str(mundo["institucion_b"].id),
+            "roles": ["doctor"],
+            "password": "clave-sintetica-de-prueba",
+        },
+    )
+
+    assert respuesta.status_code == 404, respuesta.text
+    assert respuesta.json()["error"]["code"] == "not_found"
