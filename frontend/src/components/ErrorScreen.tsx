@@ -1,4 +1,5 @@
 import { Button } from '../design-system/components/atoms/Button';
+import { Spinner } from '../design-system/components/atoms/Spinner';
 import { Callout } from '../design-system/components/molecules/Callout';
 
 /** Motivo del fallo que determina el mensaje y las acciones disponibles. */
@@ -18,7 +19,7 @@ const MENSAJES: Record<MotivoError, { titulo: string; descripcion: string }> = {
   'version-nueva': {
     titulo: 'Hay una versión nueva',
     descripcion:
-      'La aplicación se actualizó mientras la usabas. Recarga la página para continuar con la versión más reciente.',
+      'No pudimos actualizarla automáticamente. Recarga la página para continuar con la versión más reciente.',
   },
 };
 
@@ -26,11 +27,27 @@ export function ErrorScreen({
   motivo = 'inesperado',
   onReintentar,
   onRecargar,
+  recargaAutomatica = true,
 }: {
   motivo?: MotivoError;
   onReintentar?: () => void;
   onRecargar?: () => void;
+  /** En `version-nueva`, muestra la actualización en curso en lugar del aviso manual. */
+  recargaAutomatica?: boolean;
 }) {
+  if (motivo === 'version-nueva' && recargaAutomatica) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center">
+        <Spinner size="lg" className="text-primary" />
+        <p role="status" aria-live="polite" className="font-medium text-foreground">
+          Actualizando a la versión más reciente…
+        </p>
+        <p className="max-w-md text-sm text-muted-foreground">
+          La aplicación se actualizó mientras la usabas. Esto tomará solo un momento.
+        </p>
+      </div>
+    );
+  }
   const mensaje = MENSAJES[motivo];
   // Nunca se muestran detalles internos del error (trazas, SQL, rutas).
   return (
