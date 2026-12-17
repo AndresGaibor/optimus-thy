@@ -22,7 +22,10 @@ por HTTP con los modelos cargados una sola vez (HT-062).
   `estados` por modelo. Sin pesos responde 200 en `degradado`, igual que
   `/health`; sirve para publicar pesos nuevos sin reiniciar el contenedor.
   Con `?version=<nombre>/<versión>` carga la carpeta relativa a `IA_MODELOS_DIR`
-  que el administrador acaba de activar; un valor con `..` responde 400.
+  que el administrador acaba de activar; un valor con `..` responde 400. Sin
+  `version`, y al arrancar, si la raíz de `IA_MODELOS_DIR` no tiene pesos y el
+  backend dejó `.version_activa` con una versión completa, carga esa carpeta
+  para conservar la versión activa tras un reinicio.
 
 Los pesos no se versionan: llegan montados en `IA_MODELOS_DIR`. Sin ellos el
 servicio arranca igual y `/health` queda en `degradado`. `torch`,

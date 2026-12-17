@@ -19,6 +19,7 @@ El servicio lee la carpeta `IA_MODELOS_DIR`; si falta un archivo, ese modelo fig
 3. La versión queda registrada en `modelos_ia` con su `ruta_pesos` e inactiva.
 4. `POST /modelos-ia/{id}/activar` desactiva el resto, activa esta y llama a `POST /recargar?version=<nombre>/<versión>` del servicio de IA.
 5. Si la recarga falla, la activación anterior se restaura y el administrador ve el motivo.
+6. Tras una recarga exitosa, el backend escribe la ruta relativa activa en `.version_activa` dentro del volumen. Si el servicio de IA arranca o recibe `/recargar` sin `version` y la raíz no tiene pesos, usa esa carpeta; así un reinicio no deja el servicio en degradado.
 
 La carpeta se comparte por volumen: `backend` escribe en `MODELOS_DIR` y `ia` lo monta de solo lectura en `IA_MODELOS_DIR`. No hay rutas fijas en el código.
 

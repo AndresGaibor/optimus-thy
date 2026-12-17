@@ -122,8 +122,8 @@ def crear_aplicacion(cargador: Cargador = cargar_modelos) -> FastAPI:
         """Relee los pesos sin reiniciar; ``version`` elige una carpeta relativa.
 
         ``version`` es ``<nombre>/<versión>`` dentro de ``IA_MODELOS_DIR``; un
-        valor con ``..`` o separadores raros se rechaza. Sin ``version`` se
-        relee la carpeta configurada tal cual.
+        valor con ``..`` o separadores raros se rechaza. Sin ``version`` usa
+        ``.version_activa`` si la raíz no tiene pesos y esa versión está completa.
         """
         cargar_modelos.cache_clear()
         try:
