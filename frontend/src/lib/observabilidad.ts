@@ -13,6 +13,8 @@ const TAGS_RECURSO: Record<string, true> = {
   SOURCE: true,
 };
 
+const RUTAS_RECURSO_IGNORADAS = ['/beacon.min.js/', '/cdn-cgi/'];
+
 const UUID_RE =
   /\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?=\/|$)/g;
 
@@ -198,6 +200,9 @@ export function instalarCapturaErrores(): void {
         try {
           if (origen) {
             const url = new URL(origen, window.location.href);
+            if (RUTAS_RECURSO_IGNORADAS.some((prefijo) => url.pathname.startsWith(prefijo))) {
+              return;
+            }
             rutaRecurso = normalizarRuta(url.pathname);
           }
         } catch {

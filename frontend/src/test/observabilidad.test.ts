@@ -235,4 +235,17 @@ describe('observabilidad de errores del navegador', () => {
     expect(cuerpo.componente).toBe('recursos');
     expect(cuerpo.ruta).toBe('/assets/falta.png');
   });
+
+  it('ignora recursos externos de analítica que no cargan', async () => {
+    const fetchMock = espiarFetch();
+    instalarCapturaErrores();
+    const script = document.createElement('script');
+    script.src =
+      'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092';
+    document.body.append(script);
+    script.dispatchEvent(new Event('error'));
+
+    await Promise.resolve();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
