@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -25,6 +25,7 @@ router = APIRouter(tags=["observabilidad"])
 
 _HUELLA_RE = re.compile(r"^[0-9a-f]{64}$")
 _LIMITE_MAXIMO = 100
+_DIAS_ESTADISTICAS = 14
 
 
 class ReporteErrorIn(BaseModel):
@@ -34,6 +35,12 @@ class ReporteErrorIn(BaseModel):
     ruta: str | None = Field(default=None, max_length=255, pattern=r"^/\S*$")
     metodo: str | None = Field(default=None, max_length=8)
     request_id: str | None = Field(default=None, max_length=64)
+    severidad: Literal["error", "warning"] = "error"
+    componente: str | None = Field(default=None, max_length=32)
+    codigo_http: int | None = Field(default=None, ge=100, le=599)
+    codigo_error: str | None = Field(default=None, max_length=128)
+    version_app: str | None = Field(default=None, max_length=64)
+    contexto: dict[str, Any] | None = None
 
 
 class ErrorIngestaOut(BaseModel):
@@ -51,6 +58,10 @@ class ErrorGrupoOut(BaseModel):
     ultima_en: datetime
     resuelto: bool
     resuelto_en: datetime | None = None
+    severidad: str
+    componente: str | None = None
+    codigo_http: int | None = None
+    codigo_error: str | None = None
 
 
 class ErrorListaOut(BaseModel):
@@ -67,7 +78,12 @@ class ErrorOcurrenciaOut(BaseModel):
     metodo: str | None
     request_id: str | None
     usuario_id: str | None
+    usuario_nombre: str | None = None
     rol: str | None
+    severidad: str
+    componente: str | None = None
+    codigo_http: int | None = None
+    codigo_error: str | None = None
     resuelto: bool
 
 
@@ -76,9 +92,35 @@ class ErrorDetalleOut(ErrorGrupoOut):
     request_id: str | None
     metodo: str | None
     usuario_id: str | None
+    usuario_nombre: str | None = None
     rol: str | None
     user_agent: str | None
+    version_app: str | None = None
+    contexto: dict[str, Any] | None = None
     ultimas_ocurrencias: list[ErrorOcurrenciaOut]
+
+
+class DiaErrorOut(BaseModel):
+    fecha: date
+    total: int
+    errores: int
+    avisos: int
+
+
+class ConteoErrorOut(BaseModel):
+    etiqueta: str
+    total: int
+
+
+class ErrorEstadisticasOut(BaseModel):
+    pendientes: int
+    resueltos: int
+    ocurrencias_24h: int
+    ocurrencias_7d: int
+    ocurrencias_totales: int
+    por_dia: list[DiaErrorOut]
+    top_rutas: list[ConteoErrorOut]
+    top_tipos: list[ConteoErrorOut]
 
 
 class ResolucionOut(BaseModel):
@@ -138,6 +180,72 @@ def _estado_resuelto() -> Any:
     return func.min(case((ErrorApp.resuelto_en.is_(None), 0), else_=1))
 
 
+def _patron_like(texto: str) -> str:
+    escapado = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escapado}%"
+
+
+def _condiciones_listado(
+    actual: SesionActual,
+    origen: Literal["frontend", "backend"] | None,
+    severidad: Literal["error", "warning"] | None,
+    componente: str | None,
+    q: str | None,
+    desde: datetime | None,
+    hasta: datetime | None,
+) -> list[Any]:
+    condiciones: list[Any] = [_alcance(actual)]
+    if origen is not None:
+        condiciones.append(ErrorApp.origen == origen)
+    if severidad is not None:
+        condiciones.append(ErrorApp.severidad == severidad)
+    if componente:
+        condiciones.append(ErrorApp.componente == componente)
+    if q and q.strip():
+        patron = _patron_like(q.strip())
+        condiciones.append(
+            or_(
+                ErrorApp.mensaje.ilike(patron, escape="\\"),
+                ErrorApp.tipo.ilike(patron, escape="\\"),
+                ErrorApp.ruta.ilike(patron, escape="\\"),
+                ErrorApp.codigo_error.ilike(patron, escape="\\"),
+                ErrorApp.componente.ilike(patron, escape="\\"),
+            )
+        )
+    if desde is not None:
+        condiciones.append(ErrorApp.ocurrido_en >= desde)
+    if hasta is not None:
+        condiciones.append(ErrorApp.ocurrido_en <= hasta)
+    return condiciones
+
+
+def _nombres_usuarios(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    if not ids:
+        return {}
+    filas = db.query(Usuario.id, Usuario.nombre).filter(Usuario.id.in_(ids)).all()
+    return {fila[0]: fila[1] for fila in filas if fila[1]}
+
+
+def _ocurrencia_out(fila: ErrorApp, nombres: dict[uuid.UUID, str]) -> ErrorOcurrenciaOut:
+    return ErrorOcurrenciaOut(
+        id=fila.id,
+        ocurrido_en=fila.ocurrido_en,
+        mensaje=fila.mensaje,
+        tipo=fila.tipo,
+        ruta=fila.ruta,
+        metodo=fila.metodo,
+        request_id=fila.request_id,
+        usuario_id=str(fila.usuario_id) if fila.usuario_id else None,
+        usuario_nombre=nombres.get(fila.usuario_id) if fila.usuario_id else None,
+        rol=fila.rol,
+        severidad=fila.severidad,
+        componente=fila.componente,
+        codigo_http=fila.codigo_http,
+        codigo_error=fila.codigo_error,
+        resuelto=fila.resuelto_en is not None,
+    )
+
+
 @router.post(
     "/observabilidad/errores",
     response_model=ErrorIngestaOut,
@@ -165,6 +273,12 @@ def reportar_error(
         institucion_id=institucion_id,
         rol=rol or None,
         user_agent=request.headers.get("user-agent"),
+        severidad=payload.severidad,
+        componente=payload.componente,
+        codigo_http=payload.codigo_http,
+        codigo_error=payload.codigo_error,
+        version_app=payload.version_app,
+        contexto=payload.contexto,
     )
     huella = fila.huella
     db.commit()
@@ -182,12 +296,15 @@ def listar_errores(
     actual: Annotated[SesionActual, Depends(requiere_permiso("auditoria.leer"))],
     origen: Literal["frontend", "backend"] | None = None,
     resuelto: bool | None = None,
+    severidad: Literal["error", "warning"] | None = None,
+    componente: Annotated[str | None, Query(max_length=32)] = None,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    desde: datetime | None = None,
+    hasta: datetime | None = None,
     limite: Annotated[int, Query(ge=1, le=_LIMITE_MAXIMO)] = 25,
     desplazamiento: Annotated[int, Query(ge=0)] = 0,
 ) -> ErrorListaOut:
-    condiciones = [_alcance(actual)]
-    if origen is not None:
-        condiciones.append(ErrorApp.origen == origen)
+    condiciones = _condiciones_listado(actual, origen, severidad, componente, q, desde, hasta)
     estado = _estado_resuelto()
     consulta = _agrupado(
         db.query(
@@ -227,9 +344,115 @@ def listar_errores(
                 ultima_en=fila.ultima_en,
                 resuelto=bool(fila.resuelto),
                 resuelto_en=fila.resuelto_en if bool(fila.resuelto) else None,
+                severidad=ultima.severidad,
+                componente=ultima.componente,
+                codigo_http=ultima.codigo_http,
+                codigo_error=ultima.codigo_error,
             )
         )
     return ErrorListaOut(total=total, items=items)
+
+
+@router.get(
+    "/observabilidad/errores/estadisticas",
+    response_model=ErrorEstadisticasOut,
+    operation_id="obtenerEstadisticasErroresApp",
+    summary="Resumen operativo de errores",
+)
+def obtener_estadisticas(
+    db: Annotated[Session, Depends(session_dep)],
+    actual: Annotated[SesionActual, Depends(requiere_permiso("auditoria.leer"))],
+) -> ErrorEstadisticasOut:
+    alcance = _alcance(actual)
+    estado = _estado_resuelto()
+
+    def _grupos(es_resuelto: bool) -> int:
+        subconsulta = (
+            db.query(ErrorApp.huella)
+            .filter(alcance)
+            .group_by(ErrorApp.huella)
+            .having(estado == (1 if es_resuelto else 0))
+            .subquery()
+        )
+        return int(db.scalar(select(func.count()).select_from(subconsulta)) or 0)
+
+    ahora = datetime.now(UTC)
+    corte_24h = ahora - timedelta(hours=24)
+    corte_7d = ahora - timedelta(days=7)
+    inicio_dia = (ahora - timedelta(days=_DIAS_ESTADISTICAS - 1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+
+    total_24h = int(
+        db.scalar(select(func.count(ErrorApp.id)).where(alcance, ErrorApp.ocurrido_en >= corte_24h))
+        or 0
+    )
+    total_7d = int(
+        db.scalar(select(func.count(ErrorApp.id)).where(alcance, ErrorApp.ocurrido_en >= corte_7d))
+        or 0
+    )
+    total = int(db.scalar(select(func.count(ErrorApp.id)).where(alcance)) or 0)
+
+    dia = func.date_trunc("day", ErrorApp.ocurrido_en).label("dia")
+    por_dia_filas = (
+        db.query(
+            dia,
+            func.count(ErrorApp.id),
+            func.sum(case((ErrorApp.severidad == "error", 1), else_=0)),
+            func.sum(case((ErrorApp.severidad == "warning", 1), else_=0)),
+        )
+        .filter(alcance, ErrorApp.ocurrido_en >= inicio_dia)
+        .group_by(dia)
+        .all()
+    )
+    conteos = {fila[0].date(): fila for fila in por_dia_filas}
+    por_dia = []
+    for indice in range(_DIAS_ESTADISTICAS):
+        fecha = (inicio_dia + timedelta(days=indice)).date()
+        fila = conteos.get(fecha)
+        por_dia.append(
+            DiaErrorOut(
+                fecha=fecha,
+                total=int(fila[1]) if fila is not None else 0,
+                errores=int(fila[2] or 0) if fila is not None else 0,
+                avisos=int(fila[3] or 0) if fila is not None else 0,
+            )
+        )
+
+    rutas = (
+        db.query(ErrorApp.ruta, func.count(ErrorApp.id).label("total"))
+        .filter(alcance, ErrorApp.ocurrido_en >= corte_7d, ErrorApp.ruta.is_not(None))
+        .group_by(ErrorApp.ruta)
+        .order_by(func.count(ErrorApp.id).desc())
+        .limit(5)
+        .all()
+    )
+    tipos = (
+        db.query(ErrorApp.tipo, func.count(ErrorApp.id).label("total"))
+        .filter(alcance, ErrorApp.ocurrido_en >= corte_7d, ErrorApp.tipo.is_not(None))
+        .group_by(ErrorApp.tipo)
+        .order_by(func.count(ErrorApp.id).desc())
+        .limit(5)
+        .all()
+    )
+    return ErrorEstadisticasOut(
+        pendientes=_grupos(False),
+        resueltos=_grupos(True),
+        ocurrencias_24h=total_24h,
+        ocurrencias_7d=total_7d,
+        ocurrencias_totales=total,
+        por_dia=por_dia,
+        top_rutas=[
+            ConteoErrorOut(etiqueta=str(fila[0]), total=int(fila[1]))
+            for fila in rutas
+            if fila[0] is not None
+        ],
+        top_tipos=[
+            ConteoErrorOut(etiqueta=str(fila[0]), total=int(fila[1]))
+            for fila in tipos
+            if fila[0] is not None
+        ],
+    )
 
 
 @router.get(
@@ -268,6 +491,9 @@ def obtener_error(
         .one()
     )
     ultima = filas[0]
+    nombres = _nombres_usuarios(
+        db, {fila.usuario_id for fila in filas if fila.usuario_id is not None}
+    )
     return ErrorDetalleOut(
         huella=huella,
         origen=ultima.origen,
@@ -279,27 +505,20 @@ def obtener_error(
         ultima_en=agregado[2],
         resuelto=bool(agregado[4]),
         resuelto_en=agregado[3] if bool(agregado[4]) else None,
+        severidad=ultima.severidad,
+        componente=ultima.componente,
+        codigo_http=ultima.codigo_http,
+        codigo_error=ultima.codigo_error,
         traza=ultima.traza,
         request_id=ultima.request_id,
         metodo=ultima.metodo,
         usuario_id=str(ultima.usuario_id) if ultima.usuario_id else None,
+        usuario_nombre=nombres.get(ultima.usuario_id) if ultima.usuario_id else None,
         rol=ultima.rol,
         user_agent=ultima.user_agent,
-        ultimas_ocurrencias=[
-            ErrorOcurrenciaOut(
-                id=fila.id,
-                ocurrido_en=fila.ocurrido_en,
-                mensaje=fila.mensaje,
-                tipo=fila.tipo,
-                ruta=fila.ruta,
-                metodo=fila.metodo,
-                request_id=fila.request_id,
-                usuario_id=str(fila.usuario_id) if fila.usuario_id else None,
-                rol=fila.rol,
-                resuelto=fila.resuelto_en is not None,
-            )
-            for fila in filas
-        ],
+        version_app=ultima.version_app,
+        contexto=ultima.contexto,
+        ultimas_ocurrencias=[_ocurrencia_out(fila, nombres) for fila in filas],
     )
 
 

@@ -4981,6 +4981,94 @@
             }
           },
           {
+            "name": "severidad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "error",
+                    "warning"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severidad"
+            }
+          },
+          {
+            "name": "componente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Componente"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
             "name": "limite",
             "in": "query",
             "required": false,
@@ -5026,6 +5114,32 @@
             }
           }
         }
+      }
+    },
+    "/observabilidad/errores/estadisticas": {
+      "get": {
+        "tags": [
+          "observabilidad"
+        ],
+        "summary": "Resumen operativo de errores",
+        "operationId": "obtenerEstadisticasErroresApp",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEstadisticasOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
       }
     },
     "/observabilidad/errores/{huella}": {
@@ -6022,6 +6136,24 @@
         ],
         "title": "ConfirmarSegundoFactorRequest"
       },
+      "ConteoErrorOut": {
+        "properties": {
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etiqueta",
+          "total"
+        ],
+        "title": "ConteoErrorOut"
+      },
       "ConteoResultadoOut": {
         "properties": {
           "resultado": {
@@ -6648,6 +6780,35 @@
         ],
         "title": "DesactivarSegundoFactorRequest"
       },
+      "DiaErrorOut": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "errores": {
+            "type": "integer",
+            "title": "Errores"
+          },
+          "avisos": {
+            "type": "integer",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "total",
+          "errores",
+          "avisos"
+        ],
+        "title": "DiaErrorOut"
+      },
       "DistribucionOut": {
         "properties": {
           "rango": {
@@ -6737,6 +6898,43 @@
             ],
             "title": "Resuelto En"
           },
+          "severidad": {
+            "type": "string",
+            "title": "Severidad"
+          },
+          "componente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componente"
+          },
+          "codigo_http": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Http"
+          },
+          "codigo_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Error"
+          },
           "traza": {
             "anyOf": [
               {
@@ -6781,6 +6979,17 @@
             ],
             "title": "Usuario Id"
           },
+          "usuario_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Nombre"
+          },
           "rol": {
             "anyOf": [
               {
@@ -6803,6 +7012,29 @@
             ],
             "title": "User Agent"
           },
+          "version_app": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version App"
+          },
+          "contexto": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contexto"
+          },
           "ultimas_ocurrencias": {
             "items": {
               "$ref": "#/components/schemas/ErrorOcurrenciaOut"
@@ -6822,6 +7054,7 @@
           "primera_en",
           "ultima_en",
           "resuelto",
+          "severidad",
           "traza",
           "request_id",
           "metodo",
@@ -6867,6 +7100,63 @@
           "message"
         ],
         "title": "ErrorDuplicadoDetalle"
+      },
+      "ErrorEstadisticasOut": {
+        "properties": {
+          "pendientes": {
+            "type": "integer",
+            "title": "Pendientes"
+          },
+          "resueltos": {
+            "type": "integer",
+            "title": "Resueltos"
+          },
+          "ocurrencias_24h": {
+            "type": "integer",
+            "title": "Ocurrencias 24H"
+          },
+          "ocurrencias_7d": {
+            "type": "integer",
+            "title": "Ocurrencias 7D"
+          },
+          "ocurrencias_totales": {
+            "type": "integer",
+            "title": "Ocurrencias Totales"
+          },
+          "por_dia": {
+            "items": {
+              "$ref": "#/components/schemas/DiaErrorOut"
+            },
+            "type": "array",
+            "title": "Por Dia"
+          },
+          "top_rutas": {
+            "items": {
+              "$ref": "#/components/schemas/ConteoErrorOut"
+            },
+            "type": "array",
+            "title": "Top Rutas"
+          },
+          "top_tipos": {
+            "items": {
+              "$ref": "#/components/schemas/ConteoErrorOut"
+            },
+            "type": "array",
+            "title": "Top Tipos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pendientes",
+          "resueltos",
+          "ocurrencias_24h",
+          "ocurrencias_7d",
+          "ocurrencias_totales",
+          "por_dia",
+          "top_rutas",
+          "top_tipos"
+        ],
+        "title": "ErrorEstadisticasOut"
       },
       "ErrorGrupoOut": {
         "properties": {
@@ -6933,6 +7223,43 @@
               }
             ],
             "title": "Resuelto En"
+          },
+          "severidad": {
+            "type": "string",
+            "title": "Severidad"
+          },
+          "componente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componente"
+          },
+          "codigo_http": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Http"
+          },
+          "codigo_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Error"
           }
         },
         "type": "object",
@@ -6945,7 +7272,8 @@
           "ocurrencias",
           "primera_en",
           "ultima_en",
-          "resuelto"
+          "resuelto",
+          "severidad"
         ],
         "title": "ErrorGrupoOut"
       },
@@ -7053,6 +7381,17 @@
             ],
             "title": "Usuario Id"
           },
+          "usuario_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Nombre"
+          },
           "rol": {
             "anyOf": [
               {
@@ -7063,6 +7402,43 @@
               }
             ],
             "title": "Rol"
+          },
+          "severidad": {
+            "type": "string",
+            "title": "Severidad"
+          },
+          "componente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componente"
+          },
+          "codigo_http": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Http"
+          },
+          "codigo_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Error"
           },
           "resuelto": {
             "type": "boolean",
@@ -7080,6 +7456,7 @@
           "request_id",
           "usuario_id",
           "rol",
+          "severidad",
           "resuelto"
         ],
         "title": "ErrorOcurrenciaOut"
@@ -9391,6 +9768,76 @@
               }
             ],
             "title": "Request Id"
+          },
+          "severidad": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severidad",
+            "default": "error"
+          },
+          "componente": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componente"
+          },
+          "codigo_http": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Http"
+          },
+          "codigo_error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Error"
+          },
+          "version_app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version App"
+          },
+          "contexto": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contexto"
           }
         },
         "type": "object",

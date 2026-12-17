@@ -7,11 +7,13 @@ import logging
 import signal
 import sys
 import time
+import traceback
 from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import get_session_factory
 from app.jobs.manejadores import manejar_inferencia
 from app.jobs.queue import (
@@ -20,7 +22,9 @@ from app.jobs.queue import (
     recuperar_vencidos,
     reservar_siguiente,
 )
+from app.logging import configure_logging
 from app.models.trabajos import Trabajo
+from app.observabilidad.service import registrar_error_seguro
 
 logger = logging.getLogger("optimus_thy.jobs")
 
@@ -30,7 +34,11 @@ Manejadores = dict[str, Callable[[Trabajo], dict[str, Any]]]
 MANEJADORES: Manejadores = {"inferencia": manejar_inferencia}
 
 
-def procesar_una(db: Session, manejadores: Manejadores) -> Trabajo | None:
+def procesar_una(
+    db: Session,
+    manejadores: Manejadores,
+    error_session_factory: Callable[[], Session] | None = None,
+) -> Trabajo | None:
     """Procesa un trabajo. Un fallo del manejador no tumba al worker."""
     recuperar_vencidos(db)
     trabajo = reservar_siguiente(db)
@@ -46,9 +54,28 @@ def procesar_una(db: Session, manejadores: Manejadores) -> Trabajo | None:
         # conserva el código estable para que el trabajo quede en error.
         logger.exception("fallo_manejador", extra={"trabajo_id": str(trabajo.id)})
         codigo = getattr(exc, "codigo", None)
-        if isinstance(codigo, str) and codigo:
+        codigo_estable = codigo if isinstance(codigo, str) and codigo else None
+        traza = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+        fabrica = error_session_factory or get_session_factory()
+        registrar_error_seguro(
+            fabrica,
+            origen="backend",
+            mensaje=str(exc) or type(exc).__name__,
+            tipo=type(exc).__name__,
+            traza=traza,
+            componente="worker",
+            severidad="error",
+            codigo_error=codigo_estable or "fallo_manejador",
+            version_app=get_settings().app_version,
+            contexto={
+                "trabajo_id": str(trabajo.id),
+                "trabajo_tipo": trabajo.tipo,
+                "intentos": trabajo.intentos,
+            },
+        )
+        if codigo_estable is not None:
             trabajo.intentos = max((trabajo.max_intentos or 3) - 1, trabajo.intentos or 0)
-            return marcar_error(db, trabajo, codigo)
+            return marcar_error(db, trabajo, codigo_estable)
         return marcar_error(db, trabajo, "fallo_manejador")
     return marcar_completado(db, trabajo, resultado)
 
@@ -59,6 +86,7 @@ def main() -> int:
     parser.add_argument("--espera", type=float, default=2.0, help="segundos entre consultas")
     args = parser.parse_args()
 
+    configure_logging(get_settings().log_level)
     factory = get_session_factory()
     detener = False
 
@@ -72,7 +100,7 @@ def main() -> int:
     while not detener:
         db = factory()
         try:
-            procesado = procesar_una(db, MANEJADORES)
+            procesado = procesar_una(db, MANEJADORES, error_session_factory=factory)
         finally:
             db.close()
         if args.una_vez:

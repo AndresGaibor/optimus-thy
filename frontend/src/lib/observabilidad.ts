@@ -3,15 +3,32 @@ import { API_URL } from '../api/client';
 const VENTANA_DEDUP_MS = 5000;
 const MAX_HUELLAS = 50;
 const ultimosEnvios = new Map<string, number>();
+const VERSION_APP = import.meta.env.VITE_APP_VERSION ?? '0.1.0';
+const TAGS_RECURSO: Record<string, true> = {
+  IMG: true,
+  SCRIPT: true,
+  LINK: true,
+  VIDEO: true,
+  AUDIO: true,
+  SOURCE: true,
+};
 
 const UUID_RE =
   /\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?=\/|$)/g;
+
+export type SeveridadError = 'error' | 'warning';
 
 export interface DatosErrorFrontend {
   mensaje: string;
   tipo?: string;
   traza?: string;
   ruta?: string;
+  metodo?: string;
+  severidad?: SeveridadError;
+  componente?: string;
+  codigoHttp?: number;
+  codigoError?: string;
+  contexto?: Record<string, unknown>;
 }
 
 export interface ReporteErrorFrontend {
@@ -19,6 +36,13 @@ export interface ReporteErrorFrontend {
   tipo?: string;
   traza?: string;
   ruta?: string;
+  metodo?: string;
+  severidad?: SeveridadError;
+  componente?: string;
+  codigo_http?: number;
+  codigo_error?: string;
+  version_app?: string;
+  contexto?: Record<string, unknown>;
 }
 
 /** Ruta sin query/fragmento y con UUID dinámicos reemplazados por `:id`. */
@@ -35,6 +59,14 @@ function recortar(texto: string | undefined, limite: number): string | undefined
   return limpio ? limpio.slice(0, limite) : undefined;
 }
 
+function normalizarContexto(
+  contexto: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!contexto) return undefined;
+  const entradas = Object.entries(contexto).filter(([, valor]) => valor !== undefined);
+  return entradas.length > 0 ? Object.fromEntries(entradas) : undefined;
+}
+
 export function crearReporteError(datos: DatosErrorFrontend): ReporteErrorFrontend {
   const mensaje = recortar(datos.mensaje, 500) ?? 'Error inesperado';
   const tipo = recortar(datos.tipo, 128);
@@ -42,11 +74,22 @@ export function crearReporteError(datos: DatosErrorFrontend): ReporteErrorFronte
   const rutaReferencia =
     datos.ruta ?? (typeof window !== 'undefined' ? window.location.pathname : undefined);
   const ruta = normalizarRuta(rutaReferencia);
+  const metodo = recortar(datos.metodo, 8)?.toUpperCase();
+  const componente = recortar(datos.componente, 32);
+  const codigoError = recortar(datos.codigoError, 128);
+  const contexto = normalizarContexto(datos.contexto);
   return {
     mensaje,
     ...(tipo ? { tipo } : {}),
     ...(traza ? { traza } : {}),
     ...(ruta ? { ruta } : {}),
+    ...(metodo ? { metodo } : {}),
+    severidad: datos.severidad ?? 'error',
+    ...(componente ? { componente } : {}),
+    ...(datos.codigoHttp ? { codigo_http: datos.codigoHttp } : {}),
+    ...(codigoError ? { codigo_error: codigoError } : {}),
+    version_app: VERSION_APP,
+    ...(contexto ? { contexto } : {}),
   };
 }
 
@@ -54,7 +97,15 @@ export function crearReporteError(datos: DatosErrorFrontend): ReporteErrorFronte
 export function reportarError(datos: DatosErrorFrontend): void {
   if (typeof window === 'undefined') return;
   const reporte = crearReporteError(datos);
-  const huella = `${reporte.tipo ?? ''}|${reporte.mensaje}|${reporte.ruta ?? ''}`;
+  const huella = [
+    reporte.severidad ?? 'error',
+    reporte.componente ?? '',
+    reporte.tipo ?? '',
+    reporte.mensaje,
+    reporte.ruta ?? '',
+    reporte.codigo_http ?? '',
+    reporte.codigo_error ?? '',
+  ].join('|');
   const ahora = Date.now();
   const anterior = ultimosEnvios.get(huella);
   if (anterior !== undefined && ahora - anterior < VENTANA_DEDUP_MS) return;
@@ -76,26 +127,61 @@ export function reportarError(datos: DatosErrorFrontend): void {
   }
 }
 
+function esEventoDeRecurso(evento: Event): evento is Event & { target: HTMLElement } {
+  return !(evento instanceof ErrorEvent) && evento.target instanceof HTMLElement;
+}
+
 let capturaInstalada = false;
 
-/** Captura errores globales de ventana y promesas rechazadas sin manejar. */
+/** Captura errores globales, promesas rechazadas y recursos que no cargan. */
 export function instalarCapturaErrores(): void {
   if (capturaInstalada || typeof window === 'undefined') return;
   capturaInstalada = true;
-  window.addEventListener('error', (evento) => {
-    const error = evento.error instanceof Error ? evento.error : undefined;
-    reportarError({
-      mensaje: error?.message || evento.message || 'Error de script',
-      tipo: error?.name || 'Error',
-      ...(error?.stack ? { traza: error.stack } : {}),
-    });
-  });
+  window.addEventListener(
+    'error',
+    (evento) => {
+      if (esEventoDeRecurso(evento)) {
+        const objetivo = evento.target;
+        if (!TAGS_RECURSO[objetivo.tagName]) return;
+        const origen = objetivo.getAttribute('src') ?? objetivo.getAttribute('href') ?? undefined;
+        let rutaRecurso: string | undefined;
+        try {
+          if (origen) {
+            const url = new URL(origen, window.location.href);
+            rutaRecurso = normalizarRuta(url.pathname);
+          }
+        } catch {
+          rutaRecurso = undefined;
+        }
+        reportarError({
+          mensaje: `No se pudo cargar ${objetivo.tagName.toLowerCase()}`,
+          tipo: 'ResourceError',
+          severidad: 'warning',
+          componente: 'recursos',
+          codigoError: 'resource_load_failed',
+          ...(rutaRecurso ? { ruta: rutaRecurso } : {}),
+          contexto: { recurso: objetivo.tagName.toLowerCase() },
+        });
+        return;
+      }
+      if (!(evento instanceof ErrorEvent)) return;
+      const error = evento.error instanceof Error ? evento.error : undefined;
+      reportarError({
+        mensaje: error?.message || evento.message || 'Error de script',
+        tipo: error?.name || 'Error',
+        componente: 'ui',
+        ...(error?.stack ? { traza: error.stack } : {}),
+      });
+    },
+    true,
+  );
   window.addEventListener('unhandledrejection', (evento) => {
     const motivo = evento.reason;
     if (motivo instanceof Error) {
       reportarError({
         mensaje: motivo.message || 'Promesa rechazada',
         tipo: motivo.name || 'UnhandledRejection',
+        componente: 'ui',
         ...(motivo.stack ? { traza: motivo.stack } : {}),
       });
       return;
@@ -103,6 +189,7 @@ export function instalarCapturaErrores(): void {
     reportarError({
       mensaje: typeof motivo === 'string' ? motivo : 'Promesa rechazada sin detalle',
       tipo: 'UnhandledRejection',
+      componente: 'ui',
     });
   });
 }

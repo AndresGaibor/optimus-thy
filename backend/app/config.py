@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     )
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     environment: str = Field(default="local", alias="ENVIRONMENT")
+    app_version: str = Field(default="0.1.0", alias="APP_VERSION")
     session_ttl_minutes: int = Field(default=480, alias="SESSION_TTL_MINUTES")
     session_inactividad_minutos: int = Field(
         default=30,

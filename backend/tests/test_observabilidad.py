@@ -7,9 +7,10 @@ from importlib import import_module
 from typing import Any
 
 import pytest
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.models.instituciones import Institucion
 from app.models.observabilidad import ErrorApp
@@ -226,3 +227,216 @@ def test_retencion_elimina_errores_antiguos(db_session: Session) -> None:
     assert resultado["errores"] == 1
     restantes = db_session.scalars(select(ErrorApp.mensaje)).all()
     assert restantes == ["Error reciente"]
+
+
+def test_reporte_guarda_detalle_y_sanea_contexto(client: TestClient, db_session: Session) -> None:
+    respuesta = client.post(
+        "/observabilidad/errores",
+        json={
+            "mensaje": "Fallo con contexto",
+            "tipo": "TypeError",
+            "severidad": "warning",
+            "componente": "api",
+            "codigo_http": 502,
+            "codigo_error": "upstream_error",
+            "version_app": "1.2.3",
+            "ruta": "/administrador/errores",
+            "contexto": {
+                "correo": "ana@example.test",
+                "url": "https://app.test/x?token=abc123",
+                "intentos": 2,
+                "anidado": {"accion": "cargar"},
+            },
+        },
+    )
+
+    assert respuesta.status_code == 201, respuesta.text
+    fila = db_session.scalars(select(ErrorApp)).one()
+    assert fila.severidad == "warning"
+    assert fila.componente == "api"
+    assert fila.codigo_http == 502
+    assert fila.codigo_error == "upstream_error"
+    assert fila.version_app == "1.2.3"
+    assert fila.contexto is not None
+    assert "ana@example.test" not in str(fila.contexto)
+    assert "abc123" not in str(fila.contexto)
+    assert fila.contexto["intentos"] == 2
+    assert fila.contexto["anidado"] == {"accion": "cargar"}
+
+
+def test_5xx_y_validacion_se_registran_sin_duplicar_500(bare_app, db_session: Session) -> None:
+    @bare_app.get("/fallo-upstream-observabilidad")
+    async def fallo_upstream() -> JSONResponse:
+        return JSONResponse(
+            status_code=502,
+            content={
+                "error": {"code": "upstream_error", "message": "Servicio de IA no disponible"},
+                "request_id": "req-502",
+            },
+        )
+
+    @bare_app.get("/boom-observabilidad-2")
+    async def boom() -> None:
+        raise RuntimeError("fallo no controlado único")
+
+    client = TestClient(bare_app, raise_server_exceptions=False)
+    assert (
+        client.get(
+            "/fallo-upstream-observabilidad", headers={"X-Request-ID": "req-502"}
+        ).status_code
+        == 502
+    )
+    assert (
+        client.get("/boom-observabilidad-2", headers={"X-Request-ID": "req-500"}).status_code == 500
+    )
+    assert client.post("/auth/login", json={"correo": "incompleto"}).status_code == 422
+    assert client.get("/auth/me").status_code == 401
+
+    db_session.expire_all()
+    filas = db_session.scalars(select(ErrorApp).order_by(ErrorApp.id)).all()
+    assert len(filas) == 3
+    upstream = filas[0]
+    assert upstream.origen == "backend"
+    assert upstream.componente == "http"
+    assert upstream.severidad == "error"
+    assert upstream.codigo_http == 502
+    assert upstream.codigo_error is None
+    assert upstream.tipo == "HTTP502"
+    assert upstream.mensaje == "Respuesta HTTP 502"
+    assert upstream.request_id == "req-502"
+    assert upstream.ruta == "/fallo-upstream-observabilidad"
+    no_controlado = filas[1]
+    assert no_controlado.componente == "api"
+    assert no_controlado.codigo_http == 500
+    assert no_controlado.codigo_error == "internal_error"
+    assert no_controlado.request_id == "req-500"
+    validacion = filas[2]
+    assert validacion.severidad == "warning"
+    assert validacion.codigo_http == 422
+    assert validacion.codigo_error == "validation_error"
+    assert validacion.ruta == "/auth/login"
+
+
+def test_filtros_estadisticas_y_detalle_ampliado(
+    client: TestClient, db_session: Session, mundo: dict[str, Any]
+) -> None:
+    admin = mundo["admin"]
+    institucion = mundo["institucion"]
+    ahora = datetime.now(UTC)
+    principal = registrar_error(
+        db_session,
+        origen="backend",
+        mensaje="Fallo de filtro observable",
+        tipo="RuntimeError",
+        ruta="/trabajos",
+        severidad="error",
+        componente="worker",
+        codigo_http=500,
+        codigo_error="fallo_manejador",
+        version_app="0.1.0",
+        usuario_id=admin.id,
+        institucion_id=institucion.id,
+        rol="admin",
+        contexto={"trabajo_id": "trabajo-1"},
+    )
+    aviso = registrar_error(
+        db_session,
+        origen="frontend",
+        mensaje="Aviso de cupo agotado",
+        tipo="RateLimit",
+        ruta="/medico/casos",
+        severidad="warning",
+        componente="api",
+        codigo_http=429,
+        codigo_error="rate_limited",
+    )
+    antiguo = registrar_error(
+        db_session,
+        origen="backend",
+        mensaje="Error antiguo",
+        tipo="Timeout",
+        ruta="/reportes",
+        severidad="error",
+        componente="api",
+    )
+    antiguo.ocurrido_en = ahora - timedelta(days=10)
+    db_session.commit()
+    entrar(client, admin.email)
+
+    listado = client.get(
+        "/observabilidad/errores",
+        params={
+            "q": "filtro",
+            "severidad": "error",
+            "componente": "worker",
+            "desde": (ahora - timedelta(hours=1)).isoformat(),
+            "hasta": (ahora + timedelta(hours=1)).isoformat(),
+        },
+    )
+    assert listado.status_code == 200, listado.text
+    datos = listado.json()
+    assert datos["total"] == 1
+    grupo = datos["items"][0]
+    assert grupo["huella"] == principal.huella
+    assert grupo["severidad"] == "error"
+    assert grupo["componente"] == "worker"
+    assert grupo["codigo_http"] == 500
+    assert grupo["codigo_error"] == "fallo_manejador"
+
+    por_ruta = client.get("/observabilidad/errores", params={"q": "/medico"})
+    assert por_ruta.status_code == 200
+    assert por_ruta.json()["total"] == 1
+    assert por_ruta.json()["items"][0]["huella"] == aviso.huella
+
+    estadisticas = client.get("/observabilidad/errores/estadisticas")
+    assert estadisticas.status_code == 200, estadisticas.text
+    resumen = estadisticas.json()
+    assert resumen["pendientes"] == 3
+    assert resumen["resueltos"] == 0
+    assert resumen["ocurrencias_24h"] == 2
+    assert resumen["ocurrencias_7d"] == 2
+    assert resumen["ocurrencias_totales"] == 3
+    assert len(resumen["por_dia"]) == 14
+    assert any(item["total"] >= 1 for item in resumen["por_dia"])
+    assert resumen["top_rutas"]
+    assert resumen["top_tipos"]
+
+    detalle = client.get(f"/observabilidad/errores/{principal.huella}")
+    assert detalle.status_code == 200, detalle.text
+    cuerpo = detalle.json()
+    assert cuerpo["usuario_nombre"] == "admin"
+    assert cuerpo["contexto"] == {"trabajo_id": "trabajo-1"}
+    assert cuerpo["version_app"] == "0.1.0"
+    assert cuerpo["ultimas_ocurrencias"][0]["usuario_nombre"] == "admin"
+
+    assert client.post(f"/observabilidad/errores/{aviso.huella}/resolver").status_code == 200
+    resueltas = client.get("/observabilidad/errores/estadisticas").json()
+    assert resueltas["pendientes"] == 2
+    assert resueltas["resueltos"] == 1
+
+
+def test_worker_registra_fallo_con_contexto(db_session: Session, test_engine) -> None:
+    from app.jobs.queue import encolar
+    from app.jobs.worker import procesar_una
+
+    trabajo = encolar(db_session, "inferencia", {"imagen_id": "x"}, max_intentos=2)
+
+    def roto(_trabajo):
+        raise RuntimeError("fallo sintético del worker")
+
+    fabrica = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    procesar_una(db_session, {"inferencia": roto}, error_session_factory=fabrica)
+    db_session.expire_all()
+
+    fila = db_session.scalars(select(ErrorApp)).one()
+    assert fila.origen == "backend"
+    assert fila.componente == "worker"
+    assert fila.severidad == "error"
+    assert fila.tipo == "RuntimeError"
+    assert fila.codigo_error == "fallo_manejador"
+    assert fila.contexto == {
+        "trabajo_id": str(trabajo.id),
+        "trabajo_tipo": "inferencia",
+        "intentos": 0,
+    }
+    assert "fallo sintético del worker" in fila.mensaje

@@ -39,6 +39,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     reportarError({
       mensaje: error.message || 'Error de render',
       tipo: error.name || 'Error',
+      componente: 'ui',
       traza: [error.stack, info.componentStack].filter(Boolean).join('\n'),
     });
     if (clasificarError(error) === 'version-nueva') {

@@ -24,10 +24,13 @@ cambiar la respuesta al cliente.
 ### Requirement: Captura de errores inesperados del frontend
 
 El frontend SHALL reportar errores de render capturados por `ErrorBoundary`, errores globales de
-ventana y promesas rechazadas sin manejar mediante `POST /observabilidad/errores`, con un
-payload mínimo que incluye mensaje, tipo, traza, ruta normalizada y origen `frontend`. El envío
-SHALL usar credenciales para asociar la sesión cuando exista, SHALL deduplicar ocurrencias
-idénticas en una ventana corta y SHALL NOT propagar fallos del propio reporte.
+ventana, promesas rechazadas sin manejar, fallos de red, respuestas HTTP no exitosas de la API y
+recursos que no cargan mediante `POST /observabilidad/errores`, con un payload mínimo que incluye
+mensaje, tipo, traza, ruta normalizada, origen `frontend`, severidad, componente, método, códigos
+HTTP y de error cuando existan, versión de la app y contexto acotado. El envío SHALL usar
+credenciales para asociar la sesión cuando exista, SHALL deduplicar ocurrencias idénticas en una
+ventana corta y SHALL NOT propagar fallos del propio reporte. Las respuestas 401 y 403 y las
+peticiones abortadas SHALL NOT reportarse como errores.
 
 #### Scenario: Error de render
 
@@ -40,6 +43,17 @@ idénticas en una ventana corta y SHALL NOT propagar fallos del propio reporte.
 - **WHEN** se produce un `unhandledrejection`
 - **THEN** se envía el error al backend con origen `frontend`
 
+#### Scenario: Fallo de red o respuesta HTTP de la API
+
+- **WHEN** una petición de la aplicación falla por red o responde 4xx/5xx (salvo 401 y 403)
+- **THEN** se envía un aviso para 4xx o un error para 5xx con componente `api`, método, ruta
+  normalizada, código HTTP y código de error del sobre cuando exista
+
+#### Scenario: Recurso que no carga
+
+- **WHEN** una imagen, script, hoja de estilos, video o audio no carga
+- **THEN** se envía un aviso con componente `recursos` y la ruta normalizada del recurso
+
 ### Requirement: Saneo y límites de ingesta
 
 El endpoint `POST /observabilidad/errores` SHALL validar y limitar los campos recibidos, SHALL
@@ -51,6 +65,7 @@ funcionar con sesión autenticada y sin sesión, bajo el límite de peticiones e
 
 - **WHEN** el mensaje o la traza contienen un correo, un token o una query string
 - **THEN** lo guardado no contiene esos valores y conserva la información técnica acotada
+  en severidad, componente, códigos, versión y contexto acotado
 
 #### Scenario: Payload fuera de límite
 
@@ -60,20 +75,30 @@ funcionar con sesión autenticada y sin sesión, bajo el límite de peticiones e
 ### Requirement: Agrupación y consulta desde administración
 
 El administrador con permiso `auditoria.leer` SHALL poder listar errores agrupados por huella con
-origen, tipo, mensaje, ruta, conteo de ocurrencias, primera y última fecha, y estado resuelto;
-filtrar por origen y estado, paginar, ver el detalle de una huella con la última traza y sus
-últimas ocurrencias. El listado SHALL NOT exponer datos de otra institución.
+origen, tipo, mensaje, ruta, conteo de ocurrencias, primera y última fecha, estado resuelto,
+severidad, componente, códigos HTTP/de error y usuario; filtrar por origen, estado, severidad,
+componente y texto, paginar, ver el detalle de una huella con la última traza, versión, contexto
+y sus últimas ocurrencias, y consultar estadísticas de pendientes, resueltos, ocurrencias de 24
+horas y 7 días, serie por día y principales rutas y tipos. El listado SHALL NOT exponer datos de
+otra institución.
 
 #### Scenario: Listar errores pendientes
 
 - **WHEN** el administrador abre «Errores» en el panel
-- **THEN** ve los grupos ordenados por última ocurrencia con su conteo y origen
-- **AND** puede filtrar por origen y por pendiente o resuelto
+- **THEN** ve las métricas de pendientes, resueltos, ocurrencias de 24 horas y 7 días, la serie
+  por día y los grupos ordenados por última ocurrencia con su conteo, origen y severidad
+- **AND** puede filtrar por origen, estado, severidad, componente y texto
 
 #### Scenario: Detalle de una huella
 
 - **WHEN** el administrador abre el detalle de un grupo
-- **THEN** se muestra la traza saneada, la ruta, el `request_id` y las últimas ocurrencias
+- **THEN** se muestra la traza saneada, la ruta, el `request_id`, severidad, componente, códigos,
+  versión, usuario, contexto y las últimas ocurrencias
+
+#### Scenario: Estadísticas y filtros combinados
+
+- **WHEN** el administrador filtra por severidad, componente o texto
+- **THEN** el listado refleja los filtros y conserva las estadísticas generales del período
 
 ### Requirement: Resolución de errores
 

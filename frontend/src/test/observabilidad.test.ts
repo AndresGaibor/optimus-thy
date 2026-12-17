@@ -5,6 +5,7 @@ import {
   normalizarRuta,
   reportarError,
 } from '../lib/observabilidad';
+import { instalarObservacionFetch } from '../lib/observabilidadRed';
 
 function espiarFetch() {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }));
@@ -36,6 +37,29 @@ describe('observabilidad de errores del navegador', () => {
     expect(reporte.tipo).toBe('TypeError');
     expect(reporte.ruta).toBeUndefined();
     expect('traza' in reporte).toBe(false);
+    expect(reporte.severidad).toBe('error');
+    expect(reporte.version_app).toBe('0.1.0');
+  });
+
+  it('conserva severidad, componente, códigos y contexto del reporte', () => {
+    const reporte = crearReporteError({
+      mensaje: 'La API respondió 500',
+      tipo: 'internal_error',
+      ruta: '/administrador/errores',
+      metodo: 'get',
+      severidad: 'warning',
+      componente: 'api',
+      codigoHttp: 500,
+      codigoError: 'internal_error',
+      contexto: { metodo: 'GET', ignorado: undefined },
+    });
+
+    expect(reporte.severidad).toBe('warning');
+    expect(reporte.componente).toBe('api');
+    expect(reporte.metodo).toBe('GET');
+    expect(reporte.codigo_http).toBe(500);
+    expect(reporte.codigo_error).toBe('internal_error');
+    expect(reporte.contexto).toEqual({ metodo: 'GET' });
   });
 
   it('envía el error al backend con credenciales y deduplica repeticiones', async () => {
@@ -61,6 +85,7 @@ describe('observabilidad de errores del navegador', () => {
     const cuerpo = JSON.parse(String(opciones?.body)) as Record<string, unknown>;
     expect(cuerpo.mensaje).toBe('Error único de prueba');
     expect(cuerpo.ruta).toBe('/medico/casos/:id');
+    expect(cuerpo.componente).toBeUndefined();
   });
 
   it('no propaga fallos del envío', async () => {
@@ -72,7 +97,8 @@ describe('observabilidad de errores del navegador', () => {
   });
 
   it('captura errores globales y promesas rechazadas', async () => {
-    const fetchMock = espiarFetch();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
     instalarCapturaErrores();
 
     window.dispatchEvent(
@@ -88,10 +114,72 @@ describe('observabilidad de errores del navegador', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const cuerpos = fetchMock.mock.calls.map((llamada) =>
       JSON.parse(String(llamada[1]?.body)),
-    ) as Array<{ mensaje: string; tipo: string }>;
+    ) as Array<{ mensaje: string; tipo: string; componente?: string }>;
     expect(cuerpos.map((cuerpo) => cuerpo.mensaje)).toEqual([
       'Error global de script',
       'Promesa suelta',
     ]);
+    expect(cuerpos.every((cuerpo) => cuerpo.componente === 'ui')).toBe(true);
+  });
+
+  it('captura fallos de red y respuestas HTTP de la API', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation((recurso) => {
+      const url = recurso instanceof Request ? recurso.url : String(recurso);
+      if (url.includes('/observabilidad/errores')) {
+        return Promise.resolve(new Response(null, { status: 201 }));
+      }
+      if (url.includes('/api/fallo')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: { code: 'upstream_error' } }), {
+            status: 502,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.reject(new TypeError('Failed to fetch'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    instalarObservacionFetch();
+
+    const respuesta = await globalThis.fetch('/api/fallo');
+    expect(respuesta.status).toBe(502);
+    await expect(globalThis.fetch('/api/sin-red')).rejects.toThrow('Failed to fetch');
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    const reportes = fetchMock.mock.calls
+      .filter(([recurso]) => String(recurso).includes('/observabilidad/errores'))
+      .map(([, opciones]) => JSON.parse(String(opciones?.body))) as Array<Record<string, unknown>>;
+    expect(reportes).toHaveLength(2);
+    const porTipo = Object.fromEntries(reportes.map((reporte) => [reporte.tipo, reporte]));
+    expect(porTipo.upstream_error).toMatchObject({
+      severidad: 'error',
+      componente: 'api',
+      codigo_http: 502,
+      codigo_error: 'upstream_error',
+      ruta: '/api/fallo',
+    });
+    expect(porTipo.NetworkError).toMatchObject({
+      severidad: 'error',
+      componente: 'api',
+      codigo_error: 'network_error',
+    });
+  });
+
+  it('captura recursos que no cargan', async () => {
+    const fetchMock = espiarFetch();
+    instalarCapturaErrores();
+    const imagen = document.createElement('img');
+    imagen.src = '/assets/falta.png';
+    document.body.append(imagen);
+    imagen.dispatchEvent(new Event('error'));
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const cuerpo = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<
+      string,
+      unknown
+    >;
+    expect(cuerpo.tipo).toBe('ResourceError');
+    expect(cuerpo.componente).toBe('recursos');
+    expect(cuerpo.ruta).toBe('/assets/falta.png');
   });
 });

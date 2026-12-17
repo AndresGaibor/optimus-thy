@@ -1,4 +1,9 @@
-import { FILTROS_ERRORES_VACIOS, type FiltrosErroresApp } from '../../api/observabilidad';
+import {
+  FILTROS_ERRORES_VACIOS,
+  hayFiltrosActivos,
+  type FiltrosErroresApp,
+} from '../../api/observabilidad';
+import { Input } from '../../design-system/components/atoms/Input';
 import { Label } from '../../design-system/components/atoms/Label';
 import { Select } from '../../design-system/components/atoms/Select';
 import { FilterBar } from '../../design-system/components/molecules/FilterBar';
@@ -8,14 +13,24 @@ export interface ErroresAppFiltrosProps {
   onCambio: (filtros: FiltrosErroresApp) => void;
 }
 
-/** Filtros básicos por origen y estado del listado de errores. */
+/** Filtros por origen, estado, severidad, componente y texto libre. */
 export function ErroresAppFiltros({ filtros, onCambio }: ErroresAppFiltrosProps) {
-  const hayFiltros = filtros.origen !== '' || filtros.estado !== '';
+  const hayFiltros = hayFiltrosActivos(filtros);
   return (
     <FilterBar
       label="Filtros de errores"
       {...(hayFiltros ? { onReset: () => onCambio(FILTROS_ERRORES_VACIOS) } : {})}
     >
+      <div className="flex min-w-0 flex-col gap-1">
+        <Label htmlFor="errores-busqueda">Buscar</Label>
+        <Input
+          id="errores-busqueda"
+          type="search"
+          placeholder="Mensaje, tipo, ruta o código"
+          value={filtros.q}
+          onChange={(evento) => onCambio({ ...filtros, q: evento.target.value })}
+        />
+      </div>
       <div className="flex min-w-0 flex-col gap-1">
         <Label htmlFor="errores-origen">Origen</Label>
         <Select
@@ -28,6 +43,43 @@ export function ErroresAppFiltros({ filtros, onCambio }: ErroresAppFiltrosProps)
           <option value="">Todos los orígenes</option>
           <option value="frontend">Frontend</option>
           <option value="backend">Backend</option>
+        </Select>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Label htmlFor="errores-severidad">Severidad</Label>
+        <Select
+          id="errores-severidad"
+          value={filtros.severidad}
+          onChange={(evento) =>
+            onCambio({
+              ...filtros,
+              severidad: evento.target.value as FiltrosErroresApp['severidad'],
+            })
+          }
+        >
+          <option value="">Todas</option>
+          <option value="error">Errores</option>
+          <option value="warning">Avisos</option>
+        </Select>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Label htmlFor="errores-componente">Componente</Label>
+        <Select
+          id="errores-componente"
+          value={filtros.componente}
+          onChange={(evento) =>
+            onCambio({
+              ...filtros,
+              componente: evento.target.value as FiltrosErroresApp['componente'],
+            })
+          }
+        >
+          <option value="">Todos los componentes</option>
+          <option value="api">API</option>
+          <option value="http">HTTP</option>
+          <option value="worker">Worker</option>
+          <option value="ui">Interfaz</option>
+          <option value="recursos">Recursos</option>
         </Select>
       </div>
       <div className="flex min-w-0 flex-col gap-1">

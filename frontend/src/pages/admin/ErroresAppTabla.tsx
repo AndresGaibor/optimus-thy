@@ -37,14 +37,24 @@ export function ErroresAppTabla({ errores, onVerDetalle }: ErroresAppTablaProps)
         {errores.map((error) => {
           const fecha = fechaHora(error.ultima_en) ?? '—';
           const titulo = error.tipo ? `${error.tipo}: ${error.mensaje}` : error.mensaje;
+          const meta = [
+            error.componente,
+            error.codigo_http ? `HTTP ${error.codigo_http}` : null,
+            error.codigo_error,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <TableRow key={error.huella}>
               <TableCell className="whitespace-nowrap tabular-nums">{fecha}</TableCell>
               <TableCell className="max-w-64">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     <Badge tone={error.origen === 'backend' ? 'info' : 'neutral'}>
                       {error.origen === 'backend' ? 'Backend' : 'Frontend'}
+                    </Badge>
+                    <Badge tone={error.severidad === 'warning' ? 'warning' : 'danger'}>
+                      {error.severidad === 'warning' ? 'Aviso' : 'Error'}
                     </Badge>
                     {error.tipo ? (
                       <span className="truncate font-medium text-foreground">{error.tipo}</span>
@@ -53,6 +63,9 @@ export function ErroresAppTabla({ errores, onVerDetalle }: ErroresAppTablaProps)
                   <span className="line-clamp-2 break-words text-muted-foreground">
                     {error.mensaje}
                   </span>
+                  {meta ? (
+                    <span className="truncate font-mono text-xs text-muted-foreground">{meta}</span>
+                  ) : null}
                 </div>
               </TableCell>
               <TableCell className="max-w-48 truncate" title={error.ruta ?? undefined}>

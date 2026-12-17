@@ -91,6 +91,86 @@ def _persistir_error_backend(request: Request, exc: Exception, request_id: str) 
         institucion_id=getattr(request.state, "institucion_id", None),
         rol=getattr(request.state, "rol", None),
         user_agent=request.headers.get("user-agent"),
+        severidad="error",
+        componente="api",
+        codigo_http=500,
+        codigo_error="internal_error",
+        version_app=get_settings().app_version,
+    )
+
+
+def _captura_http(request: Request, response: Response) -> dict[str, object] | None:
+    """Decide si una respuesta HTTP debe registrarse y con qué datos.
+
+    El middleware de Starlette entrega un flujo de respuesta, no el cuerpo ya
+    serializado; los códigos estables conocidos se derivan del estado HTTP.
+    """
+    status_code = response.status_code
+    ruta = request.url.path
+    if status_code >= 500:
+        if getattr(request.state, "error_persistido", False):
+            return None
+        return {
+            "severidad": "error",
+            "componente": "http",
+            "tipo": f"HTTP{status_code}",
+            "mensaje": f"Respuesta HTTP {status_code}",
+            "codigo_http": status_code,
+            "codigo_error": None,
+        }
+    if ruta == "/observabilidad/errores" or ruta.startswith("/observabilidad/errores/"):
+        return None
+    if status_code == status.HTTP_422_UNPROCESSABLE_ENTITY:
+        return {
+            "severidad": "warning",
+            "componente": "http",
+            "tipo": "validation_error",
+            "mensaje": "Datos de entrada inválidos",
+            "codigo_http": status_code,
+            "codigo_error": "validation_error",
+        }
+    if status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+        return {
+            "severidad": "warning",
+            "componente": "http",
+            "tipo": "rate_limited",
+            "mensaje": "Demasiadas peticiones",
+            "codigo_http": status_code,
+            "codigo_error": "rate_limited",
+        }
+    if (
+        status_code == status.HTTP_403_FORBIDDEN
+        and getattr(request.state, "usuario_id", None) is None
+    ):
+        return {
+            "severidad": "warning",
+            "componente": "http",
+            "tipo": "origin_forbidden",
+            "mensaje": "El origen de la solicitud no está permitido",
+            "codigo_http": status_code,
+            "codigo_error": "origin_forbidden",
+        }
+    return None
+
+
+def _persistir_error_http(request: Request, response: Response, request_id: str) -> None:
+    """Registra respuestas 5xx y 4xx anómalas sin alterar nunca la respuesta."""
+    motivo = _captura_http(request, response)
+    if motivo is None:
+        return
+    fabrica = getattr(request.app.state, "error_session_factory", None) or get_session_factory()
+    registrar_error_seguro(
+        fabrica,
+        origen="backend",
+        ruta=request.url.path,
+        metodo=request.method,
+        request_id=request_id,
+        usuario_id=getattr(request.state, "usuario_id", None),
+        institucion_id=getattr(request.state, "institucion_id", None),
+        rol=getattr(request.state, "rol", None),
+        user_agent=request.headers.get("user-agent"),
+        version_app=get_settings().app_version,
+        **motivo,
     )
 
 
@@ -194,6 +274,8 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
             status_code = response.status_code
+            if _captura_http(request, response) is not None:
+                await run_in_threadpool(_persistir_error_http, request, response, request_id)
             return response
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
@@ -323,6 +405,7 @@ def create_app() -> FastAPI:
             },
         )
         await run_in_threadpool(_persistir_error_backend, request, exc, request_id)
+        request.state.error_persistido = True
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={

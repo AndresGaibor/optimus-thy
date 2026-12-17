@@ -1471,6 +1471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/observabilidad/errores/estadisticas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumen operativo de errores */
+        get: operations["obtenerEstadisticasErroresApp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/observabilidad/errores/{huella}": {
         parameters: {
             query?: never;
@@ -1802,6 +1819,13 @@ export interface components {
             /** Codigo */
             codigo: string;
         };
+        /** ConteoErrorOut */
+        ConteoErrorOut: {
+            /** Etiqueta */
+            etiqueta: string;
+            /** Total */
+            total: number;
+        };
         /** ConteoResultadoOut */
         ConteoResultadoOut: {
             /**
@@ -2036,6 +2060,20 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** DiaErrorOut */
+        DiaErrorOut: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /** Total */
+            total: number;
+            /** Errores */
+            errores: number;
+            /** Avisos */
+            avisos: number;
+        };
         /** DistribucionOut */
         DistribucionOut: {
             /** Rango */
@@ -2073,6 +2111,14 @@ export interface components {
             resuelto: boolean;
             /** Resuelto En */
             resuelto_en?: string | null;
+            /** Severidad */
+            severidad: string;
+            /** Componente */
+            componente?: string | null;
+            /** Codigo Http */
+            codigo_http?: number | null;
+            /** Codigo Error */
+            codigo_error?: string | null;
             /** Traza */
             traza: string | null;
             /** Request Id */
@@ -2081,10 +2127,18 @@ export interface components {
             metodo: string | null;
             /** Usuario Id */
             usuario_id: string | null;
+            /** Usuario Nombre */
+            usuario_nombre?: string | null;
             /** Rol */
             rol: string | null;
             /** User Agent */
             user_agent: string | null;
+            /** Version App */
+            version_app?: string | null;
+            /** Contexto */
+            contexto?: {
+                [key: string]: unknown;
+            } | null;
             /** Ultimas Ocurrencias */
             ultimas_ocurrencias: components["schemas"]["ErrorOcurrenciaOut"][];
         };
@@ -2103,6 +2157,25 @@ export interface components {
             code: "posible_duplicado";
             /** Message */
             message: string;
+        };
+        /** ErrorEstadisticasOut */
+        ErrorEstadisticasOut: {
+            /** Pendientes */
+            pendientes: number;
+            /** Resueltos */
+            resueltos: number;
+            /** Ocurrencias 24H */
+            ocurrencias_24h: number;
+            /** Ocurrencias 7D */
+            ocurrencias_7d: number;
+            /** Ocurrencias Totales */
+            ocurrencias_totales: number;
+            /** Por Dia */
+            por_dia: components["schemas"]["DiaErrorOut"][];
+            /** Top Rutas */
+            top_rutas: components["schemas"]["ConteoErrorOut"][];
+            /** Top Tipos */
+            top_tipos: components["schemas"]["ConteoErrorOut"][];
         };
         /** ErrorGrupoOut */
         ErrorGrupoOut: {
@@ -2132,6 +2205,14 @@ export interface components {
             resuelto: boolean;
             /** Resuelto En */
             resuelto_en?: string | null;
+            /** Severidad */
+            severidad: string;
+            /** Componente */
+            componente?: string | null;
+            /** Codigo Http */
+            codigo_http?: number | null;
+            /** Codigo Error */
+            codigo_error?: string | null;
         };
         /** ErrorIngestaOut */
         ErrorIngestaOut: {
@@ -2166,8 +2247,18 @@ export interface components {
             request_id: string | null;
             /** Usuario Id */
             usuario_id: string | null;
+            /** Usuario Nombre */
+            usuario_nombre?: string | null;
             /** Rol */
             rol: string | null;
+            /** Severidad */
+            severidad: string;
+            /** Componente */
+            componente?: string | null;
+            /** Codigo Http */
+            codigo_http?: number | null;
+            /** Codigo Error */
+            codigo_error?: string | null;
             /** Resuelto */
             resuelto: boolean;
         };
@@ -2857,6 +2948,24 @@ export interface components {
             metodo?: string | null;
             /** Request Id */
             request_id?: string | null;
+            /**
+             * Severidad
+             * @default error
+             * @enum {string}
+             */
+            severidad: "error" | "warning";
+            /** Componente */
+            componente?: string | null;
+            /** Codigo Http */
+            codigo_http?: number | null;
+            /** Codigo Error */
+            codigo_error?: string | null;
+            /** Version App */
+            version_app?: string | null;
+            /** Contexto */
+            contexto?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ResolucionOut */
         ResolucionOut: {
@@ -5923,6 +6032,11 @@ export interface operations {
             query?: {
                 origen?: ("frontend" | "backend") | null;
                 resuelto?: boolean | null;
+                severidad?: ("error" | "warning") | null;
+                componente?: string | null;
+                q?: string | null;
+                desde?: string | null;
+                hasta?: string | null;
                 limite?: number;
                 desplazamiento?: number;
             };
@@ -5981,6 +6095,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtenerEstadisticasErroresApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEstadisticasOut"];
                 };
             };
         };

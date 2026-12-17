@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './AppRoutes';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { instalarCapturaErrores } from './lib/observabilidad';
+import { instalarObservacionFetch } from './lib/observabilidadRed';
 import { SessionProvider } from './session/SessionContext';
 import './styles/tokens.css';
 
@@ -14,6 +15,7 @@ if (temaGuardado === 'oscuro') {
 
 async function arrancar(): Promise<void> {
   instalarCapturaErrores();
+  instalarObservacionFetch();
   if (import.meta.env.DEV && import.meta.env.VITE_MSW === 'demo') {
     const { worker, instalarFalloDemoDesdeUrl } = await import('./mocks/browser');
     await worker.start({

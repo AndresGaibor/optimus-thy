@@ -3,8 +3,10 @@ import {
   FILTROS_ERRORES_VACIOS,
   listarErroresApp,
   obtenerErrorApp,
+  obtenerEstadisticasErroresApp,
   resolverErrorApp,
   type ErrorAppDetalle,
+  type ErrorAppEstadisticas,
   type ErrorAppGrupo,
   type ErrorAppLista,
   type FiltrosErroresApp,
@@ -23,8 +25,17 @@ export function useErroresApp() {
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
   const [errorDetalle, setErrorDetalle] = useState<string | null>(null);
   const [resolviendo, setResolviendo] = useState(false);
+  const [estadisticas, setEstadisticas] = useState<ErrorAppEstadisticas | null>(null);
   const generacion = useRef(0);
   const generacionDetalle = useRef(0);
+  const generacionEstadisticas = useRef(0);
+
+  const cargarEstadisticas = useCallback(async () => {
+    const actual = ++generacionEstadisticas.current;
+    const resultado = await obtenerEstadisticasErroresApp();
+    if (actual !== generacionEstadisticas.current) return;
+    if (resultado.ok) setEstadisticas(resultado.data);
+  }, []);
 
   const cargar = useCallback(
     async (mostrarCarga = true) => {
@@ -46,6 +57,10 @@ export function useErroresApp() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    void cargarEstadisticas();
+  }, [cargarEstadisticas]);
 
   const cambiarFiltros = (nuevos: FiltrosErroresApp) => {
     setFiltros(nuevos);
@@ -90,7 +105,8 @@ export function useErroresApp() {
     }
     setResolviendo(false);
     void cargar(false);
-  }, [cargar, resolviendo, seleccionado]);
+    void cargarEstadisticas();
+  }, [cargar, cargarEstadisticas, resolviendo, seleccionado]);
 
   return {
     filtros,
@@ -104,7 +120,9 @@ export function useErroresApp() {
     cargandoDetalle,
     errorDetalle,
     resolviendo,
+    estadisticas,
     cargar,
+    cargarEstadisticas,
     cambiarFiltros,
     abrirDetalle,
     cerrarDetalle,
