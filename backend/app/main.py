@@ -99,11 +99,25 @@ def _persistir_error_backend(request: Request, exc: Exception, request_id: str) 
     )
 
 
+_MENSAJES_HTTP_4XX: Final[dict[int, tuple[str, str]]] = {
+    400: ("bad_request", "Solicitud inválida"),
+    403: ("forbidden", "Permiso denegado"),
+    404: ("not_found", "Recurso no encontrado"),
+    405: ("method_not_allowed", "Método no permitido"),
+    409: ("conflict", "Conflicto con el estado actual"),
+    413: ("payload_too_large", "Contenido demasiado grande"),
+    415: ("unsupported_media_type", "Tipo de contenido no permitido"),
+    422: ("validation_error", "Datos de entrada inválidos"),
+    429: ("rate_limited", "Demasiadas peticiones"),
+}
+
+
 def _captura_http(request: Request, response: Response) -> dict[str, object] | None:
     """Decide si una respuesta HTTP debe registrarse y con qué datos.
 
     El middleware de Starlette entrega un flujo de respuesta, no el cuerpo ya
     serializado; los códigos estables conocidos se derivan del estado HTTP.
+    Los 401 quedan fuera a propósito: son el flujo normal de sesión ausente.
     """
     status_code = response.status_code
     ruta = request.url.path
@@ -120,35 +134,22 @@ def _captura_http(request: Request, response: Response) -> dict[str, object] | N
         }
     if ruta == "/observabilidad/errores" or ruta.startswith("/observabilidad/errores/"):
         return None
-    if status_code == status.HTTP_422_UNPROCESSABLE_ENTITY:
+    if status_code == status.HTTP_401_UNAUTHORIZED:
+        return None
+    if 400 <= status_code < 500:
+        clave, mensaje = _MENSAJES_HTTP_4XX.get(
+            status_code, ("http_error", f"Respuesta HTTP {status_code}")
+        )
+        tipo = getattr(request.state, "error_tipo", None) or clave
+        codigo_error = getattr(request.state, "error_codigo", None) or clave
+        mensaje_final = getattr(request.state, "error_mensaje", None) or mensaje
         return {
             "severidad": "warning",
             "componente": "http",
-            "tipo": "validation_error",
-            "mensaje": "Datos de entrada inválidos",
+            "tipo": str(tipo),
+            "mensaje": str(mensaje_final),
             "codigo_http": status_code,
-            "codigo_error": "validation_error",
-        }
-    if status_code == status.HTTP_429_TOO_MANY_REQUESTS:
-        return {
-            "severidad": "warning",
-            "componente": "http",
-            "tipo": "rate_limited",
-            "mensaje": "Demasiadas peticiones",
-            "codigo_http": status_code,
-            "codigo_error": "rate_limited",
-        }
-    if (
-        status_code == status.HTTP_403_FORBIDDEN
-        and getattr(request.state, "usuario_id", None) is None
-    ):
-        return {
-            "severidad": "warning",
-            "componente": "http",
-            "tipo": "origin_forbidden",
-            "mensaje": "El origen de la solicitud no está permitido",
-            "codigo_http": status_code,
-            "codigo_error": "origin_forbidden",
+            "codigo_error": str(codigo_error),
         }
     return None
 
@@ -225,6 +226,9 @@ def create_app() -> FastAPI:
             if origin is not None:
                 normalized = origin.strip().rstrip("/")
                 if normalized not in get_settings().allowed_origins_set:
+                    request.state.error_tipo = "origin_forbidden"
+                    request.state.error_codigo = "origin_forbidden"
+                    request.state.error_mensaje = "El origen de la solicitud no está permitido"
                     return JSONResponse(
                         status_code=status.HTTP_403_FORBIDDEN,
                         content={
@@ -279,16 +283,19 @@ def create_app() -> FastAPI:
             return response
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
-            logger.info(
-                "request",
-                extra={
-                    "request_id": request_id,
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status": status_code,
-                    "duration_ms": duration_ms,
-                },
-            )
+            datos_log = {
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": status_code,
+                "duration_ms": duration_ms,
+            }
+            if status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
+                logger.error("request_error", extra=datos_log)
+            elif status_code >= status.HTTP_400_BAD_REQUEST:
+                logger.warning("request_client_error", extra=datos_log)
+            else:
+                logger.info("request", extra=datos_log)
             if response is not None:
                 response.headers["X-Request-ID"] = request_id
                 # La API devuelve datos de sesión o clínicos: nunca se cachean
@@ -342,6 +349,9 @@ def create_app() -> FastAPI:
                 "errors_count": len(exc.errors()),
             },
         )
+        request.state.error_tipo = "validation_error"
+        request.state.error_codigo = "validation_error"
+        request.state.error_mensaje = "Datos de entrada inválidos"
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={
@@ -365,6 +375,9 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Prohibido)
     async def prohibido_handler(request: Request, exc: Prohibido) -> JSONResponse:
+        request.state.error_tipo = "permission_denied"
+        request.state.error_codigo = "forbidden"
+        request.state.error_mensaje = "Permiso denegado"
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
             content={
@@ -377,6 +390,9 @@ def create_app() -> FastAPI:
     async def cambio_password_requerido_handler(
         request: Request, exc: CambioPasswordRequerido
     ) -> JSONResponse:
+        request.state.error_tipo = "password_change_required"
+        request.state.error_codigo = "password_change_required"
+        request.state.error_mensaje = "Cambio de contraseña obligatorio"
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
             content={

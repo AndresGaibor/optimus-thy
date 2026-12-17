@@ -317,6 +317,50 @@ def test_5xx_y_validacion_se_registran_sin_duplicar_500(bare_app, db_session: Se
     assert validacion.ruta == "/auth/login"
 
 
+def test_4xx_de_permiso_y_no_encontrado_se_registran_como_warning(
+    bare_app, db_session: Session
+) -> None:
+    from app.auth.errors import Prohibido
+
+    @bare_app.get("/prohibido-observabilidad")
+    async def prohibido() -> None:
+        raise Prohibido()
+
+    @bare_app.get("/no-encontrado-observabilidad")
+    async def no_encontrado() -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {"code": "not_found", "message": "Recurso no encontrado"},
+                "request_id": "req-404",
+            },
+        )
+
+    client = TestClient(bare_app, raise_server_exceptions=False)
+    assert client.get("/prohibido-observabilidad").status_code == 403
+    assert client.get("/no-encontrado-observabilidad").status_code == 404
+    assert client.get("/auth/me").status_code == 401
+
+    db_session.expire_all()
+    filas = db_session.scalars(select(ErrorApp).order_by(ErrorApp.id)).all()
+    assert len(filas) == 2
+    permiso = filas[0]
+    assert permiso.origen == "backend"
+    assert permiso.componente == "http"
+    assert permiso.severidad == "warning"
+    assert permiso.codigo_http == 403
+    assert permiso.codigo_error == "forbidden"
+    assert permiso.tipo == "permission_denied"
+    assert permiso.mensaje == "Permiso denegado"
+    assert permiso.ruta == "/prohibido-observabilidad"
+    faltante = filas[1]
+    assert faltante.severidad == "warning"
+    assert faltante.codigo_http == 404
+    assert faltante.codigo_error == "not_found"
+    assert faltante.tipo == "not_found"
+    assert faltante.ruta == "/no-encontrado-observabilidad"
+
+
 def test_filtros_estadisticas_y_detalle_ampliado(
     client: TestClient, db_session: Session, mundo: dict[str, Any]
 ) -> None:
@@ -413,6 +457,27 @@ def test_filtros_estadisticas_y_detalle_ampliado(
     resueltas = client.get("/observabilidad/errores/estadisticas").json()
     assert resueltas["pendientes"] == 2
     assert resueltas["resueltos"] == 1
+
+
+def test_worker_registra_trabajo_sin_manejador(db_session: Session, test_engine) -> None:
+    from app.jobs.queue import encolar
+    from app.jobs.worker import procesar_una
+
+    trabajo = encolar(db_session, "tipo-desconocido", {"x": 1})
+    fabrica = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    procesar_una(db_session, {}, error_session_factory=fabrica)
+    db_session.expire_all()
+    fila = db_session.scalars(select(ErrorApp)).one()
+    assert fila.origen == "backend"
+    assert fila.componente == "worker"
+    assert fila.severidad == "warning"
+    assert fila.codigo_error == "sin_manejador"
+    assert fila.contexto == {
+        "trabajo_id": str(trabajo.id),
+        "trabajo_tipo": "tipo-desconocido",
+        "intentos": 0,
+    }
+    assert "tipo-desconocido" in fila.mensaje
 
 
 def test_worker_registra_fallo_con_contexto(db_session: Session, test_engine) -> None:

@@ -42,7 +42,7 @@ async function observarRespuesta(
   metodo: string,
   ruta: string | undefined,
 ): Promise<void> {
-  if (respuesta.ok || respuesta.status === 401 || respuesta.status === 403) return;
+  if (respuesta.ok || respuesta.status === 401) return;
   const codigoError = await codigoErrorDeRespuesta(respuesta);
   reportarError({
     mensaje: `${metodo} ${ruta ?? '/api'} respondió ${respuesta.status}`,

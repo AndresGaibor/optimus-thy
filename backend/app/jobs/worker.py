@@ -40,12 +40,31 @@ def procesar_una(
     error_session_factory: Callable[[], Session] | None = None,
 ) -> Trabajo | None:
     """Procesa un trabajo. Un fallo del manejador no tumba al worker."""
-    recuperar_vencidos(db)
+    fabrica = error_session_factory or get_session_factory()
+    recuperar_vencidos(db, error_session_factory=fabrica)
     trabajo = reservar_siguiente(db)
     if trabajo is None:
         return None
     manejador = manejadores.get(trabajo.tipo)
     if manejador is None:
+        logger.warning(
+            "sin_manejador",
+            extra={"trabajo_id": str(trabajo.id), "trabajo_tipo": trabajo.tipo},
+        )
+        registrar_error_seguro(
+            fabrica,
+            origen="backend",
+            mensaje=f"No hay manejador para el tipo de trabajo «{trabajo.tipo}»",
+            tipo="SinManejador",
+            componente="worker",
+            severidad="warning",
+            codigo_error="sin_manejador",
+            contexto={
+                "trabajo_id": str(trabajo.id),
+                "trabajo_tipo": trabajo.tipo,
+                "intentos": trabajo.intentos,
+            },
+        )
         return marcar_error(db, trabajo, "sin_manejador")
     try:
         resultado = manejador(trabajo)
@@ -56,7 +75,6 @@ def procesar_una(
         codigo = getattr(exc, "codigo", None)
         codigo_estable = codigo if isinstance(codigo, str) and codigo else None
         traza = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
-        fabrica = error_session_factory or get_session_factory()
         registrar_error_seguro(
             fabrica,
             origen="backend",

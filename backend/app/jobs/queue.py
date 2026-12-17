@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -19,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.trabajos import Trabajo
+from app.observabilidad.service import registrar_error_seguro
 
 logger = logging.getLogger("optimus_thy.jobs")
 
@@ -98,7 +100,10 @@ def marcar_error(db: Session, trabajo: Trabajo, codigo: str) -> Trabajo:
     return trabajo
 
 
-def recuperar_vencidos(db: Session) -> int:
+def recuperar_vencidos(
+    db: Session,
+    error_session_factory: Callable[[], Session] | None = None,
+) -> int:
     """Trabajos ``en_proceso`` que pasaron su plazo (worker caído o colgado)."""
     ahora = datetime.now(UTC)
     vencidos = (
@@ -114,7 +119,26 @@ def recuperar_vencidos(db: Session) -> int:
             t.iniciado_en is not None
             and t.iniciado_en + timedelta(seconds=t.timeout_segundos) < ahora
         ):
+            logger.warning(
+                "trabajo_vencido",
+                extra={"trabajo_id": str(t.id), "trabajo_tipo": t.tipo},
+            )
             marcar_error(db, t, "tiempo_excedido")
+            if error_session_factory is not None:
+                registrar_error_seguro(
+                    error_session_factory,
+                    origen="backend",
+                    mensaje="El trabajo excedió su tiempo máximo de ejecución",
+                    tipo="TiempoExcedido",
+                    componente="worker",
+                    severidad="warning",
+                    codigo_error="tiempo_excedido",
+                    contexto={
+                        "trabajo_id": str(t.id),
+                        "trabajo_tipo": t.tipo,
+                        "intentos": t.intentos,
+                    },
+                )
             cuenta += 1
     db.rollback()  # libera los bloqueos de los que no vencieron
     return cuenta

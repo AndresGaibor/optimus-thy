@@ -131,6 +131,56 @@ function esEventoDeRecurso(evento: Event): evento is Event & { target: HTMLEleme
   return !(evento instanceof ErrorEvent) && evento.target instanceof HTMLElement;
 }
 
+let capturaConsolaInstalada = false;
+
+function describirArgumentoConsola(valor: unknown): string {
+  if (valor === undefined || valor === null) return '';
+  if (typeof valor === 'string') return valor;
+  if (valor instanceof Error) return `${valor.name}: ${valor.message}`;
+  if (typeof valor === 'number' || typeof valor === 'boolean') return String(valor);
+  try {
+    return JSON.stringify(valor) ?? String(valor);
+  } catch {
+    return String(valor);
+  }
+}
+
+/** Captura console.error y console.warn sin alterar la salida original. */
+export function instalarCapturaConsola(): void {
+  if (capturaConsolaInstalada || typeof console === 'undefined') return;
+  capturaConsolaInstalada = true;
+  const metodos = [
+    ['warn', 'warning', 'ConsoleWarning', 'console_warn'],
+    ['error', 'error', 'ConsoleError', 'console_error'],
+  ] as const;
+  for (const [metodo, severidad, tipo, codigoError] of metodos) {
+    const original = console[metodo].bind(console);
+    console[metodo] = (...argumentos: unknown[]) => {
+      original(...argumentos);
+      try {
+        const texto = argumentos
+          .map(describirArgumentoConsola)
+          .filter((parte) => parte.trim().length > 0)
+          .join(' ')
+          .trim();
+        if (!texto) return;
+        const primerError = argumentos.find((valor): valor is Error => valor instanceof Error);
+        reportarError({
+          mensaje: texto,
+          tipo,
+          severidad,
+          componente: 'ui',
+          codigoError,
+          ...(primerError?.stack ? { traza: primerError.stack } : {}),
+          contexto: { metodo: `console.${metodo}` },
+        });
+      } catch {
+        // La consola nunca debe romper la aplicación por culpa de la captura.
+      }
+    };
+  }
+}
+
 let capturaInstalada = false;
 
 /** Captura errores globales, promesas rechazadas y recursos que no cargan. */

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   crearReporteError,
+  instalarCapturaConsola,
   instalarCapturaErrores,
   normalizarRuta,
   reportarError,
@@ -136,6 +137,14 @@ describe('observabilidad de errores del navegador', () => {
           }),
         );
       }
+      if (url.includes('/api/prohibido')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: { code: 'forbidden' } }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
       return Promise.reject(new TypeError('Failed to fetch'));
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -143,13 +152,15 @@ describe('observabilidad de errores del navegador', () => {
 
     const respuesta = await globalThis.fetch('/api/fallo');
     expect(respuesta.status).toBe(502);
+    const prohibida = await globalThis.fetch('/api/prohibido');
+    expect(prohibida.status).toBe(403);
     await expect(globalThis.fetch('/api/sin-red')).rejects.toThrow('Failed to fetch');
 
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
     const reportes = fetchMock.mock.calls
       .filter(([recurso]) => String(recurso).includes('/observabilidad/errores'))
       .map(([, opciones]) => JSON.parse(String(opciones?.body))) as Array<Record<string, unknown>>;
-    expect(reportes).toHaveLength(2);
+    expect(reportes).toHaveLength(3);
     const porTipo = Object.fromEntries(reportes.map((reporte) => [reporte.tipo, reporte]));
     expect(porTipo.upstream_error).toMatchObject({
       severidad: 'error',
@@ -158,11 +169,53 @@ describe('observabilidad de errores del navegador', () => {
       codigo_error: 'upstream_error',
       ruta: '/api/fallo',
     });
+    expect(porTipo.forbidden).toMatchObject({
+      severidad: 'warning',
+      componente: 'api',
+      codigo_http: 403,
+      codigo_error: 'forbidden',
+      ruta: '/api/prohibido',
+    });
     expect(porTipo.NetworkError).toMatchObject({
       severidad: 'error',
       componente: 'api',
       codigo_error: 'network_error',
     });
+  });
+
+  it('captura errores y advertencias de consola sin romper la salida original', async () => {
+    const warnOriginal = console.warn;
+    const errorOriginal = console.error;
+    const fetchMock = espiarFetch();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      instalarCapturaConsola();
+      console.warn('Advertencia única de consola', { pantalla: 'errores' });
+      console.error(new Error('Fallo único de consola'));
+
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledTimes(1);
+      const reportes = fetchMock.mock.calls.map(([, opciones]) =>
+        JSON.parse(String(opciones?.body)),
+      ) as Array<Record<string, unknown>>;
+      expect(reportes[0]).toMatchObject({
+        severidad: 'warning',
+        componente: 'ui',
+        codigo_error: 'console_warn',
+        tipo: 'ConsoleWarning',
+      });
+      expect(reportes[1]).toMatchObject({
+        severidad: 'error',
+        componente: 'ui',
+        codigo_error: 'console_error',
+        tipo: 'ConsoleError',
+      });
+    } finally {
+      console.warn = warnOriginal;
+      console.error = errorOriginal;
+    }
   });
 
   it('captura recursos que no cargan', async () => {

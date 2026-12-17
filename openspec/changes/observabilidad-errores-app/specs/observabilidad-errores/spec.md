@@ -21,16 +21,37 @@ cambiar la respuesta al cliente.
 - **WHEN** la escritura en `errores_app` falla durante el manejo de una excepción
 - **THEN** la respuesta sigue siendo 500 y el fallo solo queda en el log
 
+### Requirement: Captura de advertencias y errores no fatales
+
+El backend SHALL registrar como advertencias (`severidad=warning`, componente `http`) las respuestas
+4xx distintas de 401, incluyendo permiso denegado (403), recurso no encontrado (404), conflicto
+(409), validación (422) y límite de peticiones (429), sin duplicar los errores 500 ni registrar
+las peticiones al propio endpoint de observabilidad. Los logs de petición SHALL usar nivel warning
+para 4xx y error para 5xx. El worker SHALL registrar advertencias cuando un trabajo vence por
+tiempo o no tiene manejador disponible.
+
+#### Scenario: Error de permiso o recurso inexistente
+
+- **WHEN** una petición autenticada recibe 403 o una ruta responde 404
+- **THEN** la respuesta no cambia y queda una fila de advertencia con componente `http`, código
+  HTTP, código estable de error, método, ruta normalizada y usuario cuando exista
+
+#### Scenario: Trabajo vencido o sin manejador
+
+- **WHEN** el worker recupera un trabajo que excedió su plazo o encuentra un tipo sin manejador
+- **THEN** queda una advertencia de componente `worker` con el identificador y tipo de trabajo
+
 ### Requirement: Captura de errores inesperados del frontend
 
 El frontend SHALL reportar errores de render capturados por `ErrorBoundary`, errores globales de
-ventana, promesas rechazadas sin manejar, fallos de red, respuestas HTTP no exitosas de la API y
-recursos que no cargan mediante `POST /observabilidad/errores`, con un payload mínimo que incluye
-mensaje, tipo, traza, ruta normalizada, origen `frontend`, severidad, componente, método, códigos
-HTTP y de error cuando existan, versión de la app y contexto acotado. El envío SHALL usar
-credenciales para asociar la sesión cuando exista, SHALL deduplicar ocurrencias idénticas en una
-ventana corta y SHALL NOT propagar fallos del propio reporte. Las respuestas 401 y 403 y las
-peticiones abortadas SHALL NOT reportarse como errores.
+ventana, promesas rechazadas sin manejar, fallos de red, respuestas HTTP no exitosas de la API,
+errores y advertencias de consola y recursos que no cargan mediante `POST /observabilidad/errores`,
+con un payload mínimo que incluye mensaje, tipo, traza, ruta normalizada, origen `frontend`,
+severidad, componente, método, códigos HTTP y de error cuando existan, versión de la app y contexto
+acotado. El envío SHALL usar credenciales para asociar la sesión cuando exista, SHALL deduplicar
+ocurrencias idénticas en una ventana corta y SHALL NOT propagar fallos del propio reporte. Las
+respuestas 401 y las peticiones abortadas SHALL NOT reportarse como errores; las 403 SHALL
+reportarse como advertencia.
 
 #### Scenario: Error de render
 
@@ -43,11 +64,17 @@ peticiones abortadas SHALL NOT reportarse como errores.
 - **WHEN** se produce un `unhandledrejection`
 - **THEN** se envía el error al backend con origen `frontend`
 
-#### Scenario: Fallo de red o respuesta HTTP de la API
+ #### Scenario: Fallo de red o respuesta HTTP de la API
 
-- **WHEN** una petición de la aplicación falla por red o responde 4xx/5xx (salvo 401 y 403)
+- **WHEN** una petición de la aplicación falla por red o responde 4xx/5xx (salvo 401)
 - **THEN** se envía un aviso para 4xx o un error para 5xx con componente `api`, método, ruta
   normalizada, código HTTP y código de error del sobre cuando exista
+
+#### Scenario: Errores y advertencias de consola
+
+- **WHEN** la aplicación llama a `console.error` o `console.warn`
+- **THEN** se conserva la salida original en consola y se envía un reporte con componente `ui` y
+  severidad error o warning respectivamente
 
 #### Scenario: Recurso que no carga
 
