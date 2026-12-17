@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../design-system/components/atoms/Button';
 import { DataPanel } from '../../design-system/components/organisms/DataPanel';
 import { Checkbox } from '../../design-system/components/atoms/Checkbox';
@@ -48,6 +48,7 @@ interface FormularioEditar {
 export function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [instituciones, setInstituciones] = useState<Institucion[]>([]);
+  const [institucionPropiaId, setInstitucionPropiaId] = useState('');
   const [total, setTotal] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -114,8 +115,13 @@ export function UsuariosPage() {
       return;
     }
 
-    setUsuarios(resUsuarios.data.items || []);
+    const items = resUsuarios.data.items || [];
+    setUsuarios(items);
     setTotal(resUsuarios.data.total || 0);
+    const institucionPropia = items.find((item) => item.institucion?.id)?.institucion.id;
+    if (institucionPropia) {
+      setInstitucionPropiaId(institucionPropia);
+    }
 
     if (resInstituciones.ok) {
       setInstituciones(Array.isArray(resInstituciones.data) ? resInstituciones.data : []);
@@ -129,6 +135,15 @@ export function UsuariosPage() {
   useEffect(() => {
     void cargarDatos();
   }, [cargarDatos]);
+
+  // La administración de usuarios está aislada por institución: el backend
+  // rechaza altas o cambios hacia otra institución. No ofrecer opciones que
+  // el servidor va a rechazar.
+  const institucionesParaFormulario = useMemo(() => {
+    if (!institucionPropiaId) return instituciones;
+    const propias = instituciones.filter((institucion) => institucion.id === institucionPropiaId);
+    return propias.length > 0 ? propias : instituciones;
+  }, [instituciones, institucionPropiaId]);
 
   const cambiarBusqueda = useCallback((valor: string) => {
     setBusqueda(valor);
@@ -174,14 +189,14 @@ export function UsuariosPage() {
     setFormCrear({
       correo: '',
       nombre: '',
-      institucion_id: instituciones[0]?.id || '',
+      institucion_id: institucionesParaFormulario[0]?.id || '',
       roles: [],
       password: '',
     });
     setErroresCrear({});
     setErrorCrear(null);
     setDialogoCrearAbierto(true);
-  }, [instituciones]);
+  }, [institucionesParaFormulario]);
 
   const toggleRolCrear = useCallback((rol: RolBackend) => {
     setFormCrear((anterior) => {
@@ -227,6 +242,8 @@ export function UsuariosPage() {
     if (!resultado.ok) {
       if (resultado.status === 409) {
         setErrorCrear('Ya existe un usuario con ese correo electrónico.');
+      } else if (resultado.status === 404) {
+        setErrorCrear('La institución seleccionada no corresponde a tu institución.');
       } else if (resultado.status === 422) {
         setErrorCrear('Revisa los datos introducidos. Hay campos con errores.');
       } else {
@@ -275,7 +292,9 @@ export function UsuariosPage() {
       institucionId: formEditar.institucion_id,
     });
     if (!resultado.ok) {
-      if (resultado.status === 422) {
+      if (resultado.status === 404) {
+        setErrorEditar('La institución seleccionada no corresponde a tu institución.');
+      } else if (resultado.status === 422) {
         setErrorEditar('Revisa los datos introducidos. Hay campos con errores.');
       } else {
         setErrorEditar('No se pudo actualizar el usuario. Reintenta la operación.');
@@ -438,7 +457,7 @@ export function UsuariosPage() {
               }
             >
               <option value="">Selecciona una institución</option>
-              {(Array.isArray(instituciones) ? instituciones : []).map((institucion) => (
+              {institucionesParaFormulario.map((institucion) => (
                 <option key={institucion.id} value={institucion.id}>
                   {institucion.nombre}
                 </option>
@@ -508,7 +527,7 @@ export function UsuariosPage() {
               }
             >
               <option value="">Selecciona una institución</option>
-              {(Array.isArray(instituciones) ? instituciones : []).map((institucion) => (
+              {institucionesParaFormulario.map((institucion) => (
                 <option key={institucion.id} value={institucion.id}>
                   {institucion.nombre}
                 </option>

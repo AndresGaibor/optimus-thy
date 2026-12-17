@@ -198,6 +198,49 @@ describe('usuarios admin', () => {
     });
   });
 
+  it('el alta solo ofrece la institución del administrador', async () => {
+    const user = userEvent.setup();
+    const fetchLocal = vi.fn((input: unknown) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.includes('/auth/me')) return Promise.resolve(responderJson(mockSessionAdmin));
+      if (url.includes('/instituciones')) {
+        return Promise.resolve(
+          responderJson([
+            { id: 'i1', nombre: 'ESPOCH', codigo: 'ESPOCH' },
+            { id: 'i2', nombre: 'SOLCA', codigo: 'SOLCA' },
+          ]),
+        );
+      }
+      return Promise.resolve(
+        responderJson({
+          total: 1,
+          items: [
+            {
+              id: 'u1',
+              correo: 'admin@t.com',
+              nombre: 'Admin',
+              activo: true,
+              institucion: { id: 'i1', nombre: 'ESPOCH' },
+              roles: ['admin'],
+            },
+          ],
+        }),
+      );
+    });
+    (globalThis as unknown as { fetch: typeof fetch }).fetch =
+      fetchLocal as unknown as typeof fetch;
+
+    montarApp();
+
+    await screen.findByText(/admin@t\.com/i);
+    await user.click(screen.getByRole('button', { name: /nuevo usuario/i }));
+    const dialog = await screen.findByRole('dialog');
+    const select = within(dialog).getByLabelText(/institución/i);
+    expect(within(select).getByRole('option', { name: 'ESPOCH' })).toBeInTheDocument();
+    expect(within(select).queryByRole('option', { name: 'SOLCA' })).not.toBeInTheDocument();
+    expect(select).toHaveValue('i1');
+  });
+
   it('desactivar envía PATCH /usuarios/{id} con {activo:false}', async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(responderJson(mockSessionAdmin));
