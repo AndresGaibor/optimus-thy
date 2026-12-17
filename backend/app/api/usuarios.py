@@ -30,6 +30,37 @@ from app.tiempo import ZONA_HORARIA_INSTITUCIONAL, ZONA_INSTITUCIONAL, inicio_di
 
 router = APIRouter(tags=["usuarios"])
 
+_NOMBRES_MODELOS_IA = ("detector", "segmentador", "clasificador")
+
+
+def _detalle_salud_ia(salud: dict[str, object]) -> str | None:
+    """Explica en términos del dominio por qué el servicio de IA está degradado."""
+    if salud.get("status") != "degradado":
+        return None
+    modelos = salud.get("modelos")
+    motivos: list[str] = []
+    if isinstance(modelos, dict):
+        for nombre in _NOMBRES_MODELOS_IA:
+            info = modelos.get(nombre)
+            if not isinstance(info, dict) or info.get("cargado"):
+                continue
+            archivo = info.get("archivo")
+            etiqueta = f"{nombre} ({archivo})" if isinstance(archivo, str) and archivo else nombre
+            detalle = str(info.get("detalle") or "")
+            if "librería" in detalle:
+                causa = "falta una librería"
+            elif "archivo de pesos" in detalle:
+                causa = "falta el archivo de pesos"
+            else:
+                causa = "no se pudo cargar"
+            motivos.append(f"{etiqueta}: {causa}")
+    if motivos:
+        return "No se puede inferir: " + "; ".join(motivos) + "."
+    faltantes = salud.get("faltantes")
+    if isinstance(faltantes, list) and faltantes:
+        return "No se puede inferir: faltan " + ", ".join(str(x) for x in faltantes) + "."
+    return "El servicio de IA está degradado y no puede inferir."
+
 
 class InstitucionOut(BaseModel):
     id: str
@@ -715,12 +746,15 @@ def tablero_administrador(
         db.rollback()
         estado_bd = "caido"
 
+    detalle_ia: str | None = None
     try:
         salud_ia = get_cliente_ia().health()
         # Contrato de IA: "ok" con los tres modelos cargados, "degradado" si falta alguno.
         estado_ia = {"ok": "ok", "degradado": "degradado"}.get(str(salud_ia.get("status")), "caido")
+        detalle_ia = _detalle_salud_ia(salud_ia)
     except Exception:
         estado_ia = "caido"
+        detalle_ia = "El servicio de IA no respondió a la comprobación de salud."
 
     try:
         get_storage().health()
@@ -739,12 +773,15 @@ def tablero_administrador(
         tipo_objeto=AuditObjectType.SYSTEM,
         detalles={"resource_count": datos_actividad["total_eventos"]},
     )
+    servicio_ia: dict[str, str] = {"nombre": "servicio_ia", "estado": estado_ia}
+    if detalle_ia:
+        servicio_ia["detalle"] = detalle_ia
     return {
         **datos_actividad,
         "volumen": volumen,
         "servicios": [
             {"nombre": "base_datos", "estado": estado_bd},
-            {"nombre": "servicio_ia", "estado": estado_ia},
+            servicio_ia,
             {"nombre": "almacenamiento", "estado": estado_almacenamiento},
         ],
         "servicios_comprobados_en": servicios_comprobados_en,

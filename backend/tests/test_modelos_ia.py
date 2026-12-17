@@ -248,6 +248,7 @@ def test_activar_versiones_mantiene_una_activa(
 
     activas = db_session.query(ModeloIA).filter_by(activo=True).all()
     assert [modelo.id for modelo in activas] == [versiones[1].id]
+    assert (tmp_path / ".version_activa").read_text(encoding="utf-8").strip() == "modelo/v2"
     evento = (
         db_session.query(Auditoria)
         .filter_by(accion="ADMIN.SETTINGS_CHANGE")
@@ -306,6 +307,7 @@ def test_recarga_fallida_revierte_la_activacion(
     db_session.expire_all()
     assert db_session.query(ModeloIA).filter_by(activo=True).one().id == anterior.id
     assert db_session.query(Auditoria).filter_by(accion="ADMIN.SETTINGS_CHANGE").count() == 0
+    assert not (tmp_path / ".version_activa").exists()
 
 
 def test_estado_de_subida_informa_avance_o_404(client: TestClient, db_session: Session) -> None:

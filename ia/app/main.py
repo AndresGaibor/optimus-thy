@@ -31,7 +31,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.carga import CargaModelos, cargar_modelos
-from app.config import ConfiguracionIA, ErrorConfiguracion
+from app.config import ConfiguracionIA, ErrorConfiguracion, resolver_version_activa
 from app.contrato import CODIGO_IMAGEN_NO_PARECE_ECOGRAFIA, VERSION_CONTRATO
 from app.modelos import CODIGO_MODELO_NO_DISPONIBLE
 from app.pipeline import analizar_imagen
@@ -91,7 +91,7 @@ def crear_aplicacion(cargador: Cargador = cargar_modelos) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         try:
-            config = ConfiguracionIA.desde_entorno()
+            config = resolver_version_activa(ConfiguracionIA.desde_entorno())
         except ErrorConfiguracion as error:
             app.state.config = None
             app.state.carga = CargaModelos.sin_configuracion(str(error))
@@ -128,7 +128,9 @@ def crear_aplicacion(cargador: Cargador = cargar_modelos) -> FastAPI:
         cargar_modelos.cache_clear()
         try:
             config = ConfiguracionIA.desde_entorno()
-            if version is not None:
+            if version is None:
+                config = resolver_version_activa(config)
+            else:
                 partes = version.split("/")
                 if not re.fullmatch(r"[a-z0-9._-]+/[a-z0-9._-]+", version) or any(
                     parte in {".", ".."} for parte in partes

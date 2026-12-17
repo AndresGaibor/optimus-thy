@@ -3,7 +3,8 @@ import type { ModeloIA } from '../../api/modelos';
 import { versionMostrada } from './modelosIA';
 
 /** Estado real del servicio de IA leído del tablero; `null` mientras consulta. */
-export type EstadoServicioIA = { estado: 'ok' | 'degradado' | 'caido' } | null | 'error';
+export type EstadoServicioIA =
+  { estado: 'ok' | 'degradado' | 'caido'; detalle?: string } | null | 'error';
 
 const ESTADO_SERVICIO = {
   ok: { texto: 'Operativo', tono: 'success' },
@@ -56,6 +57,9 @@ export function ModelosEstadoRegistro({
           </Badge>
         )}
       </p>
+      {servicioIA && servicioIA !== 'error' && servicioIA.detalle ? (
+        <p className="w-full text-small text-warning">{servicioIA.detalle}</p>
+      ) : null}
     </div>
   );
 }

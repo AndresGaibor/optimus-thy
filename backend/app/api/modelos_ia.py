@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import shutil
 import tempfile
@@ -26,6 +27,8 @@ from app.auth.deps import SesionActual, requiere_permiso
 from app.config import get_settings
 from app.db import session_dep
 from app.models.imagenes import ModeloIA
+
+logger = logging.getLogger("optimus_thy")
 
 router = APIRouter(tags=["modelos-ia"])
 # Avance del procesamiento por subida; el backend corre en un solo proceso uvicorn.
@@ -56,6 +59,18 @@ def _error(code: str, message: str, status_code: int) -> JSONResponse:
         status_code=status_code,
         content={"error": {"code": code, "message": message}},
     )
+
+
+def _guardar_version_activa(version: str) -> None:
+    """Deja registrada la versión activa para que la IA la cargue tras reiniciar."""
+    root = Path(get_settings().modelos_dir)
+    temporal = root / f".version_activa.{uuid.uuid4().hex}.tmp"
+    try:
+        temporal.write_text(version + "\n", encoding="utf-8")
+        temporal.replace(root / ".version_activa")
+    except OSError:
+        temporal.unlink(missing_ok=True)
+        logger.warning("No se pudo guardar la versión activa de IA", exc_info=True)
 
 
 def _slug(value: str) -> str:
@@ -384,6 +399,7 @@ def activar_modelo(
         respuesta.raise_for_status()
         if respuesta.json().get("status") == "degradado":
             raise RuntimeError("recarga degradada")
+        _guardar_version_activa(version)
     except Exception:
         db.rollback()
         db.query(ModeloIA).update({ModeloIA.activo: False}, synchronize_session=False)

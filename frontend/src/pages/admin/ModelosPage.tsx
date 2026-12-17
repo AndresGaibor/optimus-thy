@@ -48,8 +48,13 @@ export function ModelosPage() {
     obtenerTablero(1)
       .then((tablero) => {
         if (cancelado) return;
+        const servicioIA = tablero.servicios.find((servicio) => servicio.nombre === 'servicio_ia');
         setServicioIA(
-          tablero.servicios.find((servicio) => servicio.nombre === 'servicio_ia') ?? null,
+          servicioIA
+            ? servicioIA.detalle
+              ? { estado: servicioIA.estado, detalle: servicioIA.detalle }
+              : { estado: servicioIA.estado }
+            : null,
         );
       })
       .catch(() => {

@@ -8,8 +8,9 @@ No hay rutas fijas ni variables globales mutables: cada solicitud recibe su
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 MAX_NODULOS_POR_IMAGEN = 3
@@ -103,6 +104,9 @@ class ConfiguracionIA:
     def ruta_swin(self) -> Path:
         return self.modelos_dir / self.swin_pesos
 
+    def tiene_pesos_en_raiz(self) -> bool:
+        return all(ruta.is_file() for ruta in (self.ruta_yolo, self.ruta_bgaunet, self.ruta_swin))
+
     @classmethod
     def desde_entorno(cls, environ: Mapping[str, str] | None = None) -> ConfiguracionIA:
         """Construye la configuración a partir de las variables ``IA_*``."""
@@ -147,3 +151,27 @@ class ConfiguracionIA:
             raise FileNotFoundError(
                 "No se encontraron los pesos del modelo:\n" + "\n".join(faltantes)
             )
+
+
+_PATRON_VERSION_ACTIVA = re.compile(r"[a-z0-9._-]+/[a-z0-9._-]+")
+
+
+def resolver_version_activa(config: ConfiguracionIA) -> ConfiguracionIA:
+    """Usa la versión que el backend dejó activa si la raíz no contiene pesos.
+
+    El archivo ``.version_activa`` guarda la ruta relativa ``<modelo>/<versión>``.
+    Solo se acepta una ruta válida con los tres pesos presentes; ante cualquier
+    valor inválido se conserva la carpeta raíz para no cargar otro modelo.
+    """
+    if config.tiene_pesos_en_raiz():
+        return config
+    try:
+        version = (config.modelos_dir / ".version_activa").read_text(encoding="utf-8").strip()
+    except OSError:
+        return config
+    if not _PATRON_VERSION_ACTIVA.fullmatch(version) or any(
+        parte in {".", ".."} for parte in version.split("/")
+    ):
+        return config
+    candidato = replace(config, modelos_dir=config.modelos_dir / version)
+    return candidato if candidato.tiene_pesos_en_raiz() else config

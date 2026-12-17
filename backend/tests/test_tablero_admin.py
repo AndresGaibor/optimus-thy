@@ -138,22 +138,59 @@ def test_actividad_agrega_eventos_recientes_por_accion(
 
 def test_servicio_ia_sin_modelos_se_muestra_degradado(client, mundo, monkeypatch) -> None:
     servicios_ok(monkeypatch)
+    salud = {
+        "status": "degradado",
+        "modelos": {
+            "detector": {
+                "cargado": False,
+                "archivo": "best_yolo.pt",
+                "detalle": "Falta el archivo de pesos /modelos/best_yolo.pt.",
+            },
+            "segmentador": {"cargado": True, "archivo": "best_bgaunet.keras"},
+        },
+    }
     monkeypatch.setattr(
         "app.api.usuarios.get_cliente_ia",
-        lambda: SimpleNamespace(health=lambda: {"status": "degradado"}),
+        lambda: SimpleNamespace(health=lambda: salud),
     )
     entrar(client, mundo["admin"].email)
 
     respuesta = client.get("/administrador/tablero")
 
     assert respuesta.status_code == 200
-    estados = {servicio["nombre"]: servicio["estado"] for servicio in respuesta.json()["servicios"]}
-    assert estados["servicio_ia"] == "degradado"
+    servicios = {servicio["nombre"]: servicio for servicio in respuesta.json()["servicios"]}
+    assert servicios["servicio_ia"]["estado"] == "degradado"
+    assert servicios["servicio_ia"]["detalle"] == (
+        "No se puede inferir: detector (best_yolo.pt): falta el archivo de pesos."
+    )
+    assert "/modelos" not in servicios["servicio_ia"]["detalle"]
 
 
 def test_sin_permiso_de_auditoria_responde_403(client, mundo) -> None:
     entrar(client, mundo["doctor"].email)
     assert client.get("/administrador/tablero").status_code == 403
+
+
+def test_servicio_ia_caido_informa_que_no_respondio(client, mundo, monkeypatch) -> None:
+    servicios_ok(monkeypatch)
+
+    def fallar() -> dict[str, object]:
+        raise RuntimeError("sin conexión")
+
+    monkeypatch.setattr(
+        "app.api.usuarios.get_cliente_ia",
+        lambda: SimpleNamespace(health=fallar),
+    )
+    entrar(client, mundo["admin"].email)
+
+    respuesta = client.get("/administrador/tablero")
+
+    assert respuesta.status_code == 200
+    servicios = {servicio["nombre"]: servicio for servicio in respuesta.json()["servicios"]}
+    assert servicios["servicio_ia"]["estado"] == "caido"
+    assert servicios["servicio_ia"]["detalle"] == (
+        "El servicio de IA no respondió a la comprobación de salud."
+    )
 
 
 AHORA = datetime(2026, 12, 15, 7, 32, tzinfo=UTC)  # 02:32 en America/Guayaquil
