@@ -73,7 +73,7 @@ typing-extensions==4.16.0
 tzdata==2026.6
 ultralytics==8.4.212
 ultralytics-platform==0.1.121
-ultralytics-thop==2.2.5
+ultralytics-thop==2.2.6
 urllib3==2.8.0
 wheel==0.48.0
 wrapt==2.5.2
